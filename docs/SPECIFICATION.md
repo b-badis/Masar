@@ -216,6 +216,12 @@ L'application étant gratuite, on limite au maximum les serveurs à gérer et le
 | Coût des péages | Non | Tables tarifaires intégrées à l'application (réseaux français et Tunisie Autoroutes), mises à jour par Supabase |
 | Voix, position, mode tunnel | Non | Sur le téléphone |
 
+**Phase actuelle : usage personnel, sans aucun serveur.**
+- Itinéraires (avec évitement péages / autoroutes / ferries) et recherche d'adresses : API **openrouteservice** (clé gratuite, quotas journaliers largement suffisants pour une personne).
+- Carte : **OpenFreeMap**.
+- Signalements, favoris, historique : stockés **sur le téléphone** (Room).
+- Le code passe par des interfaces (`RoutingRepository`, `ReportRepository`…) pour pouvoir brancher plus tard Valhalla ou Supabase sans toucher à l'interface.
+
 Évolution prévue : si le nombre d'utilisateurs augmente, passage de Supabase gratuit à l'offre payante,
 puis éventuellement à une API maison (Ktor) avec Redis pour la diffusion par zone géographique.
 
