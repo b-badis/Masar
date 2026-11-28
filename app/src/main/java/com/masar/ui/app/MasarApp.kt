@@ -47,6 +47,7 @@ import com.masar.data.prefs.NightMode
 import com.masar.data.prefs.ZoneLabel
 import com.masar.navigation.NavigationState
 import com.masar.navigation.RouteProgress
+import com.masar.navigation.tunnel.BeaconStatus
 import com.masar.ui.home.HomeActions
 import com.masar.ui.home.HomeCards
 import com.masar.ui.home.HomeScreen
@@ -91,6 +92,7 @@ fun MasarApp(viewModel: MainViewModel) {
     val appointment by viewModel.appointment.collectAsStateWithLifecycle()
     val voiceEnabled by viewModel.voiceEnabled.collectAsStateWithLifecycle()
     val notes by viewModel.notes.collectAsStateWithLifecycle()
+    val beacons by viewModel.beacons.collectAsStateWithLifecycle()
     val locationEnabled by viewModel.locationEnabled.collectAsStateWithLifecycle()
     val isNight by viewModel.isNight.collectAsStateWithLifecycle()
 
@@ -103,7 +105,8 @@ fun MasarApp(viewModel: MainViewModel) {
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         viewModel.onLocationPermissionResult(it[Manifest.permission.ACCESS_FINE_LOCATION] == true)
     }
-    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val navigationPermissionsLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         viewModel.updateSettings { it.copy(calendarEnabled = granted) }
     }
@@ -278,12 +281,11 @@ fun MasarApp(viewModel: MainViewModel) {
                 onSelectRoute = viewModel::selectRoute,
                 onOptionsChange = viewModel::setRouteOptions,
                 onStart = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                        PackageManager.PERMISSION_GRANTED
-                    ) {
-                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    // Notifications (guidage en arrière-plan) et Bluetooth (balises des tunnels), une seule fois.
+                    val missing = navigationPermissions(settings.tunnelBeaconsEnabled).filter {
+                        ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
                     }
+                    if (missing.isNotEmpty()) navigationPermissionsLauncher.launch(missing.toTypedArray())
                     viewModel.startNavigation()
                 },
                 onRetry = viewModel::retryRoutes,
@@ -321,6 +323,9 @@ fun MasarApp(viewModel: MainViewModel) {
             )
             Screen.Settings -> SettingsScreen(
                 settings = settings,
+                beaconsCount = beacons.size,
+                confirmedBeacons = beacons.count { it.status == BeaconStatus.CONFIRMED },
+                onClearBeacons = viewModel::clearBeacons,
                 voiceEnabled = voiceEnabled,
                 notesCount = notes.size,
                 crashLog = { CrashLog.read(context) },
@@ -395,6 +400,11 @@ private fun untilText(time: ZonedDateTime): String {
     } else {
         stringResource(R.string.in_minutes, minutes)
     }
+}
+
+private fun navigationPermissions(beacons: Boolean): List<String> = buildList {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+    if (beacons && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(Manifest.permission.BLUETOOTH_SCAN)
 }
 
 /** Lit le presse-papiers (appli au premier plan uniquement) et garde le texte s'il ressemble à une adresse. */

@@ -70,6 +70,7 @@ fun GuidanceHeader(
     isRerouting: Boolean,
     isEstimated: Boolean,
     modifier: Modifier = Modifier,
+    beaconAssisted: Boolean = false,
 ) {
     val showLanes = lanes != null &&
         lanes.size >= 2 &&
@@ -146,7 +147,13 @@ fun GuidanceHeader(
                         }
                         if (isEstimated) {
                             Text(
-                                stringResource(R.string.navigation_estimated_position),
+                                stringResource(
+                                    if (beaconAssisted) {
+                                        R.string.navigation_beacon_position
+                                    } else {
+                                        R.string.navigation_estimated_position
+                                    },
+                                ),
                                 color = Color.White.copy(alpha = 0.8f),
                                 style = MaterialTheme.typography.labelMedium,
                             )

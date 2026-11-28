@@ -70,6 +70,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             speedDisplay = enumOrDefault(prefs.getString(KEY_SPEED_DISPLAY, null), SpeedDisplay.ALWAYS),
             dangerZonesEnabled = prefs.getBoolean(KEY_DANGER_ZONES, true),
             zoneLabel = enumOrDefault(prefs.getString(KEY_ZONE_LABEL, null), ZoneLabel.RADAR),
+            tunnelBeaconsEnabled = prefs.getBoolean(KEY_TUNNEL_BEACONS, true),
         )
     }
 
@@ -92,6 +93,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putString(KEY_SPEED_DISPLAY, updated.speedDisplay.name)
             putBoolean(KEY_DANGER_ZONES, updated.dangerZonesEnabled)
             putString(KEY_ZONE_LABEL, updated.zoneLabel.name)
+            putBoolean(KEY_TUNNEL_BEACONS, updated.tunnelBeaconsEnabled)
         }
     }
 
@@ -209,6 +211,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_SPEED_DISPLAY = "speed_display"
         const val KEY_DANGER_ZONES = "danger_zones"
         const val KEY_ZONE_LABEL = "zone_label"
+        const val KEY_TUNNEL_BEACONS = "tunnel_beacons"
         const val DEFAULT_SPEED_TOLERANCE = 5
         const val MAX_HISTORY = 8
     }
@@ -226,6 +229,8 @@ data class AppSettings(
     val speedDisplay: SpeedDisplay = SpeedDisplay.ALWAYS,
     val dangerZonesEnabled: Boolean = true,
     val zoneLabel: ZoneLabel = ZoneLabel.RADAR,
+    /** Balises Bluetooth dans les tunnels (scan uniquement pendant le passage d'un tunnel). */
+    val tunnelBeaconsEnabled: Boolean = true,
 )
 
 /** Libellé des zones : « zone radar » (plus explicite) ou « zone de danger » (formulation légale en France). */

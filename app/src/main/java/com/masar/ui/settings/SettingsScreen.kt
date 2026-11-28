@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DarkMode
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -59,6 +61,9 @@ import com.masar.ui.components.ScreenHeader
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    beaconsCount: Int,
+    confirmedBeacons: Int,
+    onClearBeacons: () -> Unit,
     voiceEnabled: Boolean,
     notesCount: Int,
     crashLog: () -> String,
@@ -133,6 +138,30 @@ fun SettingsScreen(
                 Text(stringResource(R.string.settings_asr), style = MaterialTheme.typography.labelLarge)
                 ChoiceRow(AsrMadhab.entries, settings.asrMadhab, label = { stringResource(it.label()) }) { v ->
                     onUpdate { it.copy(asrMadhab = v) }
+                }
+            }
+        }
+
+        Section {
+            SwitchRow(
+                Icons.Rounded.Bluetooth,
+                stringResource(R.string.settings_tunnel_beacons),
+                settings.tunnelBeaconsEnabled,
+            ) { v -> onUpdate { it.copy(tunnelBeaconsEnabled = v) } }
+            Text(
+                stringResource(R.string.settings_tunnel_beacons_intro) + " " +
+                    pluralStringResource(
+                        R.plurals.settings_tunnel_beacons_hint,
+                        beaconsCount,
+                        beaconsCount,
+                        confirmedBeacons,
+                    ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (beaconsCount > 0) {
+                OutlinedButton(onClick = onClearBeacons, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.settings_clear_beacons))
                 }
             }
         }

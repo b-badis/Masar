@@ -27,6 +27,7 @@ class MasarApplication : Application() {
         applicationScope.launch {
             container.preferences.load()
             container.notes.load()
+            container.beacons.load()
         }
     }
 

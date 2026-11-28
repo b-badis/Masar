@@ -21,6 +21,8 @@ import com.masar.data.search.SearchRepository
 import com.masar.navigation.InstructionLanguage
 import com.masar.navigation.NavigationEngine
 import com.masar.navigation.NavigationService
+import com.masar.navigation.tunnel.BeaconScanner
+import com.masar.navigation.tunnel.BeaconStore
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 
@@ -44,6 +46,8 @@ class AppContainer(context: Context) {
     val calendar = CalendarRepository(appContext, io)
     val contacts = ContactAddressReader(appContext, io)
     val shortLinks = ShortLinkResolver(httpClient, io)
+    val beacons = BeaconStore(appContext, io)
+    private val beaconScanner = BeaconScanner(appContext)
 
     val search = SearchRepository(
         sources = listOf(
@@ -72,6 +76,9 @@ class AppContainer(context: Context) {
         speedCameras = { line -> places.speedCamerasAlong(line) },
         dangerZonesEnabled = { preferences.settings.value.dangerZonesEnabled },
         radarLabel = { preferences.settings.value.zoneLabel == ZoneLabel.RADAR },
+        beaconStore = beacons,
+        beaconScanner = beaconScanner,
+        beaconsEnabled = { preferences.settings.value.tunnelBeaconsEnabled },
     )
 
     fun startNavigationService() = NavigationService.start(appContext)

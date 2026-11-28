@@ -144,6 +144,7 @@ private fun ActiveGuidance(
                 thenManeuver = thenManeuver,
                 isRerouting = state.isRerouting,
                 isEstimated = progress?.isEstimated == true,
+                beaconAssisted = state.beaconAssisted,
             )
             state.dangerZoneRemainingMeters?.let { remainingMeters ->
                 DangerZoneBanner(

@@ -201,4 +201,12 @@
     <string name="settings_zone_label">Zone label</string>
     <string name="zone_label_radar">Speed camera zone</string>
     <string name="zone_label_danger">Danger zone (legal wording in France)</string>
+    <string name="settings_tunnel_beacons">Bluetooth beacons in tunnels</string>
+    <string name="settings_clear_beacons">Clear learned beacons</string>
+    <string name="navigation_beacon_position">Position corrected by beacon</string>
+    <string name="settings_tunnel_beacons_intro">While driving through a tunnel, Masar listens to beacons (including Waze\'s) and learns where they are, then uses them to correct your position in that tunnel. Everything stays on the phone.</string>
+    <plurals name="settings_tunnel_beacons_hint">
+        <item quantity="one">%1$d beacon learned, %2$d confirmed.</item>
+        <item quantity="other">%1$d beacons learned, %2$d confirmed.</item>
+    </plurals>
 </resources>

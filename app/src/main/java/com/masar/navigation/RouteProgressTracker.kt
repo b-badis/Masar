@@ -85,9 +85,12 @@ class RouteProgressTracker(val route: Route) {
      * Navigation à l'estime (FEATURES H1) : sans GPS, on avance le long du tracé à la dernière vitesse connue.
      * Aucune décision de recalcul n'est prise sur une position estimée.
      */
-    fun estimate(lastProgress: RouteProgress, elapsedSeconds: Double, speedMetersPerSecond: Double): RouteProgress {
-        val along = (lastProgress.distanceAlongMeters + speedMetersPerSecond * elapsedSeconds)
-            .coerceAtMost(geometry.lengthMeters)
+    fun estimate(lastProgress: RouteProgress, elapsedSeconds: Double, speedMetersPerSecond: Double): RouteProgress =
+        estimateAt(lastProgress, lastProgress.distanceAlongMeters + speedMetersPerSecond * elapsedSeconds)
+
+    /** Position estimée à une distance donnée le long du tracé (navigation à l'estime, balises de tunnel). */
+    fun estimateAt(lastProgress: RouteProgress, alongMeters: Double): RouteProgress {
+        val along = alongMeters.coerceIn(0.0, geometry.lengthMeters)
         val point = geometry.pointAt(along)
         val segment = geometry.cumulativeMeters.indexOfFirst { it > along }.let { if (it <= 0) 0 else it - 1 }
         lastSegment = segment

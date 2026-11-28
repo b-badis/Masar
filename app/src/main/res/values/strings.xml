@@ -208,4 +208,12 @@
     <string name="settings_zone_label">Libellé des zones</string>
     <string name="zone_label_radar">Zone radar</string>
     <string name="zone_label_danger">Zone de danger (formulation légale en France)</string>
+    <string name="settings_tunnel_beacons">Balises Bluetooth dans les tunnels</string>
+    <string name="settings_clear_beacons">Effacer les balises apprises</string>
+    <string name="navigation_beacon_position">Position recalée par balise</string>
+    <string name="settings_tunnel_beacons_intro">Pendant le passage d\'un tunnel, Masar écoute les balises (dont celles de Waze) et apprend leur position, qui recale ensuite votre position dans ce tunnel. Tout reste sur le téléphone.</string>
+    <plurals name="settings_tunnel_beacons_hint">
+        <item quantity="one">%1$d balise apprise, dont %2$d confirmée.</item>
+        <item quantity="other">%1$d balises apprises, dont %2$d confirmées.</item>
+    </plurals>
 </resources>

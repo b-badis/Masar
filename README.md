@@ -25,7 +25,7 @@ vitesse, péages, parkings, lieux sur la route, mosquées et horaires de prière
 | D1 / D2 Limitation de vitesse et alerte (tolérance réglable) ; affichage : toujours / près de la limite ou si elle change / jamais | ✅ |
 | C5 Carte de nuit automatique (coucher → lever du soleil, tunnels) ou forcée | ✅ |
 | G1 Zones radar (radars OSM, zone de 300 m à 4 km, jamais l'emplacement exact ; libellé « zone radar » ou « zone de danger ») | ✅ |
-| H1 Tunnels : position estimée, positions GPS imprécises ignorées dans les tunnels OSM (pas de balises Bluetooth : réservées à Waze) | ✅ |
+| H1 Tunnels : position estimée (filtre de Kalman 1D), positions GPS imprécises ignorées, balises Bluetooth (Eddystone-UID dont Waze, iBeacon) apprises automatiquement et mémorisées sur le téléphone, puis utilisées pour recaler la position | ✅ |
 | C4 Voies : nombre de voies, voies conseillées (flèches) à l'approche des manœuvres, annonce vocale « Prenez les 2 voies de droite » | ✅ |
 | C1 Bandeau : action en clair, rue, jauge d'approche, « Puis… » ; zoom automatique ; tracé restant uniquement | ✅ |
 | F1–F4 Notes de route personnelles : signaler en 2 taps, « Annuler », alerte à l'approche, « Toujours là ? » | ✅ |

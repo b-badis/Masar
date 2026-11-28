@@ -143,6 +143,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val navigationState = engine.state
     val voiceEnabled = prefs.voiceEnabled
     val notes = container.notes.notes
+    val beacons = container.beacons.beacons
 
     private val _appointment = MutableStateFlow<Appointment?>(null)
     val appointment: StateFlow<Appointment?> = _appointment.asStateFlow()
@@ -566,10 +567,15 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.notes.clear() }
     }
 
+    fun clearBeacons() {
+        viewModelScope.launch { container.beacons.clear() }
+    }
+
     fun clearAllData() {
         viewModelScope.launch {
             prefs.clearAll()
             container.notes.clear()
+            container.beacons.clear()
         }
     }
 

@@ -15,8 +15,12 @@ import com.masar.data.routing.RoadAttributes
 import com.masar.data.routing.Route
 import com.masar.data.routing.RouteOptions
 import com.masar.data.routing.RoutingRepository
+import com.masar.data.routing.ShapeSpan
 import com.masar.data.routing.TravelMode
 import com.masar.data.search.Place
+import com.masar.navigation.tunnel.BeaconScanner
+import com.masar.navigation.tunnel.BeaconStore
+import com.masar.navigation.tunnel.TunnelSession
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -57,6 +61,8 @@ sealed interface NavigationState {
         val limitChangedRecently: Boolean = false,
         /** Dans une zone de danger : distance restante avant sa fin. */
         val dangerZoneRemainingMeters: Double? = null,
+        /** Position dans le tunnel recalée par une balise Bluetooth connue. */
+        val beaconAssisted: Boolean = false,
     ) : NavigationState
 
     data class Arrived(val destination: Place) : NavigationState
@@ -83,6 +89,9 @@ class NavigationEngine(
     private val dangerZonesEnabled: () -> Boolean,
     /** Libellé « zone radar » (sinon « zone de danger »). */
     private val radarLabel: () -> Boolean,
+    private val beaconStore: BeaconStore,
+    private val beaconScanner: BeaconScanner,
+    private val beaconsEnabled: () -> Boolean,
 ) {
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow<NavigationState>(NavigationState.Idle)
@@ -101,6 +110,9 @@ class NavigationEngine(
     private var dangerZones: List<DangerZone> = emptyList()
     private var currentZone: DangerZone? = null
     private var lastLimit: Int? = null
+    private var tunnelSession: TunnelSession? = null
+    private var tunnelSessionEnd = 0.0
+    private var lastFixAccuracy = Float.MAX_VALUE
     private var lastLimitChangeMs = 0L
     private val phrases = InstructionLanguage.phrases()
 
@@ -143,6 +155,7 @@ class NavigationEngine(
         dangerZones = emptyList()
         currentZone = null
         lastLimit = null
+        endTunnelSession()
         _state.value = NavigationState.Idle
     }
 
@@ -202,6 +215,8 @@ class NavigationEngine(
     }
 
     private fun useRoute(route: Route, announceDeparture: Boolean) {
+        // Nouvel itinéraire : une session tunnel en cours n'a plus de sens (abscisses différentes).
+        endTunnelSession()
         tracker = RouteProgressTracker(route)
         noteAlerts = NoteAlerts(route.geometry)
         planner =
@@ -259,6 +274,7 @@ class NavigationEngine(
         // et la navigation à l'estime prend le relais (FEATURES H1).
         if (active.inTunnel && fix.accuracyMeters > TUNNEL_MAX_ACCURACY_METERS) return
         lastFixElapsedMs = SystemClock.elapsedRealtime()
+        lastFixAccuracy = fix.accuracyMeters
         lastRawPosition = fix.position
         fix.speedMetersPerSecond?.let { lastSpeedMps = it.toDouble() }
         val progress = activeTracker.update(fix)
@@ -284,6 +300,7 @@ class NavigationEngine(
         if (overSpeed && !active.isOverSpeed) tone?.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_DURATION_MS)
         val zone = dangerZones.firstOrNull { progress.distanceAlongMeters in it }
         announceDangerZone(zone, progress.distanceAlongMeters)
+        manageTunnelSession(route, progress, now)
 
         val announcement = planner?.next(progress)
         val currentNotes = notes.notes.value
@@ -303,6 +320,7 @@ class NavigationEngine(
                 lanes = route.lanesAt(progress.shapeIndex),
                 limitChangedRecently = lastLimitChangeMs > 0 && now - lastLimitChangeMs < LIMIT_CHANGE_DISPLAY_MS,
                 dangerZoneRemainingMeters = zone?.let { z -> z.endMeters - progress.distanceAlongMeters },
+                beaconAssisted = tunnelSession?.beaconAssisted == true,
             )
         }
         if (passed != null) {
@@ -311,6 +329,59 @@ class NavigationEngine(
                 updateActive { s -> if (s.notePrompt?.id == passed.id) s.copy(notePrompt = null) else s }
             }
         }
+    }
+
+    /**
+     * Sessions tunnel (plan « Positionnement dans les tunnels avec mémorisation des balises ») : début à
+     * l'entrée d'un tunnel OSM de l'itinéraire, scan des balises pendant le passage, apprentissage au premier
+     * GPS fiable après la sortie.
+     */
+    private suspend fun manageTunnelSession(route: Route, progress: RouteProgress, nowMs: Long) {
+        val along = progress.distanceAlongMeters
+        val session = tunnelSession
+        if (session == null) {
+            val cumulative = route.geometry.cumulativeMeters
+            val span = route.tunnels.firstOrNull { span ->
+                along >= cumulative[span.beginIndex] - TUNNEL_ENTRY_MARGIN_M && along < cumulative[span.endIndex]
+            } ?: return
+            val entry = cumulative[span.beginIndex]
+            val key = tunnelKey(route, span)
+            val newSession =
+                TunnelSession(key, entry, cumulative[span.endIndex] - entry, beaconStore.inTunnel(key), nowMs)
+            tunnelSession = newSession
+            tunnelSessionEnd = cumulative[span.endIndex]
+            if (beaconsEnabled()) {
+                beaconScanner.start { sighting -> scope?.launch { tunnelSession?.onSighting(sighting, lastSpeedMps) } }
+            }
+            return
+        }
+        val reliableFix = !progress.isEstimated && lastFixAccuracy <= RELIABLE_EXIT_ACCURACY_M
+        when {
+            reliableFix && along > tunnelSessionEnd + TUNNEL_EXIT_MARGIN_M -> {
+                session.predict(nowMs, lastSpeedMps)
+                val updated = session.finish(
+                    trueExitS = along - session.entryAlongMeters,
+                    nowMs = System.currentTimeMillis(),
+                )
+                endTunnelSession()
+                if (updated.isNotEmpty()) beaconStore.replaceTunnel(session.tunnelKey, updated)
+            }
+            // Sortie manquée ou détour : on abandonne sans apprendre (données peu fiables).
+            along > tunnelSessionEnd + TUNNEL_ABANDON_M -> endTunnelSession()
+        }
+    }
+
+    private fun endTunnelSession() {
+        beaconScanner.stop()
+        tunnelSession = null
+    }
+
+    /** Clé stable d'un tunnel dans un sens : entrée et sortie arrondies (~100 m). Chaque tube a la sienne. */
+    private fun tunnelKey(route: Route, span: ShapeSpan): String {
+        val a = route.geometry.points[span.beginIndex]
+        val b = route.geometry.points[span.endIndex.coerceAtMost(route.geometry.points.size - 1)]
+        fun GeoPoint.r() = "%.3f,%.3f".format(java.util.Locale.ROOT, latitude, longitude)
+        return "${a.r()}>${b.r()}"
     }
 
     private fun isOverSpeed(limit: Int?, speedKmh: Int?): Boolean =
@@ -343,7 +414,14 @@ class NavigationEngine(
         val silenceMs = SystemClock.elapsedRealtime() - lastFixElapsedMs
         val signalLost = silenceMs in GPS_LOST_AFTER_MS..MAX_ESTIMATION_MS
         if (!signalLost || lastSpeedMps < MIN_ESTIMATION_SPEED) return
-        val estimated = activeTracker.estimate(last, DEAD_RECKONING_TICK_MS / MS_PER_SECOND, lastSpeedMps)
+        val session = tunnelSession
+        val estimated = if (session != null) {
+            // Dans un tunnel : filtre de Kalman à une dimension, recalé par les balises connues.
+            val s = session.predict(SystemClock.elapsedRealtime(), lastSpeedMps)
+            activeTracker.estimateAt(last, session.entryAlongMeters + s)
+        } else {
+            activeTracker.estimate(last, DEAD_RECKONING_TICK_MS / MS_PER_SECOND, lastSpeedMps)
+        }
         handleProgress(active, activeTracker, estimated)
     }
 
@@ -410,6 +488,10 @@ class NavigationEngine(
         const val MIN_ESTIMATION_SPEED = 2.0
         const val LIMIT_CHANGE_DISPLAY_MS = 15_000L
         const val TUNNEL_MAX_ACCURACY_METERS = 30f
+        const val TUNNEL_ENTRY_MARGIN_M = 30.0
+        const val TUNNEL_EXIT_MARGIN_M = 20.0
+        const val TUNNEL_ABANDON_M = 2_000.0
+        const val RELIABLE_EXIT_ACCURACY_M = 20f
         const val MAX_CAMERA_SAMPLES = 400
         const val CAMERA_SAMPLE_STEP_M = 500.0
     }

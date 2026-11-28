@@ -205,4 +205,16 @@
     <string name="settings_zone_label">تسمية المناطق</string>
     <string name="zone_label_radar">منطقة رادار</string>
     <string name="zone_label_danger">منطقة خطر (الصيغة القانونية في فرنسا)</string>
+    <string name="settings_tunnel_beacons">منارات البلوتوث في الأنفاق</string>
+    <string name="settings_clear_beacons">حذف المنارات المتعلَّمة</string>
+    <string name="navigation_beacon_position">موقع مصحَّح بالمنارة</string>
+    <string name="settings_tunnel_beacons_intro">أثناء عبور نفق، يستمع مسار إلى المنارات (ومنها منارات Waze) ويتعلّم مواقعها لتصحيح موقعك لاحقًا في ذلك النفق. تبقى البيانات على الهاتف.</string>
+    <plurals name="settings_tunnel_beacons_hint">
+        <item quantity="zero">لا توجد منارات متعلَّمة بعد (%1$d)، المؤكدة: %2$d.</item>
+        <item quantity="one">منارة متعلَّمة واحدة (%1$d)، المؤكدة: %2$d.</item>
+        <item quantity="two">منارتان متعلَّمتان (%1$d)، المؤكدة: %2$d.</item>
+        <item quantity="few">%1$d منارات متعلَّمة، المؤكدة: %2$d.</item>
+        <item quantity="many">%1$d منارة متعلَّمة، المؤكدة: %2$d.</item>
+        <item quantity="other">%1$d منارة متعلَّمة، المؤكدة: %2$d.</item>
+    </plurals>
 </resources>

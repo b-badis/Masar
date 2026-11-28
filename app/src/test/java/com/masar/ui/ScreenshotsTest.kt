@@ -251,6 +251,9 @@ class ScreenshotsTest {
     fun settings() = capture("06-reglages") {
         SettingsScreen(
             settings = AppSettings(),
+            beaconsCount = 4,
+            confirmedBeacons = 3,
+            onClearBeacons = noop,
             voiceEnabled = true,
             notesCount = 2,
             crashLog = { "" },
