@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_hint">إلى أين؟</string>
+    <string name="shortcut_home">المنزل</string>
+    <string name="shortcut_work">العمل</string>
+    <string name="map_description">خريطة</string>
+    <string name="map_attribution">© OpenFreeMap © OpenMapTiles © مساهمو OpenStreetMap</string>
+</resources>

@@ -1,0 +1,67 @@
+name: Release
+
+# Publier une version : git tag v0.1.0 && git push origin v0.1.0
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Construire et publier la version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Préparer la clé de signature
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MORCHED_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/morched.jks"
+            echo "MORCHED_KEYSTORE_PATH=$RUNNER_TEMP/morched.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Secret MORCHED_KEYSTORE_BASE64 absent : la version est signée avec une clé de debug (usage personnel uniquement)."
+          fi
+
+      - name: Vérifier et compiler
+        env:
+          VERSION_NAME: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0-manual' }}
+          VERSION_CODE: ${{ github.run_number }}
+          MORCHED_KEYSTORE_PASSWORD: ${{ secrets.MORCHED_KEYSTORE_PASSWORD }}
+          MORCHED_KEY_ALIAS: ${{ secrets.MORCHED_KEY_ALIAS }}
+          MORCHED_KEY_PASSWORD: ${{ secrets.MORCHED_KEY_PASSWORD }}
+        run: |
+          ./gradlew ktlintCheck detekt lintDebug testDebugUnitTest assembleRelease
+          ./gradlew bundleRelease -Pmorched.abiSplits=false
+
+      - name: Vérifier la taille de l'APK
+        run: ./scripts/check-apk-size.sh
+
+      - name: Publier sur GitHub Releases
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+
+      - name: Artefacts (lancement manuel)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: morched-release
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+          retention-days: 14

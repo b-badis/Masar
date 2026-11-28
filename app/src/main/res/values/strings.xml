@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Morched</string>
+    <string name="search_hint">Où allez-vous ?</string>
+    <string name="shortcut_home">Maison</string>
+    <string name="shortcut_work">Travail</string>
+    <string name="map_description">Carte</string>
+    <string name="map_attribution">© OpenFreeMap © OpenMapTiles © contributeurs OpenStreetMap</string>
+</resources>

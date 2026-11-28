@@ -45,7 +45,7 @@ et sont **vérifiées automatiquement** : une modification qui ne les respecte p
 
 ### 3.2 Pas de blocage de l'interface (ANR)
 - **Rien de lent sur le fil principal** : réseau, base de données, lecture de fichiers, calculs géographiques sur `Dispatchers.IO` / `Dispatchers.Default`.
-- **StrictMode** activé en développement : toute lecture disque ou réseau sur le fil principal fait planter volontairement la version de développement, pour être corrigée tout de suite.
+- **StrictMode** activé en développement : un accès réseau sur le fil principal fait planter volontairement la version de développement ; les lectures / écritures disque sur le fil principal sont signalées dans les journaux (certaines bibliothèques, comme MapLibre, en font au démarrage).
 
 ### 3.3 Mises à jour Android
 - `targetSdk` toujours à la dernière version exigée par Google ; tests sur la version minimale (API 26) et la plus récente.
