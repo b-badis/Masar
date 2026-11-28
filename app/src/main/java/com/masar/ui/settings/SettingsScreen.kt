@@ -68,6 +68,7 @@ fun SettingsScreen(
     offlineData: OfflineDataState,
     onDownloadPack: (com.masar.data.offline.PackInfo) -> Unit,
     onDeletePack: (String) -> Unit,
+    onImportPack: () -> Unit,
     voiceEnabled: Boolean,
     notesCount: Int,
     crashLog: () -> String,
@@ -148,7 +149,7 @@ fun SettingsScreen(
 
         Section {
             Label(Icons.Rounded.CloudDownload, stringResource(R.string.offline_title))
-            OfflineDataSection(offlineData, onDownloadPack, onDeletePack)
+            OfflineDataSection(offlineData, onDownloadPack, onDeletePack, onImportPack)
         }
 
         Section {

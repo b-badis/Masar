@@ -101,6 +101,9 @@ fun MasarApp(viewModel: MainViewModel) {
     val packError by viewModel.packError.collectAsStateWithLifecycle()
     val mapLayers by viewModel.mapLayers.collectAsStateWithLifecycle()
     var showLayers by rememberSaveable { mutableStateOf(false) }
+    val importPack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::importPack)
+    }
     val locationEnabled by viewModel.locationEnabled.collectAsStateWithLifecycle()
     val isNight by viewModel.isNight.collectAsStateWithLifecycle()
 
@@ -338,6 +341,9 @@ fun MasarApp(viewModel: MainViewModel) {
                 offlineData = OfflineDataState(packCatalog, installedPacks, downloadingPack, packError),
                 onDownloadPack = viewModel::downloadPack,
                 onDeletePack = viewModel::deletePack,
+                onImportPack = {
+                    importPack.launch(arrayOf("application/gzip", "application/x-gzip", "application/octet-stream"))
+                },
                 confirmedBeacons = beacons.count { it.status == BeaconStatus.CONFIRMED },
                 onClearBeacons = viewModel::clearBeacons,
                 voiceEnabled = voiceEnabled,

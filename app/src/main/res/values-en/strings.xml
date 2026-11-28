@@ -226,4 +226,6 @@
     <string name="street_parking_zone">Street parking: zone %1$s · ~€%2$s/h</string>
     <string name="street_parking_cheaper">Cheaper zone %1$s (~€%2$s/h) %3$s away</string>
     <string name="street_parking_indicative">Indicative visitor rate: check the parking meter.</string>
+    <string name="offline_import">Import a pack file</string>
+    <string name="offline_import_hint">Otherwise: download the pack-….json.gz file from the GitHub “Offline data” page and import it here.</string>
 </resources>

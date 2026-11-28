@@ -257,6 +257,7 @@ class ScreenshotsTest {
             offlineData = com.masar.ui.settings.OfflineDataState(),
             onDownloadPack = {},
             onDeletePack = {},
+            onImportPack = noop,
             voiceEnabled = true,
             notesCount = 2,
             crashLog = { "" },

@@ -1,11 +1,13 @@
 package com.masar.data.offline
 
 import android.content.Context
+import android.net.Uri
 import com.masar.core.common.AppError
 import com.masar.core.common.Outcome
 import com.masar.core.geo.GeoPoint
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,7 +48,8 @@ class OfflinePacksRepository(
     private val io: CoroutineDispatcher,
     private val baseUrl: HttpUrl = "https://github.com/b-badis/Masar/releases/download/data/".toHttpUrl(),
 ) {
-    private val dir = File(context.applicationContext.filesDir, DIR_NAME)
+    private val appContext = context.applicationContext
+    private val dir = File(appContext.filesDir, DIR_NAME)
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
 
@@ -102,17 +105,7 @@ class OfflinePacksRepository(
                 val body = response.body ?: return@withContext Outcome.Failure(AppError.InvalidData)
                 tmp.outputStream().use { out -> body.byteStream().copyTo(out) }
             }
-            val pack = OfflinePack.parse(readGzip(tmp))
-            val target = packFile(info.region)
-            if (!tmp.renameTo(target)) {
-                tmp.copyTo(target, overwrite = true)
-                tmp.delete()
-            }
-            File(dir, info.region + META_SUFFIX).writeText(
-                json.encodeToString(PackInfo.serializer(), info.copy(bytes = target.length())),
-            )
-            mutex.withLock { loaded[info.region] = pack }
-            load()
+            install(tmp, info)
             Outcome.Success(Unit)
         } catch (ignored: IOException) {
             Outcome.Failure(AppError.Network)
@@ -123,6 +116,55 @@ class OfflinePacksRepository(
         } finally {
             _downloading.value = null
         }
+    }
+
+    /**
+     * Importe un pack choisi par l'utilisateur (fichier .json.gz téléchargé depuis la page Releases, utile
+     * quand le dépôt est privé et que l'appli ne peut pas le télécharger elle-même).
+     */
+    suspend fun import(open: () -> InputStream?): Outcome<PackInfo> = withContext(io) {
+        try {
+            dir.mkdirs()
+            val tmp = File(dir, "import.tmp")
+            val input = open() ?: return@withContext Outcome.Failure(AppError.InvalidData)
+            input.use { stream -> tmp.outputStream().use { out -> stream.copyTo(out) } }
+            val pack = OfflinePack.parse(readGzip(tmp))
+            if (pack.region.isBlank() || !pack.region.all { it.isLetterOrDigit() || it == '-' }) {
+                tmp.delete()
+                return@withContext Outcome.Failure(AppError.InvalidData)
+            }
+            val info = PackInfo(
+                region = pack.region,
+                label = REGION_LABELS[pack.region] ?: pack.region,
+                file = "pack-${pack.region}.json.gz",
+                generated = pack.generated,
+            )
+            install(tmp, info, pack)
+            Outcome.Success(info)
+        } catch (ignored: IOException) {
+            Outcome.Failure(AppError.InvalidData)
+        } catch (ignored: IllegalArgumentException) {
+            Outcome.Failure(AppError.InvalidData)
+        } catch (ignored: SerializationException) {
+            Outcome.Failure(AppError.InvalidData)
+        }
+    }
+
+    suspend fun import(uri: Uri): Outcome<PackInfo> = import { appContext.contentResolver.openInputStream(uri) }
+
+    /** Vérifie que le fichier se lit, puis remplace le pack de façon atomique. */
+    private suspend fun install(tmp: File, info: PackInfo, parsed: OfflinePack? = null) {
+        val pack = parsed ?: OfflinePack.parse(readGzip(tmp))
+        val target = packFile(info.region)
+        if (!tmp.renameTo(target)) {
+            tmp.copyTo(target, overwrite = true)
+            tmp.delete()
+        }
+        File(dir, info.region + META_SUFFIX).writeText(
+            json.encodeToString(PackInfo.serializer(), info.copy(bytes = target.length())),
+        )
+        mutex.withLock { loaded[info.region] = pack }
+        load()
     }
 
     suspend fun delete(region: String) = withContext(io) {
@@ -156,5 +198,6 @@ class OfflinePacksRepository(
         const val META_SUFFIX = ".info.json"
         const val CATALOG_FILE = "packs.json"
         const val DOWNLOAD_READ_TIMEOUT_S = 60L
+        val REGION_LABELS = mapOf("ile-de-france" to "Île-de-France", "tunisia" to "Tunisie")
     }
 }

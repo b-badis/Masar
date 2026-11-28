@@ -24,6 +24,8 @@ KEEP_TAGS = (
 )
 COORD_DIGITS = 5
 MAX_ZONE_POINTS = 400
+PRIVATE_ACCESS = {"private", "no", "permit", "residents", "delivery", "employees"}
+STREET_PARKING = {"street_side", "lane", "on_kerb", "half_on_kerb", "shoulder"}
 
 
 def category(tags):
@@ -32,6 +34,10 @@ def category(tags):
     shop = tags.get("shop")
     highway = tags.get("highway")
     if amenity == "parking":
+        # Seuls les parkings utilisables par un visiteur : pas les privés ni les places le long des rues
+        # (des dizaines de milliers en Île-de-France, couvertes par les zones de stationnement).
+        if tags.get("access") in PRIVATE_ACCESS or tags.get("parking") in STREET_PARKING:
+            return None
         return "PARKING"
     if amenity == "fuel":
         return "FUEL"

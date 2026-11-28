@@ -611,6 +611,13 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** Import d'un fichier de pack choisi dans le sélecteur de fichiers Android. */
+    fun importPack(uri: android.net.Uri) {
+        viewModelScope.launch {
+            _packError.value = (container.offlinePacks.import(uri) as? Outcome.Failure)?.error
+        }
+    }
+
     fun deletePack(region: String) {
         viewModelScope.launch { container.offlinePacks.delete(region) }
     }

@@ -33,14 +33,19 @@ data class OfflineDataState(
 
 /** Packs de lieux par région : télécharger, mettre à jour, supprimer (FEATURES L1). */
 @Composable
-fun OfflineDataSection(state: OfflineDataState, onDownload: (PackInfo) -> Unit, onDelete: (String) -> Unit) {
+fun OfflineDataSection(
+    state: OfflineDataState,
+    onDownload: (PackInfo) -> Unit,
+    onDelete: (String) -> Unit,
+    onImport: () -> Unit,
+) {
     Text(
         stringResource(R.string.offline_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     val regions = (state.catalog + state.installed).distinctBy { it.region }
-    if (regions.isEmpty() && state.error == null) {
+    if (regions.isEmpty() && state.error == null && state.downloading == null) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CircularProgressIndicator(modifier = Modifier.size(20.dp))
             Text(stringResource(R.string.offline_loading), style = MaterialTheme.typography.bodyMedium)
@@ -92,6 +97,12 @@ fun OfflineDataSection(state: OfflineDataState, onDownload: (PackInfo) -> Unit, 
     state.error?.let {
         Text(errorMessage(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth())
     }
+    Text(
+        stringResource(R.string.offline_import_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    OutlinedButton(onClick = onImport) { Text(stringResource(R.string.offline_import)) }
 }
 
 private const val BYTES_PER_MB = 1_048_576.0
