@@ -81,6 +81,8 @@ class NavigationEngine(
     private val speedToleranceKmh: () -> Int,
     private val speedCameras: suspend (List<GeoPoint>) -> List<GeoPoint>,
     private val dangerZonesEnabled: () -> Boolean,
+    /** Libellé « zone radar » (sinon « zone de danger »). */
+    private val radarLabel: () -> Boolean,
 ) {
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow<NavigationState>(NavigationState.Idle)
@@ -202,9 +204,12 @@ class NavigationEngine(
     private fun useRoute(route: Route, announceDeparture: Boolean) {
         tracker = RouteProgressTracker(route)
         noteAlerts = NoteAlerts(route.geometry)
-        planner = AnnouncementPlanner(route.maneuvers, phrases).also { p ->
-            if (announceDeparture) p.departure()?.let { voice?.speak(it) }
-        }
+        planner =
+            AnnouncementPlanner(route.maneuvers, phrases) { index ->
+                tracker?.route?.laneGuidance?.get(index)
+            }.also { p ->
+                if (announceDeparture) p.departure()?.let { voice?.speak(it) }
+            }
         updateActive { it.copy(route = route, progress = null, speedLimitKmh = null) }
         if ((_state.value as? NavigationState.Active)?.options?.mode == TravelMode.WALK) return
         dangerZones = emptyList()
@@ -214,6 +219,18 @@ class NavigationEngine(
             var current = route
             if (attributes != RoadAttributes() && tracker?.route === route) {
                 current = route.withAttributes(attributes)
+                tracker = RouteProgressTracker(current)
+                updateActive { it.copy(route = current) }
+            }
+            // Voies conseillées (FEATURES C4) : demandées une fois par itinéraire, jamais bloquant.
+            val active = _state.value as? NavigationState.Active
+            val lanes = routing.laneGuidance(
+                current,
+                active?.options ?: RouteOptions(),
+                listOfNotNull(active?.stop?.location),
+            )
+            if (lanes.isNotEmpty() && tracker?.route === current) {
+                current = current.copy(laneGuidance = lanes)
                 tracker = RouteProgressTracker(current)
                 updateActive { it.copy(route = current) }
             }
@@ -232,13 +249,16 @@ class NavigationEngine(
     private suspend fun onLocation(location: Location) {
         val activeTracker = tracker ?: return
         val active = _state.value as? NavigationState.Active ?: return
-        lastFixElapsedMs = SystemClock.elapsedRealtime()
         val fix = NavigationFix(
             position = GeoPoint(location.latitude, location.longitude),
             accuracyMeters = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE,
             speedMetersPerSecond = if (location.hasSpeed()) location.speed else null,
             bearingDegrees = if (location.hasBearing()) location.bearing else null,
         )
+        // Dans un tunnel, le GPS renvoie souvent des positions fausses avant de se taire : on les ignore
+        // et la navigation à l'estime prend le relais (FEATURES H1).
+        if (active.inTunnel && fix.accuracyMeters > TUNNEL_MAX_ACCURACY_METERS) return
+        lastFixElapsedMs = SystemClock.elapsedRealtime()
         lastRawPosition = fix.position
         fix.speedMetersPerSecond?.let { lastSpeedMps = it.toDouble() }
         val progress = activeTracker.update(fix)
@@ -301,9 +321,9 @@ class NavigationEngine(
         when {
             zone != null -> {
                 tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_DURATION_MS)
-                voice?.speak(phrases.dangerZone(zone.endMeters - alongMeters))
+                voice?.speak(phrases.dangerZone(zone.endMeters - alongMeters, radarLabel()))
             }
-            currentZone != null -> voice?.speak(phrases.dangerZoneEnd())
+            currentZone != null -> voice?.speak(phrases.dangerZoneEnd(radarLabel()))
         }
         currentZone = zone
     }
@@ -389,6 +409,7 @@ class NavigationEngine(
         const val MAX_ESTIMATION_MS = 120_000L
         const val MIN_ESTIMATION_SPEED = 2.0
         const val LIMIT_CHANGE_DISPLAY_MS = 15_000L
+        const val TUNNEL_MAX_ACCURACY_METERS = 30f
         const val MAX_CAMERA_SAMPLES = 400
         const val CAMERA_SAMPLE_STEP_M = 500.0
     }

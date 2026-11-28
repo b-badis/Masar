@@ -55,6 +55,12 @@ data class ShapeSpan(val beginIndex: Int, val endIndex: Int) {
 /** Nombre de voies (dans le sens de circulation) sur une portion du tracé. */
 data class LaneSpan(val beginIndex: Int, val endIndex: Int, val lanes: Int)
 
+/** Direction indiquée par la flèche peinte sur une voie. */
+enum class LaneDirection { SHARP_LEFT, LEFT, SLIGHT_LEFT, STRAIGHT, SLIGHT_RIGHT, RIGHT, SHARP_RIGHT, UTURN }
+
+/** Une voie à l'approche d'une manœuvre : ses directions possibles, et si elle convient pour la manœuvre. */
+data class Lane(val directions: Set<LaneDirection>, val valid: Boolean)
+
 /** Attributs de la route le long du tracé, issus d'OpenStreetMap via Valhalla. Vides si indisponibles. */
 data class RoadAttributes(
     val speedLimits: List<SpeedLimitSpan> = emptyList(),
@@ -75,6 +81,8 @@ data class Route(
     val speedLimits: List<SpeedLimitSpan> = emptyList(),
     val tunnels: List<ShapeSpan> = emptyList(),
     val lanes: List<LaneSpan> = emptyList(),
+    /** Voies conseillées par manœuvre (index de la manœuvre → voies, de gauche à droite). */
+    val laneGuidance: Map<Int, List<Lane>> = emptyMap(),
 ) {
     fun speedLimitAt(shapeIndex: Int): Int? =
         speedLimits.firstOrNull { shapeIndex >= it.beginIndex && shapeIndex < it.endIndex }?.kmh

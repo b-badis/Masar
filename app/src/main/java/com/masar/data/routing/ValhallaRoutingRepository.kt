@@ -2,6 +2,7 @@ package com.masar.data.routing
 
 import com.masar.core.common.AppError
 import com.masar.core.common.Outcome
+import com.masar.core.geo.GeoMath
 import com.masar.core.geo.GeoPoint
 import com.masar.core.geo.Polyline
 import com.masar.core.geo.RouteGeometry
@@ -113,6 +114,62 @@ class ValhallaRoutingRepository(
         RoadAttributes()
     }
 
+    override suspend fun laneGuidance(route: Route, options: RouteOptions, via: List<GeoPoint>): Map<Int, List<Lane>> {
+        if (options.mode != TravelMode.CAR) return emptyMap()
+        val points = route.geometry.points
+        val request = ValhallaOsrmRequest(
+            locations = buildList {
+                add(ValhallaLocation(points.first().latitude, points.first().longitude))
+                via.forEach { add(ValhallaLocation(it.latitude, it.longitude, type = "break")) }
+                add(ValhallaLocation(points.last().latitude, points.last().longitude))
+            },
+            costingOptions = mapOf("auto" to autoOptions(options)),
+            language = language(),
+        )
+        return try {
+            val response = post("route", json.encodeToString(ValhallaOsrmRequest.serializer(), request))
+            if (!response.isSuccessful) return emptyMap()
+            parseLaneGuidance(json.decodeFromString(OsrmResponse.serializer(), response.body), route)
+        } catch (ignored: IOException) {
+            emptyMap()
+        } catch (ignored: SerializationException) {
+            emptyMap()
+        } catch (ignored: IllegalArgumentException) {
+            emptyMap()
+        }
+    }
+
+    /**
+     * Associe les voies de chaque étape OSRM à la manœuvre Valhalla la plus proche (à moins de 40 m).
+     * Les voies d'une manœuvre sont celles de son intersection (ou de la dernière intersection avant elle).
+     */
+    internal fun parseLaneGuidance(response: OsrmResponse, route: Route): Map<Int, List<Lane>> {
+        val steps = response.routes.firstOrNull()?.legs?.flatMap { it.steps }.orEmpty()
+        val maneuverPoints = route.maneuvers.map { route.geometry.points[it.beginShapeIndex] }
+        val result = mutableMapOf<Int, List<Lane>>()
+        steps.forEachIndexed { index, step ->
+            val lanes = step.intersections.firstOrNull()?.lanes?.takeIf { it.isNotEmpty() }
+                ?: steps.getOrNull(index - 1)?.intersections?.lastOrNull()?.lanes?.takeIf { it.isNotEmpty() }
+                ?: return@forEachIndexed
+            val location = step.maneuver.location.takeIf { it.size >= 2 } ?: return@forEachIndexed
+            val point = runCatching { GeoPoint(location[1], location[0]) }.getOrNull() ?: return@forEachIndexed
+            val nearest = maneuverPoints.withIndex().minByOrNull { GeoMath.distanceMeters(it.value, point) }
+                ?: return@forEachIndexed
+            if (GeoMath.distanceMeters(nearest.value, point) <= LANE_MATCH_METERS) {
+                result[nearest.index] = lanes.map { lane ->
+                    Lane(lane.indications.mapNotNull(::laneDirection).toSet(), lane.valid)
+                }
+            }
+        }
+        return result
+    }
+
+    private fun autoOptions(options: RouteOptions) = ValhallaAutoOptions(
+        useTolls = if (options.avoidTolls) AVOID else NEUTRAL,
+        useHighways = if (options.avoidHighways) AVOID else NEUTRAL,
+        useFerry = if (options.avoidFerries) AVOID else NEUTRAL,
+    )
+
     private suspend fun post(path: String, body: String) = client.execute(
         Request.Builder()
             .url(baseUrl.resolve(path) ?: throw IOException("URL invalide"))
@@ -213,6 +270,20 @@ class ValhallaRoutingRepository(
             // Indispensable : sans cela, les champs à valeur par défaut (costing = "auto", units…)
             // ne sont pas envoyés et Valhalla refuse la demande.
             encodeDefaults = true
+        }
+
+        private const val LANE_MATCH_METERS = 40.0
+
+        fun laneDirection(indication: String): LaneDirection? = when (indication.lowercase()) {
+            "sharp left" -> LaneDirection.SHARP_LEFT
+            "left" -> LaneDirection.LEFT
+            "slight left" -> LaneDirection.SLIGHT_LEFT
+            "straight" -> LaneDirection.STRAIGHT
+            "slight right" -> LaneDirection.SLIGHT_RIGHT
+            "right" -> LaneDirection.RIGHT
+            "sharp right" -> LaneDirection.SHARP_RIGHT
+            "uturn" -> LaneDirection.UTURN
+            else -> null
         }
 
         /** Correspondance avec l'énumération des manœuvres Valhalla. */

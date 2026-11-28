@@ -173,4 +173,40 @@ class ValhallaRoutingRepositoryTest {
         repository.routes(GeoPoint(48.0, 2.0), GeoPoint(48.01, 2.0), RouteOptions(mode = TravelMode.WALK))
         assertTrue(server.takeRequest().body.readUtf8().contains("\"costing\":\"pedestrian\""))
     }
+
+    @Test
+    fun `lane guidance from the OSRM format is matched to maneuvers`() = runTest {
+        server.enqueue(MockResponse().setBody("{\"trip\":${trip(110.0, false)}}"))
+        val route = (repository.routes(GeoPoint(48.85, 2.35), GeoPoint(48.87, 2.37), RouteOptions()) as Outcome.Success)
+            .value.first()
+        server.takeRequest()
+        // Étape 2 : manœuvre au point 1 du tracé (48.86, 2.36), 3 voies dont les 2 de droite conviennent.
+        server.enqueue(
+            MockResponse().setBody(
+                """{"routes":[{"legs":[{"steps":[
+                  {"maneuver":{"location":[2.3522,48.8566]},"intersections":[{"location":[2.3522,48.8566]}]},
+                  {"maneuver":{"location":[2.36,48.86]},"intersections":[{"location":[2.36,48.86],"lanes":[
+                    {"indications":["left","straight"],"valid":false},
+                    {"indications":["straight","right"],"valid":true},
+                    {"indications":["right"],"valid":true}]}]},
+                  {"maneuver":{"location":[10.0,40.0]},"intersections":[{"location":[10.0,40.0],"lanes":[
+                    {"indications":["left"],"valid":true}]}]}
+                ]}]}]}""",
+            ),
+        )
+        val lanes = repository.laneGuidance(route, RouteOptions())
+        assertEquals(setOf(1), lanes.keys) // l'étape trop éloignée d'une manœuvre est ignorée
+        assertEquals(listOf(false, true, true), lanes.getValue(1).map { it.valid })
+        assertEquals(setOf(LaneDirection.STRAIGHT, LaneDirection.RIGHT), lanes.getValue(1)[1].directions)
+        assertTrue(server.takeRequest().body.readUtf8().contains("\"format\":\"osrm\""))
+    }
+
+    @Test
+    fun `lane guidance failure is silent`() = runTest {
+        server.enqueue(MockResponse().setBody("{\"trip\":${trip(110.0, false)}}"))
+        val route = (repository.routes(GeoPoint(48.85, 2.35), GeoPoint(48.87, 2.37), RouteOptions()) as Outcome.Success)
+            .value.first()
+        server.enqueue(MockResponse().setResponseCode(400).setBody("{}"))
+        assertEquals(emptyMap<Int, List<Lane>>(), repository.laneGuidance(route, RouteOptions()))
+    }
 }

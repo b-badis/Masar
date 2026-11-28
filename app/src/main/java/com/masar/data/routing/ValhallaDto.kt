@@ -15,6 +15,41 @@ internal data class ValhallaRouteRequest(
 )
 
 @Serializable
+internal data class ValhallaOsrmRequest(
+    val locations: List<ValhallaLocation>,
+    val costing: String = "auto",
+    @SerialName("costing_options") val costingOptions: Map<String, ValhallaAutoOptions> = emptyMap(),
+    /** Format compatible OSRM : c'est lui qui contient les voies (intersections[].lanes). */
+    val format: String = "osrm",
+    val language: String,
+    val units: String = "kilometers",
+)
+
+@Serializable
+internal data class OsrmResponse(val routes: List<OsrmRoute> = emptyList())
+
+@Serializable
+internal data class OsrmRoute(val legs: List<OsrmLeg> = emptyList())
+
+@Serializable
+internal data class OsrmLeg(val steps: List<OsrmStep> = emptyList())
+
+@Serializable
+internal data class OsrmStep(
+    val maneuver: OsrmManeuver = OsrmManeuver(),
+    val intersections: List<OsrmIntersection> = emptyList(),
+)
+
+@Serializable
+internal data class OsrmManeuver(val location: List<Double> = emptyList())
+
+@Serializable
+internal data class OsrmIntersection(val location: List<Double> = emptyList(), val lanes: List<OsrmLane> = emptyList())
+
+@Serializable
+internal data class OsrmLane(val indications: List<String> = emptyList(), val valid: Boolean = false)
+
+@Serializable
 internal data class ValhallaLocation(
     val lat: Double,
     val lon: Double,

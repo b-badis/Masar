@@ -51,6 +51,7 @@ import com.masar.data.prayer.PrayerMethod
 import com.masar.data.prefs.AppSettings
 import com.masar.data.prefs.NightMode
 import com.masar.data.prefs.SpeedDisplay
+import com.masar.data.prefs.ZoneLabel
 import com.masar.ui.components.IconBadge
 import com.masar.ui.components.ScreenHeader
 
@@ -106,6 +107,12 @@ fun SettingsScreen(
                 settings.dangerZonesEnabled,
             ) { v ->
                 onUpdate { it.copy(dangerZonesEnabled = v) }
+            }
+            if (settings.dangerZonesEnabled) {
+                Text(stringResource(R.string.settings_zone_label), style = MaterialTheme.typography.labelLarge)
+                ChoiceRow(ZoneLabel.entries, settings.zoneLabel, label = { stringResource(it.label()) }) { v ->
+                    onUpdate { it.copy(zoneLabel = v) }
+                }
             }
             Text(
                 stringResource(R.string.settings_danger_zones_hint),
@@ -264,6 +271,11 @@ private fun SpeedDisplay.label(): Int = when (this) {
     SpeedDisplay.ALWAYS -> R.string.speed_display_always
     SpeedDisplay.SMART -> R.string.speed_display_smart
     SpeedDisplay.NEVER -> R.string.speed_display_never
+}
+
+private fun ZoneLabel.label(): Int = when (this) {
+    ZoneLabel.RADAR -> R.string.zone_label_radar
+    ZoneLabel.DANGER -> R.string.zone_label_danger
 }
 
 private fun NightMode.label(): Int = when (this) {

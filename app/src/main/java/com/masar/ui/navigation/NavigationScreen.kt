@@ -1,6 +1,5 @@
 package com.masar.ui.navigation
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,11 +23,11 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Mosque
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -51,17 +50,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.masar.R
 import com.masar.data.notes.RoadNoteType
 import com.masar.data.prayer.NextPrayer
 import com.masar.data.prefs.SpeedDisplay
-import com.masar.data.routing.Maneuver
 import com.masar.navigation.NavigationState
 import com.masar.ui.components.IconBadge
-import com.masar.ui.components.ManeuverIcon
 import com.masar.ui.components.MyLocationButton
 import com.masar.ui.components.SpeedPanel
 import com.masar.ui.components.color
@@ -69,8 +65,6 @@ import com.masar.ui.components.icon
 import com.masar.ui.format.Formatters
 import com.masar.ui.places.label
 import com.masar.ui.theme.GuidanceColors
-import com.masar.ui.theme.GuidanceDistanceStyle
-import com.masar.ui.theme.GuidanceStreetStyle
 
 /**
  * Écran de guidage (FEATURES C1, D1, D2, F1) : un grand bandeau de manœuvre lisible d'un coup d'œil,
@@ -83,10 +77,11 @@ fun NavigationScreen(
     nextPrayer: NextPrayer?,
     actions: NavigationActions,
     modifier: Modifier = Modifier,
+    radarLabel: Boolean = true,
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         when (state) {
-            is NavigationState.Active -> ActiveGuidance(state, speedDisplay, nextPrayer, actions)
+            is NavigationState.Active -> ActiveGuidance(state, speedDisplay, nextPrayer, actions, radarLabel)
             is NavigationState.Arrived -> ArrivalCard(state, actions.onFinish, Modifier.align(Alignment.BottomCenter))
             NavigationState.Idle -> Unit
         }
@@ -113,6 +108,7 @@ private fun ActiveGuidance(
     speedDisplay: SpeedDisplay,
     nextPrayer: NextPrayer?,
     actions: NavigationActions,
+    radarLabel: Boolean,
 ) {
     val context = LocalContext.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
@@ -140,16 +136,21 @@ private fun ActiveGuidance(
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
-            ManeuverBanner(
+            GuidanceHeader(
                 maneuver = maneuver,
+                distanceMeters = progress?.distanceToNextManeuverMeters,
                 distanceText = progress?.let { Formatters.distance(context, it.distanceToNextManeuverMeters) },
+                lanes = state.route.laneGuidance[nextIndex],
+                thenManeuver = thenManeuver,
                 isRerouting = state.isRerouting,
                 isEstimated = progress?.isEstimated == true,
-                hasThen = thenManeuver != null,
             )
-            if (thenManeuver != null) ThenPill(thenManeuver)
             state.dangerZoneRemainingMeters?.let { remainingMeters ->
-                DangerZoneBanner(Formatters.distance(context, remainingMeters), Modifier.padding(top = 8.dp))
+                DangerZoneBanner(
+                    Formatters.distance(context, remainingMeters),
+                    radarLabel,
+                    Modifier.padding(top = 8.dp),
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 state.lanes?.takeIf { it > 1 }?.let { lanes ->
@@ -267,126 +268,26 @@ private const val NEAR_LIMIT_KMH = 10
 
 /** Zone de danger (FEATURES G1) : jamais la position d'un radar, seulement la longueur restante de la zone. */
 @Composable
-private fun DangerZoneBanner(remaining: String, modifier: Modifier = Modifier) {
+private fun DangerZoneBanner(remaining: String, radar: Boolean, modifier: Modifier = Modifier) {
     Surface(color = GuidanceColors.Alert, shape = CircleShape, shadowElevation = 6.dp, modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Icon(Icons.Rounded.Warning, contentDescription = null, tint = Color.White)
+            Icon(
+                if (radar) Icons.Rounded.PhotoCamera else Icons.Rounded.Warning,
+                contentDescription = null,
+                tint = Color.White,
+            )
             Text(
-                stringResource(R.string.navigation_danger_zone, remaining),
+                stringResource(
+                    if (radar) R.string.navigation_radar_zone else R.string.navigation_danger_zone,
+                    remaining,
+                ),
                 color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
             )
-        }
-    }
-}
-
-@Composable
-private fun ManeuverBanner(
-    maneuver: Maneuver?,
-    distanceText: String?,
-    isRerouting: Boolean,
-    isEstimated: Boolean,
-    hasThen: Boolean,
-) {
-    Surface(
-        color = GuidanceColors.Banner,
-        shape = if (hasThen) {
-            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 24.dp)
-        } else {
-            RoundedCornerShape(24.dp)
-        },
-        shadowElevation = 10.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("maneuver_banner"),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-        ) {
-            if (maneuver != null) {
-                Box(contentAlignment = Alignment.Center) {
-                    ManeuverIcon(maneuver.type, size = 72.dp)
-                    maneuver.roundaboutExit?.let { exit ->
-                        Text(
-                            exit.toString(),
-                            color = GuidanceColors.Banner,
-                            fontWeight = FontWeight.ExtraBold,
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .background(Color.White, CircleShape)
-                                .padding(horizontal = 7.dp, vertical = 1.dp),
-                        )
-                    }
-                }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                if (isRerouting) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            color = Color.White,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(26.dp),
-                        )
-                        Text(
-                            stringResource(R.string.navigation_rerouting),
-                            color = Color.White,
-                            style = GuidanceStreetStyle,
-                        )
-                    }
-                } else if (distanceText != null) {
-                    Text(distanceText, color = Color.White, style = GuidanceDistanceStyle)
-                }
-                Text(
-                    text = maneuver?.let { streetOrInstruction(it) }.orEmpty(),
-                    color = Color.White,
-                    style = GuidanceStreetStyle,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (isEstimated) {
-                    Text(
-                        stringResource(R.string.navigation_estimated_position),
-                        color = Color.White.copy(alpha = 0.8f),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Nom de la rue si connu (le plus utile au volant), sinon l'instruction complète. */
-private fun streetOrInstruction(maneuver: Maneuver): String = maneuver.streetName ?: maneuver.instruction
-
-/** « Puis ↱ » : la manœuvre qui suit de près la prochaine, comme dans Waze. */
-@Composable
-private fun ThenPill(maneuver: Maneuver) {
-    Surface(
-        color = GuidanceColors.BannerNext,
-        shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
-        shadowElevation = 6.dp,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            Text(
-                stringResource(R.string.navigation_then),
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            ManeuverIcon(maneuver.type, size = 28.dp)
         }
     }
 }

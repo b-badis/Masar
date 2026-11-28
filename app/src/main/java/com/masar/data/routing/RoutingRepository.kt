@@ -16,4 +16,11 @@ interface RoutingRepository {
 
     /** Limitations de vitesse, tunnels et nombre de voies le long du tracé ; vides si indisponibles. */
     suspend fun roadAttributes(route: Route): RoadAttributes
+
+    /** Voies conseillées à chaque manœuvre (FEATURES C4) ; vide si indisponible (jamais d'erreur bloquante). */
+    suspend fun laneGuidance(
+        route: Route,
+        options: RouteOptions,
+        via: List<GeoPoint> = emptyList(),
+    ): Map<Int, List<Lane>>
 }

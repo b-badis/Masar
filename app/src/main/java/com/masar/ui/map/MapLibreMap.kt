@@ -59,8 +59,8 @@ sealed interface MapCamera {
     /** Cadre l'itinéraire sélectionné. */
     data object FitRoutes : MapCamera
 
-    /** Vue de guidage : suit la position, orientée dans le sens de la marche, inclinée. */
-    data object Navigation : MapCamera
+    /** Vue de guidage : suit la position, orientée dans le sens de la marche, inclinée ; zoom selon la situation. */
+    data class Navigation(val zoom: Double = NAVIGATION_ZOOM) : MapCamera
 
     /** L'utilisateur déplace la carte librement. */
     data object Free : MapCamera
@@ -181,7 +181,7 @@ fun MasarMap(
         val map = holder.map ?: return@LaunchedEffect
         val location = userLocation ?: return@LaunchedEffect
         holder.followInitialized = false
-        follow(map, holder, if (camera == MapCamera.Navigation) camera else MapCamera.FollowUser, location)
+        follow(map, holder, if (camera is MapCamera.Navigation) camera else MapCamera.FollowUser, location)
     }
 }
 
@@ -197,11 +197,11 @@ private fun follow(map: MapLibreMap, holder: MapHolder, camera: MapCamera, locat
                 FOLLOW_ANIMATION_MS,
             )
         }
-        MapCamera.Navigation -> map.animateCamera(
+        is MapCamera.Navigation -> map.animateCamera(
             CameraUpdateFactory.newCameraPosition(
                 CameraPosition.Builder()
                     .target(location.toLatLng())
-                    .zoom(NAVIGATION_ZOOM)
+                    .zoom(camera.zoom)
                     .tilt(NAVIGATION_TILT)
                     .bearing(if (location.hasBearing()) location.bearing.toDouble() else map.cameraPosition.bearing)
                     // Position un peu en bas de l'écran : on voit mieux la route devant soi.
@@ -416,7 +416,7 @@ private fun navigationArrow(density: Float): Bitmap {
 private const val ARROW_SIZE_DP = 44
 
 private const val FOLLOW_ZOOM = 15.0
-private const val NAVIGATION_ZOOM = 16.5
+const val NAVIGATION_ZOOM = 16.5
 private const val NAVIGATION_TILT = 50.0
 private const val NAVIGATION_TOP_PADDING_RATIO = 0.4
 private const val FIT_ANIMATION_MS = 600
@@ -443,6 +443,6 @@ private fun applyCamera(map: MapLibreMap, camera: MapCamera, selected: RouteGeom
             )
         }
         // Suivi et guidage : gérés à chaque position (voir MasarMap) ; mode libre : on ne touche à rien.
-        MapCamera.FollowUser, MapCamera.Navigation, MapCamera.Free -> Unit
+        MapCamera.FollowUser, is MapCamera.Navigation, MapCamera.Free -> Unit
     }
 }

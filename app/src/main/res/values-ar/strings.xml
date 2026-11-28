@@ -185,4 +185,24 @@
         <item quantity="many">%d مسارًا</item>
         <item quantity="other">%d مسار</item>
     </plurals>
+    <string name="maneuver_depart">انطلق</string>
+    <string name="maneuver_straight">تابع مباشرة</string>
+    <string name="maneuver_slight_right">التزم اليمين</string>
+    <string name="maneuver_right">انعطف يمينًا</string>
+    <string name="maneuver_sharp_right">انعطف بحدة يمينًا</string>
+    <string name="maneuver_uturn">استدر للخلف</string>
+    <string name="maneuver_sharp_left">انعطف بحدة يسارًا</string>
+    <string name="maneuver_left">انعطف يسارًا</string>
+    <string name="maneuver_slight_left">التزم اليسار</string>
+    <string name="maneuver_exit_right">اسلك المخرج على اليمين</string>
+    <string name="maneuver_exit_left">اسلك المخرج على اليسار</string>
+    <string name="maneuver_merge">اندمج في الطريق</string>
+    <string name="maneuver_roundabout">ادخل الدوّار</string>
+    <string name="maneuver_roundabout_exit">في الدوّار، المخرج رقم %1$d</string>
+    <string name="maneuver_ferry">استقل العبّارة</string>
+    <string name="maneuver_destination">الوصول</string>
+    <string name="navigation_radar_zone">منطقة رادار · متبقٍ %1$s</string>
+    <string name="settings_zone_label">تسمية المناطق</string>
+    <string name="zone_label_radar">منطقة رادار</string>
+    <string name="zone_label_danger">منطقة خطر (الصيغة القانونية في فرنسا)</string>
 </resources>

@@ -181,4 +181,24 @@
         <item quantity="one">%d lane</item>
         <item quantity="other">%d lanes</item>
     </plurals>
+    <string name="maneuver_depart">Start</string>
+    <string name="maneuver_straight">Continue straight</string>
+    <string name="maneuver_slight_right">Keep right</string>
+    <string name="maneuver_right">Turn right</string>
+    <string name="maneuver_sharp_right">Sharp right</string>
+    <string name="maneuver_uturn">Make a U-turn</string>
+    <string name="maneuver_sharp_left">Sharp left</string>
+    <string name="maneuver_left">Turn left</string>
+    <string name="maneuver_slight_left">Keep left</string>
+    <string name="maneuver_exit_right">Take the exit on the right</string>
+    <string name="maneuver_exit_left">Take the exit on the left</string>
+    <string name="maneuver_merge">Merge</string>
+    <string name="maneuver_roundabout">Enter the roundabout</string>
+    <string name="maneuver_roundabout_exit">At the roundabout, exit %1$d</string>
+    <string name="maneuver_ferry">Take the ferry</string>
+    <string name="maneuver_destination">Arrival</string>
+    <string name="navigation_radar_zone">Speed camera zone · %1$s left</string>
+    <string name="settings_zone_label">Zone label</string>
+    <string name="zone_label_radar">Speed camera zone</string>
+    <string name="zone_label_danger">Danger zone (legal wording in France)</string>
 </resources>

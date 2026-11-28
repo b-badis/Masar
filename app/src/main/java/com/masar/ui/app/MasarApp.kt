@@ -40,10 +40,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.masar.R
 import com.masar.core.crash.CrashLog
 import com.masar.core.geo.GeoPoint
+import com.masar.core.geo.RouteGeometry
 import com.masar.data.external.ExternalDestinationParser
 import com.masar.data.places.PoiCategory
 import com.masar.data.prefs.NightMode
+import com.masar.data.prefs.ZoneLabel
 import com.masar.navigation.NavigationState
+import com.masar.navigation.RouteProgress
 import com.masar.ui.home.HomeActions
 import com.masar.ui.home.HomeCards
 import com.masar.ui.home.HomeScreen
@@ -149,13 +152,14 @@ fun MasarApp(viewModel: MainViewModel) {
 
     val camera = when {
         !following -> MapCamera.Free
-        isNavigating -> MapCamera.Navigation
+        isNavigating -> MapCamera.Navigation(navigationZoom(activeNavigation?.progress))
         preview != null && preview.routes.isNotEmpty() -> MapCamera.FitRoutes
         userLocation != null -> MapCamera.FollowUser
         else -> MapCamera.Fixed(INITIAL_CENTER, INITIAL_ZOOM)
     }
     val routes = when {
-        isNavigating -> listOfNotNull(activeNavigation?.route?.geometry)
+        // Guidage : seule la route restante est dessinée (la portion parcourue s'efface).
+        isNavigating -> listOfNotNull(activeNavigation?.let { remainingGeometry(it) })
         preview != null -> preview.routes.map { it.geometry }
         else -> emptyList()
     }
@@ -291,6 +295,7 @@ fun MasarApp(viewModel: MainViewModel) {
             Screen.Navigation -> NavigationScreen(
                 state = navigation,
                 speedDisplay = settings.speedDisplay,
+                radarLabel = settings.zoneLabel == ZoneLabel.RADAR,
                 nextPrayer = prayer?.next,
                 actions = NavigationActions(
                     onRecenter = onMyLocation,
@@ -348,6 +353,38 @@ fun MasarApp(viewModel: MainViewModel) {
             )
         }
     }
+}
+
+/**
+ * Zoom automatique du guidage : large sur autoroute pour anticiper, rapproché en ville,
+ * et encore plus près juste avant une manœuvre. Valeurs par paliers pour éviter les va-et-vient.
+ */
+private fun navigationZoom(progress: RouteProgress?): Double {
+    val speed = progress?.speedKmh ?: 0
+    val base = when {
+        speed >= HIGHWAY_KMH -> HIGHWAY_ZOOM
+        speed >= ROAD_KMH -> ROAD_ZOOM
+        else -> CITY_ZOOM
+    }
+    val nearManeuver = (progress?.distanceToNextManeuverMeters ?: Double.MAX_VALUE) < MANEUVER_ZOOM_METERS
+    return if (nearManeuver) maxOf(base, MANEUVER_ZOOM) else base
+}
+
+private const val HIGHWAY_KMH = 90
+private const val ROAD_KMH = 50
+private const val HIGHWAY_ZOOM = 14.8
+private const val ROAD_ZOOM = 15.8
+private const val CITY_ZOOM = 16.6
+private const val MANEUVER_ZOOM = 17.3
+private const val MANEUVER_ZOOM_METERS = 250.0
+
+/** Tracé restant : de ma position (recalée) jusqu'à l'arrivée. */
+private fun remainingGeometry(state: NavigationState.Active): RouteGeometry {
+    val geometry = state.route.geometry
+    val progress = state.progress ?: return geometry
+    val from = (progress.shapeIndex + 1).coerceAtMost(geometry.points.size - 1)
+    val points = listOf(progress.position) + geometry.points.drop(from)
+    return if (points.size >= 2) RouteGeometry(points) else geometry
 }
 
 @Composable

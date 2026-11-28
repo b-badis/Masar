@@ -100,6 +100,20 @@ class ScreenshotsTest {
             hasHighways = true,
             hasFerries = false,
             encodedShape = Polyline.encode(points),
+            laneGuidance = mapOf(
+                1 to listOf(
+                    com.masar.data.routing.Lane(setOf(com.masar.data.routing.LaneDirection.LEFT), false),
+                    com.masar.data.routing.Lane(setOf(com.masar.data.routing.LaneDirection.STRAIGHT), false),
+                    com.masar.data.routing.Lane(
+                        setOf(
+                            com.masar.data.routing.LaneDirection.STRAIGHT,
+                            com.masar.data.routing.LaneDirection.RIGHT,
+                        ),
+                        true,
+                    ),
+                    com.masar.data.routing.Lane(setOf(com.masar.data.routing.LaneDirection.RIGHT), true),
+                ),
+            ),
         )
     }
 
@@ -179,7 +193,7 @@ class ScreenshotsTest {
                     bearingDegrees = 90f,
                     shapeIndex = 5,
                     nextManeuverIndex = 1,
-                    distanceToNextManeuverMeters = 350.0,
+                    distanceToNextManeuverMeters = 180.0,
                     remainingDistanceMeters = 6200.0,
                     remainingSeconds = 980.0,
                     speedKmh = 47,

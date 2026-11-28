@@ -188,4 +188,24 @@
         <item quantity="one">%d voie</item>
         <item quantity="other">%d voies</item>
     </plurals>
+    <string name="maneuver_depart">Partez</string>
+    <string name="maneuver_straight">Continuez tout droit</string>
+    <string name="maneuver_slight_right">Serrez à droite</string>
+    <string name="maneuver_right">Tournez à droite</string>
+    <string name="maneuver_sharp_right">Tournez franchement à droite</string>
+    <string name="maneuver_uturn">Faites demi-tour</string>
+    <string name="maneuver_sharp_left">Tournez franchement à gauche</string>
+    <string name="maneuver_left">Tournez à gauche</string>
+    <string name="maneuver_slight_left">Serrez à gauche</string>
+    <string name="maneuver_exit_right">Prenez la sortie à droite</string>
+    <string name="maneuver_exit_left">Prenez la sortie à gauche</string>
+    <string name="maneuver_merge">Insérez-vous</string>
+    <string name="maneuver_roundabout">Prenez le rond-point</string>
+    <string name="maneuver_roundabout_exit">Au rond-point, sortie n° %1$d</string>
+    <string name="maneuver_ferry">Prenez le ferry</string>
+    <string name="maneuver_destination">Arrivée</string>
+    <string name="navigation_radar_zone">Zone radar · encore %1$s</string>
+    <string name="settings_zone_label">Libellé des zones</string>
+    <string name="zone_label_radar">Zone radar</string>
+    <string name="zone_label_danger">Zone de danger (formulation légale en France)</string>
 </resources>

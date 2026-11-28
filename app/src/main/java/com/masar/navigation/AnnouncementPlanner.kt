@@ -1,12 +1,18 @@
 package com.masar.navigation
 
+import com.masar.data.routing.Lane
 import com.masar.data.routing.Maneuver
 
 /**
  * Choisit quoi annoncer et quand (logique pure, testée unitairement).
  * Les distances d'annonce dépendent de la vitesse (docs/FEATURES.md, C2) ; chaque annonce n'est dite qu'une fois.
  */
-class AnnouncementPlanner(private val maneuvers: List<Maneuver>, private val phrases: Phrases) {
+class AnnouncementPlanner(
+    private val maneuvers: List<Maneuver>,
+    private val phrases: Phrases,
+    /** Voies conseillées pour une manœuvre (chargées après coup : lues à chaque annonce). */
+    private val lanesFor: (Int) -> List<Lane>? = { null },
+) {
 
     private val spoken = mutableMapOf<Int, MutableSet<Int>>()
 
@@ -26,11 +32,14 @@ class AnnouncementPlanner(private val maneuvers: List<Maneuver>, private val phr
         val threshold = crossed.min()
         done += thresholds.filter { it >= threshold }
         val isFinal = threshold == thresholds.min()
-        return if (isFinal) {
+        val instruction = if (isFinal) {
             maneuver.verbalPre ?: maneuver.instruction
         } else {
             phrases.inDistance(distance, maneuver.verbalAlert ?: maneuver.verbalPre ?: maneuver.instruction)
-        }.ifBlank { null }
+        }.ifBlank { return null }
+        // Conseil de voie sur les annonces anticipées : c'est là qu'on a le temps de se placer.
+        val lanes = if (isFinal) null else LaneAdvisor.advise(lanesFor(index))?.let(phrases::lanes)
+        return listOfNotNull(instruction, lanes).joinToString(" ")
     }
 
     companion object {
