@@ -9,16 +9,24 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.morched.R
 import com.morched.ui.theme.MorchedTheme
+import leakcanary.DetectLeaksAfterTestSuccess
+import leakcanary.TestDescriptionHolder
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class HomeOverlayTest {
 
+    private val composeRule = createComposeRule()
+
+    // Le test échoue si une fuite mémoire est détectée après son exécution.
     @get:Rule
-    val composeRule = createComposeRule()
+    val rules: RuleChain = RuleChain.outerRule(TestDescriptionHolder)
+        .around(DetectLeaksAfterTestSuccess())
+        .around(composeRule)
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 

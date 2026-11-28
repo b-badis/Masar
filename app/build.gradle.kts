@@ -25,8 +25,6 @@ android {
         versionName = System.getenv("VERSION_NAME") ?: "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Fait échouer un test instrumenté si une fuite mémoire est détectée.
-        testInstrumentationRunnerArguments["listener"] = "leakcanary.FailTestOnLeakRunListener"
     }
 
     androidResources {
