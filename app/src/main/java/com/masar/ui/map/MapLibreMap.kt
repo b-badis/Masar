@@ -77,6 +77,8 @@ fun MasarMap(
     destination: GeoPoint? = null,
     contentPadding: PaddingValues = PaddingValues(),
     onUserMovedMap: () -> Unit = {},
+    /** Incrémenté à chaque appui sur « Ma position » : force le recentrage, même déjà en mode suivi. */
+    recenterRequest: Int = 0,
     styleUrl: String = OPEN_FREE_MAP_STYLE,
 ) {
     val context = LocalContext.current
@@ -154,32 +156,44 @@ fun MasarMap(
     LaunchedEffect(holder.ready, camera, userLocation) {
         val map = holder.map ?: return@LaunchedEffect
         val location = userLocation ?: return@LaunchedEffect
-        when (camera) {
-            MapCamera.FollowUser -> {
-                val zoom = if (holder.followInitialized) map.cameraPosition.zoom else FOLLOW_ZOOM
-                holder.followInitialized = true
-                map.animateCamera(
-                    CameraUpdateFactory.newCameraPosition(
-                        CameraPosition.Builder().target(location.toLatLng()).zoom(zoom).bearing(0.0).tilt(0.0).build(),
-                    ),
-                    FOLLOW_ANIMATION_MS,
-                )
-            }
-            MapCamera.Navigation -> map.animateCamera(
+        follow(map, holder, camera, location)
+    }
+    // « Ma position » : retour au zoom de suivi, même si la caméra suivait déjà.
+    LaunchedEffect(recenterRequest) {
+        if (recenterRequest == 0) return@LaunchedEffect
+        val map = holder.map ?: return@LaunchedEffect
+        val location = userLocation ?: return@LaunchedEffect
+        holder.followInitialized = false
+        follow(map, holder, if (camera == MapCamera.Navigation) camera else MapCamera.FollowUser, location)
+    }
+}
+
+private fun follow(map: MapLibreMap, holder: MapHolder, camera: MapCamera, location: Location) {
+    when (camera) {
+        MapCamera.FollowUser -> {
+            val zoom = if (holder.followInitialized) map.cameraPosition.zoom else FOLLOW_ZOOM
+            holder.followInitialized = true
+            map.animateCamera(
                 CameraUpdateFactory.newCameraPosition(
-                    CameraPosition.Builder()
-                        .target(location.toLatLng())
-                        .zoom(NAVIGATION_ZOOM)
-                        .tilt(NAVIGATION_TILT)
-                        .bearing(if (location.hasBearing()) location.bearing.toDouble() else map.cameraPosition.bearing)
-                        // Position un peu en bas de l'écran : on voit mieux la route devant soi.
-                        .padding(0.0, map.height * NAVIGATION_TOP_PADDING_RATIO, 0.0, 0.0)
-                        .build(),
+                    CameraPosition.Builder().target(location.toLatLng()).zoom(zoom).bearing(0.0).tilt(0.0).build(),
                 ),
-                NAVIGATION_ANIMATION_MS,
+                FOLLOW_ANIMATION_MS,
             )
-            else -> Unit
         }
+        MapCamera.Navigation -> map.animateCamera(
+            CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder()
+                    .target(location.toLatLng())
+                    .zoom(NAVIGATION_ZOOM)
+                    .tilt(NAVIGATION_TILT)
+                    .bearing(if (location.hasBearing()) location.bearing.toDouble() else map.cameraPosition.bearing)
+                    // Position un peu en bas de l'écran : on voit mieux la route devant soi.
+                    .padding(0.0, map.height * NAVIGATION_TOP_PADDING_RATIO, 0.0, 0.0)
+                    .build(),
+            ),
+            NAVIGATION_ANIMATION_MS,
+        )
+        else -> Unit
     }
 }
 

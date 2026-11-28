@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -89,6 +90,7 @@ fun MasarApp(viewModel: MainViewModel) {
     val locationEnabled by viewModel.locationEnabled.collectAsStateWithLifecycle()
 
     var following by rememberSaveable { mutableStateOf(true) }
+    var recenterRequest by remember { mutableIntStateOf(0) }
     var askedPermission by rememberSaveable { mutableStateOf(false) }
     var clipboardAddress by remember { mutableStateOf<String?>(null) }
     var dismissedClipboard by rememberSaveable { mutableStateOf<String?>(null) }
@@ -162,6 +164,11 @@ fun MasarApp(viewModel: MainViewModel) {
     }
     val mapDescription = stringResource(R.string.map_description)
     val share = { text: String -> shareText(context, text) }
+    val onMyLocation: () -> Unit = {
+        if (!hasPermission) requestLocation()
+        following = true
+        recenterRequest += 1
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         MasarMap(
@@ -177,6 +184,7 @@ fun MasarApp(viewModel: MainViewModel) {
                 bottom = if (preview != null) PreviewPanelHeight + 24.dp else 48.dp,
             ),
             onUserMovedMap = { following = false },
+            recenterRequest = recenterRequest,
             modifier = Modifier
                 .fillMaxSize()
                 .semantics { contentDescription = mapDescription },
@@ -193,7 +201,6 @@ fun MasarApp(viewModel: MainViewModel) {
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                 },
-                showRecenter = !following,
                 cards = HomeCards(
                     nextPrayerLabel = prayer?.next?.let { next ->
                         stringResource(
@@ -236,7 +243,7 @@ fun MasarApp(viewModel: MainViewModel) {
                 onWorkClick = { viewModel.onShortcut(SearchTarget.WORK) },
                 onHomeLongClick = { viewModel.openSearch(SearchTarget.HOME) },
                 onWorkLongClick = { viewModel.openSearch(SearchTarget.WORK) },
-                onRecenter = { following = true },
+                onRecenter = onMyLocation,
                 onRequestPermission = requestLocation,
             )
             is Screen.Search -> SearchScreen(
@@ -269,13 +276,13 @@ fun MasarApp(viewModel: MainViewModel) {
                 onBack = { viewModel.back() },
                 onInteraction = viewModel::cancelCountdown,
                 onParking = { viewModel.openPlaces(PlacesMode.AROUND_DESTINATION, PoiCategory.PARKING) },
+                onMyLocation = onMyLocation,
             )
             Screen.Navigation -> NavigationScreen(
                 state = navigation,
-                showRecenter = !following,
                 nextPrayer = prayer?.next,
                 actions = NavigationActions(
-                    onRecenter = { following = true },
+                    onRecenter = onMyLocation,
                     onToggleVoice = viewModel::toggleVoice,
                     onStop = viewModel::stopNavigation,
                     onFinish = viewModel::finishArrival,

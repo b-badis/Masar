@@ -39,6 +39,12 @@ class MainActivityTest {
     }
 
     @Test
+    fun myLocationButtonIsAlwaysVisibleAndClickable() {
+        composeRule.onNodeWithTag("my_location").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("search_bar").assertIsDisplayed()
+    }
+
+    @Test
     fun searchScreenOpensAndClosesWithBack() {
         composeRule.onNodeWithTag("search_bar").performClick()
         composeRule.onNodeWithTag("search_field").assertIsDisplayed()

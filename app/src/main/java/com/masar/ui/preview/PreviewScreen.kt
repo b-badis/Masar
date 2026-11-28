@@ -37,6 +37,7 @@ import com.masar.data.routing.Route
 import com.masar.data.routing.RouteOptions
 import com.masar.data.routing.TravelMode
 import com.masar.ui.app.Screen
+import com.masar.ui.components.MyLocationButton
 import com.masar.ui.components.errorMessage
 import com.masar.ui.format.Formatters
 
@@ -55,6 +56,7 @@ fun PreviewScreen(
     onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
     onParking: () -> Unit = {},
+    onMyLocation: () -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         Surface(
@@ -91,6 +93,15 @@ fun PreviewScreen(
             }
         }
 
+        MyLocationButton(
+            onClick = {
+                onInteraction()
+                onMyLocation()
+            },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = PreviewPanelHeight + 16.dp),
+        )
         Surface(
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = MaterialTheme.colorScheme.surface,

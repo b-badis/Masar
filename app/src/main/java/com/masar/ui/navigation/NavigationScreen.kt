@@ -40,6 +40,7 @@ import com.masar.data.notes.RoadNoteType
 import com.masar.data.prayer.NextPrayer
 import com.masar.navigation.NavigationState
 import com.masar.ui.components.ManeuverIcon
+import com.masar.ui.components.MyLocationButton
 import com.masar.ui.components.RoundaboutExitBadge
 import com.masar.ui.components.SpeedPanel
 import com.masar.ui.format.Formatters
@@ -51,14 +52,13 @@ import com.masar.ui.theme.MasarNavy
 @Composable
 fun NavigationScreen(
     state: NavigationState,
-    showRecenter: Boolean,
     nextPrayer: NextPrayer?,
     actions: NavigationActions,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         when (state) {
-            is NavigationState.Active -> ActiveGuidance(state, showRecenter, nextPrayer, actions)
+            is NavigationState.Active -> ActiveGuidance(state, nextPrayer, actions)
             is NavigationState.Arrived -> ArrivalCard(state, actions.onFinish, Modifier.align(Alignment.BottomCenter))
             NavigationState.Idle -> Unit
         }
@@ -80,12 +80,7 @@ data class NavigationActions(
 )
 
 @Composable
-private fun ActiveGuidance(
-    state: NavigationState.Active,
-    showRecenter: Boolean,
-    nextPrayer: NextPrayer?,
-    actions: NavigationActions,
-) {
+private fun ActiveGuidance(state: NavigationState.Active, nextPrayer: NextPrayer?, actions: NavigationActions) {
     val context = LocalContext.current
     var showReportSheet by rememberSaveable { mutableStateOf(false) }
     val progress = state.progress
@@ -187,13 +182,7 @@ private fun ActiveGuidance(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    if (showRecenter) {
-                        ExtendedFloatingActionButton(
-                            onClick = actions.onRecenter,
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            contentColor = MaterialTheme.colorScheme.primary,
-                        ) { Text(stringResource(R.string.recenter)) }
-                    }
+                    MyLocationButton(onClick = actions.onRecenter)
                     if (prayerDuringTrip != null) {
                         ExtendedFloatingActionButton(
                             onClick = { actions.onMosqueBeforePrayer(prayerDuringTrip) },

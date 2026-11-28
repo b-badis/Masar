@@ -7,7 +7,6 @@
     <string name="edit_shortcut">تغيير العنوان</string>
     <string name="map_description">خريطة</string>
     <string name="map_attribution">© OpenFreeMap © OpenMapTiles © مساهمو OpenStreetMap</string>
-    <string name="recenter">إعادة التوسيط</string>
     <string name="location_permission_rationale">لإرشادك، يحتاج مسار إلى موقعك. يبقى الموقع على هاتفك.</string>
     <string name="location_permission_grant">السماح بالوصول إلى الموقع</string>
 
@@ -161,4 +160,5 @@
     <string name="location_enable">تفعيل</string>
     <string name="location_waiting">جارٍ تحديد موقعك… اخرج إلى الهواء الطلق إذا تأخّرت الإشارة.</string>
     <string name="location_settings">الإعدادات</string>
+    <string name="my_location">موقعي</string>
 </resources>

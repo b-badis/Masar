@@ -7,7 +7,6 @@
     <string name="edit_shortcut">Change address</string>
     <string name="map_description">Map</string>
     <string name="map_attribution">© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors</string>
-    <string name="recenter">Re-center</string>
     <string name="location_permission_rationale">To guide you, Masar needs your location. It stays on your phone.</string>
     <string name="location_permission_grant">Allow location</string>
 
@@ -161,4 +160,5 @@
     <string name="location_enable">Turn on</string>
     <string name="location_waiting">Finding your location… Go outside if it takes a while.</string>
     <string name="location_settings">Settings</string>
+    <string name="my_location">My location</string>
 </resources>

@@ -16,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.masar.R
+import com.masar.ui.components.MyLocationButton
 
 /** Informations affichées en cartes sur l'accueil (chacune facultative). */
 data class HomeCards(
@@ -60,7 +60,6 @@ fun HomeScreen(
     locationEnabled: Boolean,
     waitingForFix: Boolean,
     onOpenLocationSettings: () -> Unit,
-    showRecenter: Boolean,
     cards: HomeCards,
     actions: HomeActions,
     onSearchClick: () -> Unit,
@@ -122,16 +121,7 @@ fun HomeScreen(
                     ) { Text(stringResource(R.string.emergency)) }
                 }
                 Box(modifier = Modifier.weight(1f))
-                if (hasLocationPermission && showRecenter) {
-                    ExtendedFloatingActionButton(
-                        onClick = onRecenter,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.testTag("recenter"),
-                    ) {
-                        Text(stringResource(R.string.recenter))
-                    }
-                }
+                MyLocationButton(onClick = onRecenter)
             }
             when {
                 !hasLocationPermission -> PermissionBanner(onRequestPermission = onRequestPermission)
