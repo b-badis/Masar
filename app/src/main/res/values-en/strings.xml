@@ -156,4 +156,9 @@
     <string name="preview_walking">Walking route</string>
     <string name="preview_parking">Find parking</string>
     <string name="settings_version">Version: %1$s</string>
+    <string name="error_service">The routing service could not process the request (code %1$d). Please try again shortly.</string>
+    <string name="location_disabled">Phone location is turned off.</string>
+    <string name="location_enable">Turn on</string>
+    <string name="location_waiting">Finding your location… Go outside if it takes a while.</string>
+    <string name="location_settings">Settings</string>
 </resources>

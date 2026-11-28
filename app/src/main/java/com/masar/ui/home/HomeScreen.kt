@@ -57,6 +57,9 @@ data class HomeActions(
 @Composable
 fun HomeScreen(
     hasLocationPermission: Boolean,
+    locationEnabled: Boolean,
+    waitingForFix: Boolean,
+    onOpenLocationSettings: () -> Unit,
     showRecenter: Boolean,
     cards: HomeCards,
     actions: HomeActions,
@@ -130,7 +133,19 @@ fun HomeScreen(
                     }
                 }
             }
-            if (!hasLocationPermission) PermissionBanner(onRequestPermission = onRequestPermission)
+            when {
+                !hasLocationPermission -> PermissionBanner(onRequestPermission = onRequestPermission)
+                !locationEnabled -> InfoCard(
+                    text = stringResource(R.string.location_disabled),
+                    action = stringResource(R.string.location_enable),
+                    onAction = onOpenLocationSettings,
+                )
+                waitingForFix -> InfoCard(
+                    text = stringResource(R.string.location_waiting),
+                    action = stringResource(R.string.location_settings),
+                    onAction = onOpenLocationSettings,
+                )
+            }
         }
     }
 }

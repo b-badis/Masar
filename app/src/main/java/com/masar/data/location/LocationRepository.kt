@@ -9,6 +9,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -38,19 +39,34 @@ class LocationRepository(context: Context) {
             return@callbackFlow
         }
         val listener = LocationListener { location -> trySend(location) }
-        val provider = bestProvider(locationManager)
-        locationManager.getLastKnownLocation(provider)?.let { trySend(it) }
-        locationManager.requestLocationUpdates(provider, intervalMillis, 0f, listener, Looper.getMainLooper())
+        // Première position immédiate : la plus récente connue, tous fournisseurs confondus.
+        locationManager.getProviders(true)
+            .mapNotNull { runCatching { locationManager.getLastKnownLocation(it) }.getOrNull() }
+            .maxByOrNull { it.elapsedRealtimeNanos }
+            ?.let { trySend(it) }
+        providers(locationManager).forEach { provider ->
+            runCatching {
+                locationManager.requestLocationUpdates(provider, intervalMillis, 0f, listener, Looper.getMainLooper())
+            }
+        }
         awaitClose { locationManager.removeUpdates(listener) }
     }
 
-    private fun bestProvider(locationManager: LocationManager): String =
+    /** La localisation est-elle activée dans les réglages du téléphone ? */
+    fun isLocationEnabled(): Boolean = manager?.let { LocationManagerCompat.isLocationEnabled(it) } ?: false
+
+    /**
+     * Fournisseur « fused » d'Android (GPS + Wi-Fi + réseau) quand il existe ; sinon GPS et réseau ensemble,
+     * pour avoir une position même à l'intérieur ou avant que le GPS ne capte.
+     */
+    private fun providers(locationManager: LocationManager): List<String> =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             locationManager.hasProvider(LocationManager.FUSED_PROVIDER)
         ) {
-            LocationManager.FUSED_PROVIDER
+            listOf(LocationManager.FUSED_PROVIDER)
         } else {
-            LocationManager.GPS_PROVIDER
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .filter { locationManager.allProviders.contains(it) }
         }
 
     private companion object {

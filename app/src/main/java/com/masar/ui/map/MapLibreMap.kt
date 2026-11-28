@@ -1,9 +1,5 @@
 package com.masar.ui.map
 
-import android.Manifest
-import android.annotation.SuppressLint
-import android.content.Context
-import android.content.pm.PackageManager
 import android.location.Location
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
@@ -20,7 +16,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -30,10 +25,6 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
-import org.maplibre.android.location.LocationComponentActivationOptions
-import org.maplibre.android.location.OnCameraTrackingChangedListener
-import org.maplibre.android.location.modes.CameraMode
-import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -71,6 +62,10 @@ sealed interface MapCamera {
 /**
  * Carte MapLibre dont le cycle de vie suit celui de l'écran.
  * La vue native est libérée (onDestroy) dès que le composable quitte l'écran : pas de fuite mémoire.
+ *
+ * La position de l'utilisateur est dessinée par l'appli elle-même (couche « point bleu ») et la caméra
+ * est pilotée directement : cela fonctionne quel que soit le moment où la permission de localisation
+ * est accordée, et une seule source GPS existe dans l'appli (LocationRepository).
  */
 @Composable
 fun MasarMap(
@@ -118,15 +113,13 @@ fun MasarMap(
                 getMapAsync { map ->
                     map.uiSettings.isAttributionEnabled = false
                     map.uiSettings.isLogoEnabled = false
+                    map.addOnCameraMoveStartedListener { reason ->
+                        if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                            currentOnUserMovedMap()
+                        }
+                    }
                     map.setStyle(Style.Builder().fromUri(styleUrl)) { style ->
-                        addRouteLayers(style)
-                        activateLocation(context, map, style)
-                        map.locationComponent.addOnCameraTrackingChangedListener(
-                            object : OnCameraTrackingChangedListener {
-                                override fun onCameraTrackingDismissed() = currentOnUserMovedMap()
-                                override fun onCameraTrackingChanged(currentMode: Int) = Unit
-                            },
-                        )
+                        addLayers(style)
                         holder.attach(map, style)
                     }
                 }
@@ -150,14 +143,43 @@ fun MasarMap(
         holder.style?.let { updateRoutes(it, routes, selectedRoute, destination) }
     }
     LaunchedEffect(holder.ready, userLocation) {
-        val map = holder.map ?: return@LaunchedEffect
-        if (userLocation != null && map.locationComponent.isLocationComponentActivated) {
-            map.locationComponent.forceLocationUpdate(userLocation)
-        }
+        holder.style?.let { updateUserLocation(it, userLocation) }
     }
     LaunchedEffect(holder.ready, camera, routes, selectedRoute, paddingPx) {
         val map = holder.map ?: return@LaunchedEffect
+        holder.followInitialized = false
         applyCamera(map, camera, routes.getOrNull(selectedRoute), paddingPx)
+    }
+    // Suivi de la position : la caméra accompagne chaque nouvelle position en mode suivi ou guidage.
+    LaunchedEffect(holder.ready, camera, userLocation) {
+        val map = holder.map ?: return@LaunchedEffect
+        val location = userLocation ?: return@LaunchedEffect
+        when (camera) {
+            MapCamera.FollowUser -> {
+                val zoom = if (holder.followInitialized) map.cameraPosition.zoom else FOLLOW_ZOOM
+                holder.followInitialized = true
+                map.animateCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder().target(location.toLatLng()).zoom(zoom).bearing(0.0).tilt(0.0).build(),
+                    ),
+                    FOLLOW_ANIMATION_MS,
+                )
+            }
+            MapCamera.Navigation -> map.animateCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder()
+                        .target(location.toLatLng())
+                        .zoom(NAVIGATION_ZOOM)
+                        .tilt(NAVIGATION_TILT)
+                        .bearing(if (location.hasBearing()) location.bearing.toDouble() else map.cameraPosition.bearing)
+                        // Position un peu en bas de l'écran : on voit mieux la route devant soi.
+                        .padding(0.0, map.height * NAVIGATION_TOP_PADDING_RATIO, 0.0, 0.0)
+                        .build(),
+                ),
+                NAVIGATION_ANIMATION_MS,
+            )
+            else -> Unit
+        }
     }
 }
 
@@ -170,6 +192,9 @@ private class MapHolder {
         private set
     var ready by mutableStateOf(false)
         private set
+
+    /** Le premier recentrage règle le zoom ; ensuite on garde le zoom choisi par l'utilisateur. */
+    var followInitialized = false
 
     fun attach(map: MapLibreMap, style: Style) {
         this.map = map
@@ -186,12 +211,15 @@ private class MapHolder {
 
 private const val ROUTES_SOURCE = "masar-routes"
 private const val DESTINATION_SOURCE = "masar-destination"
+private const val USER_SOURCE = "masar-user"
 private const val PROPERTY_SELECTED = "selected"
+private const val PROPERTY_ACCURACY = "accuracy"
 
-@Suppress("MagicNumber") // Épaisseurs de trait du style de carte.
-private fun addRouteLayers(style: Style) {
+@Suppress("MagicNumber", "LongMethod") // Épaisseurs et couleurs du style de carte.
+private fun addLayers(style: Style) {
     style.addSource(GeoJsonSource(ROUTES_SOURCE))
     style.addSource(GeoJsonSource(DESTINATION_SOURCE))
+    style.addSource(GeoJsonSource(USER_SOURCE))
     val notSelected = Expression.eq(Expression.get(PROPERTY_SELECTED), Expression.literal(false))
     val selected = Expression.eq(Expression.get(PROPERTY_SELECTED), Expression.literal(true))
     style.addLayer(
@@ -226,6 +254,32 @@ private fun addRouteLayers(style: Style) {
             PropertyFactory.circleStrokeWidth(3f),
         ),
     )
+    // Position de l'utilisateur : halo de précision puis point, au-dessus de tout le reste.
+    style.addLayer(
+        CircleLayer("masar-user-accuracy", USER_SOURCE).withProperties(
+            PropertyFactory.circleRadius(
+                Expression.interpolate(
+                    Expression.exponential(2f),
+                    Expression.zoom(),
+                    Expression.stop(
+                        10,
+                        Expression.product(Expression.get(PROPERTY_ACCURACY), Expression.literal(0.01f)),
+                    ),
+                    Expression.stop(20, Expression.product(Expression.get(PROPERTY_ACCURACY), Expression.literal(10f))),
+                ),
+            ),
+            PropertyFactory.circleColor("#2F80ED"),
+            PropertyFactory.circleOpacity(0.15f),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("masar-user", USER_SOURCE).withProperties(
+            PropertyFactory.circleRadius(9f),
+            PropertyFactory.circleColor("#2F80ED"),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(3f),
+        ),
+    )
 }
 
 private fun updateRoutes(style: Style, routes: List<RouteGeometry>, selectedRoute: Int, destination: GeoPoint?) {
@@ -244,52 +298,36 @@ private fun updateRoutes(style: Style, routes: List<RouteGeometry>, selectedRout
         ?.setGeoJson(FeatureCollection.fromFeatures(destinationFeatures))
 }
 
-@SuppressLint("MissingPermission") // Permission vérifiée juste avant l'activation.
-private fun activateLocation(context: Context, map: MapLibreMap, style: Style) {
-    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED
-    if (!granted) return
-    val component = map.locationComponent
-    // Pas de moteur de localisation propre à la carte : une seule source GPS dans l'appli (LocationRepository).
-    component.activateLocationComponent(
-        LocationComponentActivationOptions.builder(context, style).useDefaultLocationEngine(false).build(),
+private fun updateUserLocation(style: Style, location: Location?) {
+    val features = listOfNotNull(
+        location?.let {
+            Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)).apply {
+                addNumberProperty(PROPERTY_ACCURACY, if (it.hasAccuracy()) it.accuracy else 0f)
+            }
+        },
     )
-    component.isLocationComponentEnabled = true
-    component.renderMode = RenderMode.COMPASS
+    style.getSourceAs<GeoJsonSource>(USER_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
+
+private fun Location.toLatLng() = LatLng(latitude, longitude)
 
 private const val FOLLOW_ZOOM = 15.0
 private const val NAVIGATION_ZOOM = 16.5
 private const val NAVIGATION_TILT = 50.0
+private const val NAVIGATION_TOP_PADDING_RATIO = 0.4
 private const val FIT_ANIMATION_MS = 600
+private const val FOLLOW_ANIMATION_MS = 500
+private const val NAVIGATION_ANIMATION_MS = 900
 
 private data class PixelPadding(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
 private fun applyCamera(map: MapLibreMap, camera: MapCamera, selected: RouteGeometry?, padding: PixelPadding) {
-    val component = map.locationComponent
-    val tracking = component.isLocationComponentActivated && component.isLocationComponentEnabled
     when (camera) {
-        is MapCamera.Fixed -> {
-            if (tracking) component.cameraMode = CameraMode.NONE
-            map.cameraPosition = CameraPosition.Builder()
-                .target(LatLng(camera.center.latitude, camera.center.longitude))
-                .zoom(camera.zoom)
-                .build()
-        }
-        MapCamera.FollowUser -> if (tracking) {
-            component.renderMode = RenderMode.COMPASS
-            component.cameraMode = CameraMode.TRACKING
-            component.zoomWhileTracking(FOLLOW_ZOOM)
-            component.tiltWhileTracking(0.0)
-        }
-        MapCamera.Navigation -> if (tracking) {
-            component.renderMode = RenderMode.GPS
-            component.cameraMode = CameraMode.TRACKING_GPS
-            component.zoomWhileTracking(NAVIGATION_ZOOM)
-            component.tiltWhileTracking(NAVIGATION_TILT)
-        }
+        is MapCamera.Fixed -> map.cameraPosition = CameraPosition.Builder()
+            .target(LatLng(camera.center.latitude, camera.center.longitude))
+            .zoom(camera.zoom)
+            .build()
         MapCamera.FitRoutes -> {
-            if (tracking) component.cameraMode = CameraMode.NONE
             val points = selected?.points ?: return
             val bounds = LatLngBounds.Builder()
                 .includes(points.map { LatLng(it.latitude, it.longitude) })
@@ -300,6 +338,7 @@ private fun applyCamera(map: MapLibreMap, camera: MapCamera, selected: RouteGeom
                 FIT_ANIMATION_MS,
             )
         }
-        MapCamera.Free -> if (tracking) component.cameraMode = CameraMode.NONE
+        // Suivi et guidage : gérés à chaque position (voir MasarMap) ; mode libre : on ne touche à rien.
+        MapCamera.FollowUser, MapCamera.Navigation, MapCamera.Free -> Unit
     }
 }

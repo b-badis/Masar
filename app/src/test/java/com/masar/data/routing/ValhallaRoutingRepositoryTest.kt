@@ -62,6 +62,10 @@ class ValhallaRoutingRepositoryTest {
         val body = server.takeRequest().body.readUtf8()
         assertTrue(body.contains("\"use_tolls\":0.0"))
         assertTrue(body.contains("\"language\":\"fr-FR\""))
+        // Champs à valeur par défaut : ils doivent être envoyés, sinon Valhalla refuse la demande.
+        assertTrue(body, body.contains("\"costing\":\"auto\""))
+        assertTrue(body, body.contains("\"units\":\"kilometers\""))
+        assertTrue(body, body.contains("\"alternates\":2"))
     }
 
     @Test
@@ -74,8 +78,18 @@ class ValhallaRoutingRepositoryTest {
     }
 
     @Test
-    fun `server error is reported as Network`() = runTest {
+    fun `server error is reported as a service error, not as no connection`() = runTest {
         server.enqueue(MockResponse().setResponseCode(503).setBody("{}"))
+        val result = repository.routes(GeoPoint(48.85, 2.35), GeoPoint(48.87, 2.37), RouteOptions())
+        assertEquals(Outcome.Failure(AppError.Service(503)), result)
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error_code":124,"error":"No costing"}"""))
+        val second = repository.routes(GeoPoint(48.85, 2.35), GeoPoint(48.87, 2.37), RouteOptions())
+        assertEquals(Outcome.Failure(AppError.Service(124)), second)
+    }
+
+    @Test
+    fun `network failure is reported as Network`() = runTest {
+        server.shutdown()
         val result = repository.routes(GeoPoint(48.85, 2.35), GeoPoint(48.87, 2.37), RouteOptions())
         assertEquals(Outcome.Failure(AppError.Network), result)
     }
@@ -102,6 +116,9 @@ class ValhallaRoutingRepositoryTest {
         )
         val limits = repository.speedLimits(route)
         assertEquals(listOf(SpeedLimitSpan(0, 1, 50)), limits)
+        val traceBody = server.takeRequest().body.readUtf8()
+        assertTrue(traceBody, traceBody.contains("\"shape_match\":\"edge_walk\""))
+        assertTrue(traceBody, traceBody.contains("\"costing\":\"auto\""))
         assertEquals(50, route.copy(speedLimits = limits).speedLimitAt(0))
         assertEquals(null, route.copy(speedLimits = limits).speedLimitAt(1))
     }

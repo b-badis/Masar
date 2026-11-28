@@ -184,8 +184,18 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }.launchIn(viewModelScope)
     }
 
+    private val _locationEnabled = MutableStateFlow(container.location.isLocationEnabled())
+    val locationEnabled: StateFlow<Boolean> = _locationEnabled.asStateFlow()
+
     fun onLocationPermissionResult(granted: Boolean) {
         _locationPermission.value = granted
+        _locationEnabled.value = container.location.isLocationEnabled()
+    }
+
+    /** Au retour dans l'appli : la permission ou la localisation ont pu changer dans les réglages. */
+    fun refreshLocationStatus() {
+        _locationPermission.value = container.location.hasPermission()
+        _locationEnabled.value = container.location.isLocationEnabled()
     }
 
     // --- Accueil ---------------------------------------------------------------------------------

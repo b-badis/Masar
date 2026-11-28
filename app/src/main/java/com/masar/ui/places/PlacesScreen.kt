@@ -38,6 +38,7 @@ import com.masar.data.places.PoiCategory
 import com.masar.data.places.RankedPoi
 import com.masar.ui.app.PlacesMode
 import com.masar.ui.app.Screen
+import com.masar.ui.components.errorMessage
 import com.masar.ui.format.Formatters
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -133,7 +134,7 @@ fun PlacesScreen(
         when {
             state.isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
             state.error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.error_network), color = MaterialTheme.colorScheme.error)
+                Text(errorMessage(state.error), color = MaterialTheme.colorScheme.error)
                 Button(onClick = onRetry, modifier = Modifier.heightIn(min = 56.dp)) {
                     Text(stringResource(R.string.retry))
                 }

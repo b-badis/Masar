@@ -44,6 +44,7 @@ import com.masar.ui.app.SearchTarget
 import com.masar.ui.app.SearchUiState
 import com.masar.ui.app.toGeoPoint
 import com.masar.ui.components.PlaceIcon
+import com.masar.ui.components.errorMessage
 import com.masar.ui.format.Formatters
 import com.masar.ui.places.AROUND_CATEGORIES
 import com.masar.ui.places.label
@@ -125,7 +126,7 @@ fun SearchScreen(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
             state.error != null && state.results.isEmpty() -> Text(
-                text = stringResource(R.string.error_network),
+                text = errorMessage(state.error),
                 color = MaterialTheme.colorScheme.error,
             )
             state.query.trim().length < MIN_QUERY && history.isNotEmpty() -> {

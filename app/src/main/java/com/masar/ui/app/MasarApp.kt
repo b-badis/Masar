@@ -86,6 +86,7 @@ fun MasarApp(viewModel: MainViewModel) {
     val appointment by viewModel.appointment.collectAsStateWithLifecycle()
     val voiceEnabled by viewModel.voiceEnabled.collectAsStateWithLifecycle()
     val notes by viewModel.notes.collectAsStateWithLifecycle()
+    val locationEnabled by viewModel.locationEnabled.collectAsStateWithLifecycle()
 
     var following by rememberSaveable { mutableStateOf(true) }
     var askedPermission by rememberSaveable { mutableStateOf(false) }
@@ -116,6 +117,7 @@ fun MasarApp(viewModel: MainViewModel) {
     }
     // Au retour dans l'appli : rendez-vous à jour et adresse éventuellement copiée (FEATURES M4, M6).
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshLocationStatus()
         viewModel.refreshAppointment()
         clipboardAddress = if (settings.clipboardEnabled) readClipboardAddress(context) else null
     }
@@ -183,6 +185,14 @@ fun MasarApp(viewModel: MainViewModel) {
         when (val current = screen) {
             Screen.Home -> HomeScreen(
                 hasLocationPermission = hasPermission,
+                locationEnabled = locationEnabled,
+                waitingForFix = hasPermission && locationEnabled && userLocation == null,
+                onOpenLocationSettings = {
+                    context.startActivity(
+                        Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                },
                 showRecenter = !following,
                 cards = HomeCards(
                     nextPrayerLabel = prayer?.next?.let { next ->

@@ -156,4 +156,9 @@
     <string name="preview_walking">مسار سيرًا على الأقدام</string>
     <string name="preview_parking">البحث عن موقف</string>
     <string name="settings_version">الإصدار: %1$s</string>
+    <string name="error_service">تعذّر على خدمة المسارات معالجة الطلب (الرمز %1$d). أعد المحاولة بعد قليل.</string>
+    <string name="location_disabled">خدمة الموقع في الهاتف متوقفة.</string>
+    <string name="location_enable">تفعيل</string>
+    <string name="location_waiting">جارٍ تحديد موقعك… اخرج إلى الهواء الطلق إذا تأخّرت الإشارة.</string>
+    <string name="location_settings">الإعدادات</string>
 </resources>

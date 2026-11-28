@@ -11,6 +11,9 @@ sealed interface AppError {
     /** Réponse inattendue ou illisible. */
     data object InvalidData : AppError
 
+    /** Le service a répondu par une erreur (code du service ou code HTTP), à afficher pour le diagnostic. */
+    data class Service(val code: Int) : AppError
+
     /** Position GPS inconnue (permission refusée ou pas encore de signal). */
     data object NoLocation : AppError
 }

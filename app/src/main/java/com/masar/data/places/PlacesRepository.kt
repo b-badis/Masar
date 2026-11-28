@@ -47,7 +47,7 @@ class PlacesRepository(
                 Request.Builder().url(baseUrl).post(FormBody.Builder().add("data", body).build()).build(),
             )
             if (!response.isSuccessful) {
-                Outcome.Failure(AppError.Network)
+                Outcome.Failure(AppError.Service(response.code))
             } else {
                 Outcome.Success(parse(response.body, category))
             }

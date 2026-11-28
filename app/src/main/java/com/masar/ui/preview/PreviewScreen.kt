@@ -37,6 +37,7 @@ import com.masar.data.routing.Route
 import com.masar.data.routing.RouteOptions
 import com.masar.data.routing.TravelMode
 import com.masar.ui.app.Screen
+import com.masar.ui.components.errorMessage
 import com.masar.ui.format.Formatters
 
 /** Hauteur réservée au panneau du bas : la carte cadre l'itinéraire au-dessus. */
@@ -233,14 +234,7 @@ private fun RouteCard(route: Route, routes: List<Route>, selected: Boolean, onCl
 private fun ErrorBlock(error: AppError, onRetry: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = stringResource(
-                when (error) {
-                    AppError.Network -> R.string.error_network
-                    AppError.NoRoute -> R.string.error_no_route
-                    AppError.InvalidData -> R.string.error_invalid
-                    AppError.NoLocation -> R.string.error_no_location
-                },
-            ),
+            text = errorMessage(error),
             color = MaterialTheme.colorScheme.error,
         )
         Button(onClick = onRetry, modifier = Modifier.heightIn(min = 56.dp).fillMaxWidth()) {

@@ -43,7 +43,7 @@ class ValhallaRoutingRepository(
             when {
                 response.isSuccessful -> parseRoutes(body)
                 body.errorCode in NO_ROUTE_ERRORS -> Outcome.Failure(AppError.NoRoute)
-                else -> Outcome.Failure(AppError.Network)
+                else -> Outcome.Failure(AppError.Service(body.errorCode ?: response.code))
             }
         } catch (ignored: IOException) {
             Outcome.Failure(AppError.Network)
@@ -188,6 +188,9 @@ class ValhallaRoutingRepository(
             ignoreUnknownKeys = true
             explicitNulls = false
             coerceInputValues = true
+            // Indispensable : sans cela, les champs à valeur par défaut (costing = "auto", units…)
+            // ne sont pas envoyés et Valhalla refuse la demande.
+            encodeDefaults = true
         }
 
         /** Correspondance avec l'énumération des manœuvres Valhalla. */
