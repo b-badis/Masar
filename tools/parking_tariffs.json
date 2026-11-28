@@ -1,0 +1,10 @@
+{
+  "_comment": "Tarifs indicatifs du stationnement visiteur en rue, par zone. À vérifier sur l'horodateur ou l'application de paiement ; à mettre à jour ici (le pack est regénéré chaque semaine).",
+  "paris": {
+    "source": "Ville de Paris, tarifs visiteurs (indicatifs)",
+    "zones": {
+      "1": { "eurosPerHour": 6.0, "arrondissements": ["75101", "75102", "75103", "75104", "75105", "75106", "75107", "75108", "75109", "75110", "75111"] },
+      "2": { "eurosPerHour": 4.0, "arrondissements": ["75112", "75113", "75114", "75115", "75116", "75117", "75118", "75119", "75120"] }
+    }
+  }
+}

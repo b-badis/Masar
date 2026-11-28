@@ -216,4 +216,21 @@
         <item quantity="one">%1$d balise apprise, dont %2$d confirmée.</item>
         <item quantity="other">%1$d balises apprises, dont %2$d confirmées.</item>
     </plurals>
+    <string name="layers_title">Calques</string>
+    <string name="layers_need_pack">Les calques utilisent les données hors ligne. Téléchargez d\'abord la région (Île-de-France, Tunisie…).</string>
+    <string name="layers_street_parking">Stationnement en rue (tarifs)</string>
+    <string name="layers_hint">Données OpenStreetMap, mises à jour chaque semaine. Les radars ne sont jamais affichés.</string>
+    <string name="close">Fermer</string>
+    <string name="offline_open">Ouvrir les données hors ligne</string>
+    <string name="offline_title">Données hors ligne</string>
+    <string name="offline_hint">Parkings, stations, grandes surfaces, boulangeries, pharmacies, hôpitaux, mosquées, radars et zones de stationnement, sur le téléphone : recherches instantanées, même sans réseau.</string>
+    <string name="offline_loading">Chargement de la liste des régions…</string>
+    <string name="offline_installed">Installé · %1$s Mo · %2$s</string>
+    <string name="offline_available">Disponible · %1$s Mo · %2$s</string>
+    <string name="offline_download">Télécharger</string>
+    <string name="offline_update">Mettre à jour</string>
+    <string name="offline_downloading">Téléchargement…</string>
+    <string name="street_parking_zone">Stationnement en rue : zone %1$s · ~%2$s €/h</string>
+    <string name="street_parking_cheaper">Zone %1$s moins chère (~%2$s €/h) à %3$s</string>
+    <string name="street_parking_indicative">Tarif visiteur indicatif : vérifiez sur l\'horodateur.</string>
 </resources>

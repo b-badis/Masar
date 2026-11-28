@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Event
@@ -64,6 +65,9 @@ fun SettingsScreen(
     beaconsCount: Int,
     confirmedBeacons: Int,
     onClearBeacons: () -> Unit,
+    offlineData: OfflineDataState,
+    onDownloadPack: (com.masar.data.offline.PackInfo) -> Unit,
+    onDeletePack: (String) -> Unit,
     voiceEnabled: Boolean,
     notesCount: Int,
     crashLog: () -> String,
@@ -140,6 +144,11 @@ fun SettingsScreen(
                     onUpdate { it.copy(asrMadhab = v) }
                 }
             }
+        }
+
+        Section {
+            Label(Icons.Rounded.CloudDownload, stringResource(R.string.offline_title))
+            OfflineDataSection(offlineData, onDownloadPack, onDeletePack)
         }
 
         Section {

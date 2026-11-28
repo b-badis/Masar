@@ -11,6 +11,9 @@ import com.masar.core.geo.GeoPoint
 import com.masar.data.external.Appointment
 import com.masar.data.external.ExternalDestination
 import com.masar.data.notes.RoadNoteType
+import com.masar.data.offline.PackInfo
+import com.masar.data.offline.ParkingZone
+import com.masar.data.offline.StreetParkingInfo
 import com.masar.data.places.NextPrayerFilter
 import com.masar.data.places.ParkingSort
 import com.masar.data.places.PlaceRanking
@@ -24,6 +27,7 @@ import com.masar.data.prayer.PrayerSchedule
 import com.masar.data.prayer.PrayerTimesCalculator
 import com.masar.data.prefs.AppSettings
 import com.masar.data.prefs.NightMode
+import com.masar.data.prefs.ZONES_LAYER
 import com.masar.data.routing.Route
 import com.masar.data.routing.RouteOptions
 import com.masar.data.routing.TravelMode
@@ -77,6 +81,8 @@ sealed interface Screen {
         val mode: TravelMode = TravelMode.CAR,
         /** Urgence : départ immédiat dès que l'itinéraire est calculé. */
         val startImmediately: Boolean = false,
+        /** Stationnement en rue à destination (pack hors ligne) : zone, tarif, zone voisine moins chère. */
+        val streetParking: StreetParkingInfo? = null,
     ) : Screen
 
     data object Navigation : Screen
@@ -144,6 +150,26 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val voiceEnabled = prefs.voiceEnabled
     val notes = container.notes.notes
     val beacons = container.beacons.beacons
+    val packCatalog = container.offlinePacks.catalog
+    val installedPacks = container.offlinePacks.installed
+    val downloadingPack = container.offlinePacks.downloading
+
+    private val _packError = MutableStateFlow<AppError?>(null)
+    val packError: StateFlow<AppError?> = _packError.asStateFlow()
+
+    /** Calques de la carte : lieux et zones de stationnement des packs installés, selon les réglages. */
+    val mapLayers: StateFlow<MapLayersData> = combine(settings, installedPacks) { s, _ -> s.mapLayers }
+        .distinctUntilChanged()
+        .mapLatest { selected ->
+            if (selected.isEmpty()) return@mapLatest MapLayersData()
+            val packs = container.offlinePacks.allLoaded()
+            val categories = PoiCategory.entries.filter { it.name in selected }
+            MapLayersData(
+                pois = packs.flatMap { pack -> categories.flatMap { pack.inBounds(it, WORLD) } },
+                zones = if (ZONES_LAYER in selected) packs.flatMap { it.parkingZones } else emptyList(),
+            )
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), MapLayersData())
 
     private val _appointment = MutableStateFlow<Appointment?>(null)
     val appointment: StateFlow<Appointment?> = _appointment.asStateFlow()
@@ -336,6 +362,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private fun showPreview(destination: Place, mode: TravelMode = TravelMode.CAR, startImmediately: Boolean = false) {
         _screen.value = Screen.Preview(destination, mode = mode, startImmediately = startImmediately)
         loadRoutes()
+        if (mode == TravelMode.CAR) {
+            viewModelScope.launch {
+                val info = container.offlinePacks.packFor(destination.location)?.streetParking(destination.location)
+                updatePreview { if (it.destination == destination) it.copy(streetParking = info) else it }
+            }
+        }
     }
 
     fun retryRoutes() = loadRoutes()
@@ -567,6 +599,26 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.notes.clear() }
     }
 
+    fun refreshPackCatalog() {
+        viewModelScope.launch {
+            _packError.value = (container.offlinePacks.refreshCatalog() as? Outcome.Failure)?.error
+        }
+    }
+
+    fun downloadPack(info: PackInfo) {
+        viewModelScope.launch {
+            _packError.value = (container.offlinePacks.download(info) as? Outcome.Failure)?.error
+        }
+    }
+
+    fun deletePack(region: String) {
+        viewModelScope.launch { container.offlinePacks.delete(region) }
+    }
+
+    fun toggleMapLayer(layer: String) = updateSettings { s ->
+        s.copy(mapLayers = if (layer in s.mapLayers) s.mapLayers - layer else s.mapLayers + layer)
+    }
+
     fun clearBeacons() {
         viewModelScope.launch { container.beacons.clear() }
     }
@@ -639,6 +691,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 }
 
+/** Données des calques de la carte. */
+data class MapLayersData(val pois: List<Poi> = emptyList(), val zones: List<ParkingZone> = emptyList())
+
 fun Location.toGeoPoint() = GeoPoint(latitude = latitude, longitude = longitude)
 
 /** Arrondi à ~1 km : les horaires de prière ne changent pas sur cette distance (évite des recalculs). */
@@ -648,3 +703,5 @@ private fun GeoPoint.rounded() = GeoPoint(
 )
 
 private const val ROUNDING = 100.0
+
+private val WORLD = com.masar.data.offline.Bounds(-90.0, -180.0, 90.0, 180.0)

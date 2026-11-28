@@ -217,4 +217,21 @@
         <item quantity="many">%1$d منارة متعلَّمة، المؤكدة: %2$d.</item>
         <item quantity="other">%1$d منارة متعلَّمة، المؤكدة: %2$d.</item>
     </plurals>
+    <string name="layers_title">الطبقات</string>
+    <string name="layers_need_pack">تعتمد الطبقات على البيانات دون اتصال. نزّل منطقتك أولًا.</string>
+    <string name="layers_street_parking">الوقوف في الشارع (الأسعار)</string>
+    <string name="layers_hint">بيانات OpenStreetMap تُحدَّث أسبوعيًا. لا تُعرض الرادارات أبدًا.</string>
+    <string name="close">إغلاق</string>
+    <string name="offline_open">فتح البيانات دون اتصال</string>
+    <string name="offline_title">بيانات دون اتصال</string>
+    <string name="offline_hint">مواقف وسيارات ومحطات ومساحات تجارية ومخابز وصيدليات ومستشفيات ومساجد ورادارات ومناطق الوقوف على الهاتف: بحث فوري حتى دون اتصال.</string>
+    <string name="offline_loading">جارٍ تحميل قائمة المناطق…</string>
+    <string name="offline_installed">مثبّت · %1$s م.ب · %2$s</string>
+    <string name="offline_available">متاح · %1$s م.ب · %2$s</string>
+    <string name="offline_download">تنزيل</string>
+    <string name="offline_update">تحديث</string>
+    <string name="offline_downloading">جارٍ التنزيل…</string>
+    <string name="street_parking_zone">الوقوف في الشارع: المنطقة %1$s · ~%2$s €/س</string>
+    <string name="street_parking_cheaper">منطقة %1$s أرخص (~%2$s €/س) على بعد %3$s</string>
+    <string name="street_parking_indicative">سعر تقريبي للزوار: تحقّق من العدّاد.</string>
 </resources>

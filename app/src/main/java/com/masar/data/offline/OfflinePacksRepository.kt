@@ -1,0 +1,160 @@
+package com.masar.data.offline
+
+import android.content.Context
+import com.masar.core.common.AppError
+import com.masar.core.common.Outcome
+import com.masar.core.geo.GeoPoint
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+@Serializable
+data class PackInfo(
+    val region: String,
+    val label: String,
+    val file: String,
+    val bytes: Long = 0,
+    val generated: String = "",
+)
+
+@Serializable
+private data class PackCatalog(val version: Int = 1, val packs: List<PackInfo> = emptyList())
+
+/**
+ * Packs de données hors ligne (FEATURES L1) : catalogue et fichiers publiés par la CI dans la release
+ * « data » du dépôt (GitHub héberge gratuitement), téléchargés à la demande, gardés sur le téléphone.
+ * Un pack n'est lu en mémoire qu'à sa première utilisation.
+ */
+class OfflinePacksRepository(
+    context: Context,
+    client: OkHttpClient,
+    private val io: CoroutineDispatcher,
+    private val baseUrl: HttpUrl = "https://github.com/b-badis/Masar/releases/download/data/".toHttpUrl(),
+) {
+    private val dir = File(context.applicationContext.filesDir, DIR_NAME)
+    private val json = Json { ignoreUnknownKeys = true }
+    private val mutex = Mutex()
+
+    /** Téléchargements : pas de délai global (fichiers de plusieurs Mo), mais lecture bornée. */
+    private val downloadClient = client.newBuilder()
+        .callTimeout(0, TimeUnit.SECONDS)
+        .readTimeout(DOWNLOAD_READ_TIMEOUT_S, TimeUnit.SECONDS)
+        .build()
+
+    private val loaded = mutableMapOf<String, OfflinePack>()
+
+    private val _catalog = MutableStateFlow<List<PackInfo>>(emptyList())
+    val catalog: StateFlow<List<PackInfo>> = _catalog.asStateFlow()
+
+    private val _installed = MutableStateFlow<List<PackInfo>>(emptyList())
+    val installed: StateFlow<List<PackInfo>> = _installed.asStateFlow()
+
+    private val _downloading = MutableStateFlow<String?>(null)
+    val downloading: StateFlow<String?> = _downloading.asStateFlow()
+
+    /** Lit la liste des packs installés (métadonnées seulement). */
+    suspend fun load() = withContext(io) {
+        _installed.value = dir.listFiles { f -> f.name.endsWith(META_SUFFIX) }.orEmpty().mapNotNull { file ->
+            runCatching { json.decodeFromString(PackInfo.serializer(), file.readText()) }.getOrNull()
+        }.sortedBy { it.label }
+    }
+
+    suspend fun refreshCatalog(): Outcome<List<PackInfo>> = withContext(io) {
+        try {
+            val url = baseUrl.resolve(CATALOG_FILE) ?: return@withContext Outcome.Failure(AppError.InvalidData)
+            downloadClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (!response.isSuccessful) return@withContext Outcome.Failure(AppError.Service(response.code))
+                val packs = json.decodeFromString(PackCatalog.serializer(), response.body?.string().orEmpty()).packs
+                _catalog.value = packs
+                Outcome.Success(packs)
+            }
+        } catch (ignored: IOException) {
+            Outcome.Failure(AppError.Network)
+        } catch (ignored: SerializationException) {
+            Outcome.Failure(AppError.InvalidData)
+        }
+    }
+
+    /** Télécharge (ou met à jour) un pack, vérifie qu'il se lit, puis le remplace de façon atomique. */
+    suspend fun download(info: PackInfo): Outcome<Unit> = withContext(io) {
+        _downloading.value = info.region
+        try {
+            dir.mkdirs()
+            val url = baseUrl.resolve(info.file) ?: return@withContext Outcome.Failure(AppError.InvalidData)
+            val tmp = File(dir, "${info.region}.tmp")
+            downloadClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (!response.isSuccessful) return@withContext Outcome.Failure(AppError.Service(response.code))
+                val body = response.body ?: return@withContext Outcome.Failure(AppError.InvalidData)
+                tmp.outputStream().use { out -> body.byteStream().copyTo(out) }
+            }
+            val pack = OfflinePack.parse(readGzip(tmp))
+            val target = packFile(info.region)
+            if (!tmp.renameTo(target)) {
+                tmp.copyTo(target, overwrite = true)
+                tmp.delete()
+            }
+            File(dir, info.region + META_SUFFIX).writeText(
+                json.encodeToString(PackInfo.serializer(), info.copy(bytes = target.length())),
+            )
+            mutex.withLock { loaded[info.region] = pack }
+            load()
+            Outcome.Success(Unit)
+        } catch (ignored: IOException) {
+            Outcome.Failure(AppError.Network)
+        } catch (ignored: IllegalArgumentException) {
+            Outcome.Failure(AppError.InvalidData)
+        } catch (ignored: SerializationException) {
+            Outcome.Failure(AppError.InvalidData)
+        } finally {
+            _downloading.value = null
+        }
+    }
+
+    suspend fun delete(region: String) = withContext(io) {
+        mutex.withLock { loaded.remove(region) }
+        packFile(region).delete()
+        File(dir, region + META_SUFFIX).delete()
+        load()
+    }
+
+    /** Pack installé couvrant ce point, lu en mémoire au premier usage ; null s'il n'y en a pas. */
+    suspend fun packFor(point: GeoPoint): OfflinePack? = allLoaded().firstOrNull { it.covers(point) }
+
+    suspend fun allLoaded(): List<OfflinePack> = withContext(io) {
+        mutex.withLock {
+            _installed.value.mapNotNull { info ->
+                loaded[info.region] ?: runCatching { OfflinePack.parse(readGzip(packFile(info.region))) }
+                    .getOrNull()
+                    ?.also { loaded[info.region] = it }
+            }
+        }
+    }
+
+    private fun packFile(region: String) = File(dir, "$region.json.gz")
+
+    private fun readGzip(file: File): String = GZIPInputStream(file.inputStream()).bufferedReader().use {
+        it.readText()
+    }
+
+    private companion object {
+        const val DIR_NAME = "packs"
+        const val META_SUFFIX = ".info.json"
+        const val CATALOG_FILE = "packs.json"
+        const val DOWNLOAD_READ_TIMEOUT_S = 60L
+    }
+}

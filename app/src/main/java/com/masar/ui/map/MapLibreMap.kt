@@ -20,11 +20,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.toColorInt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.masar.core.geo.GeoPoint
 import com.masar.core.geo.RouteGeometry
+import com.masar.data.offline.ParkingZone
+import com.masar.data.places.Poi
+import com.masar.data.places.PoiCategory
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -90,6 +94,9 @@ fun MasarMap(
     navigationMode: Boolean = false,
     /** Carte de nuit (soir, tunnel) : le fond de carte est assombri, tracé et position restent vifs. */
     night: Boolean = false,
+    /** Calques facultatifs : lieux des packs hors ligne et zones de stationnement en rue. */
+    poiLayer: List<Poi> = emptyList(),
+    parkingZones: List<ParkingZone> = emptyList(),
     styleUrl: String = OPEN_FREE_MAP_STYLE,
 ) {
     val context = LocalContext.current
@@ -156,6 +163,8 @@ fun MasarMap(
     LaunchedEffect(holder.ready, routes, selectedRoute, destination) {
         holder.style?.let { updateRoutes(it, routes, selectedRoute, destination) }
     }
+    LaunchedEffect(holder.ready, poiLayer) { holder.style?.let { updatePoiLayer(it, poiLayer) } }
+    LaunchedEffect(holder.ready, parkingZones) { holder.style?.let { updateZones(it, parkingZones) } }
     LaunchedEffect(holder.ready, night) {
         holder.style?.getLayer(NIGHT_LAYER)?.setProperties(
             PropertyFactory.visibility(if (night) Property.VISIBLE else Property.NONE),
@@ -252,6 +261,7 @@ private const val ARROW_IMAGE = "masar-arrow"
 @Suppress("MagicNumber", "LongMethod") // Épaisseurs et couleurs du style de carte.
 private fun addLayers(style: Style) {
     addNightLayer(style)
+    addOptionalLayers(style)
     style.addSource(GeoJsonSource(ROUTES_SOURCE))
     style.addSource(GeoJsonSource(DESTINATION_SOURCE))
     style.addSource(GeoJsonSource(USER_SOURCE))
@@ -328,6 +338,132 @@ private fun addLayers(style: Style) {
             PropertyFactory.iconIgnorePlacement(true),
         ),
     )
+}
+
+private const val POI_SOURCE = "masar-pois"
+private const val ZONES_SOURCE = "masar-zones"
+private const val PROPERTY_CATEGORY = "cat"
+private const val PROPERTY_NAME = "name"
+private const val PROPERTY_PRICE = "price"
+private const val PROPERTY_LABEL = "label"
+
+/** Couleur de chaque catégorie sur la carte (accompagnée du nom au zoom rapproché). */
+private val CATEGORY_COLORS = mapOf(
+    PoiCategory.PARKING to "#1565C0",
+    PoiCategory.FUEL to "#E06A43",
+    PoiCategory.SUPERMARKET to "#2E7D32",
+    PoiCategory.BAKERY to "#A1662F",
+    PoiCategory.PHARMACY to "#00897B",
+    PoiCategory.HOSPITAL to "#C62828",
+    PoiCategory.MOSQUE to "#057277",
+    PoiCategory.REST_AREA to "#6D4C41",
+    PoiCategory.FOOD to "#8E24AA",
+    PoiCategory.ATM to "#455A64",
+    PoiCategory.CHARGING to "#43A047",
+    PoiCategory.TOILETS to "#546E7A",
+)
+
+private fun addOptionalLayers(style: Style) {
+    addZoneLayers(style)
+    addPoiLayers(style)
+}
+
+@Suppress("MagicNumber")
+private fun addZoneLayers(style: Style) {
+    style.addSource(GeoJsonSource(ZONES_SOURCE))
+    // Zones de stationnement : vert pour les moins chères, orange pour les plus chères.
+    val priceColor = Expression.interpolate(
+        Expression.linear(),
+        Expression.get(PROPERTY_PRICE),
+        Expression.stop(2, Expression.color("#2E7D32".toColorInt())),
+        Expression.stop(4, Expression.color("#F9A825".toColorInt())),
+        Expression.stop(6, Expression.color("#E65100".toColorInt())),
+    )
+    style.addLayer(
+        FillLayer("masar-zones-fill", ZONES_SOURCE).withProperties(
+            PropertyFactory.fillColor(priceColor),
+            PropertyFactory.fillOpacity(0.16f),
+        ),
+    )
+    style.addLayer(
+        LineLayer("masar-zones-line", ZONES_SOURCE).withProperties(
+            PropertyFactory.lineColor(priceColor),
+            PropertyFactory.lineWidth(1.5f),
+            PropertyFactory.lineOpacity(0.6f),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer("masar-zones-label", ZONES_SOURCE).withProperties(
+            PropertyFactory.textField(Expression.get(PROPERTY_LABEL)),
+            PropertyFactory.textSize(13f),
+            PropertyFactory.textColor("#122140"),
+            PropertyFactory.textHaloColor("#FFFFFF"),
+            PropertyFactory.textHaloWidth(2f),
+        ).withProperties(PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_POINT)),
+    )
+}
+
+@Suppress("MagicNumber", "SpreadOperator")
+private fun addPoiLayers(style: Style) {
+    style.addSource(GeoJsonSource(POI_SOURCE))
+    val stops = CATEGORY_COLORS.flatMap { (category, color) ->
+        listOf(Expression.literal(category.name), Expression.color(color.toColorInt()))
+    }.toTypedArray()
+    style.addLayer(
+        CircleLayer("masar-pois", POI_SOURCE).withProperties(
+            PropertyFactory.circleRadius(
+                Expression.interpolate(
+                    Expression.linear(),
+                    Expression.zoom(),
+                    Expression.stop(10, 2.5f),
+                    Expression.stop(16, 7f),
+                ),
+            ),
+            PropertyFactory.circleColor(
+                Expression.match(
+                    Expression.get(PROPERTY_CATEGORY),
+                    Expression.color(android.graphics.Color.GRAY),
+                    *stops,
+                ),
+            ),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(1.5f),
+        ),
+    )
+    val label = SymbolLayer("masar-pois-label", POI_SOURCE).withProperties(
+        PropertyFactory.textField(Expression.get(PROPERTY_NAME)),
+        PropertyFactory.textSize(12f),
+        PropertyFactory.textOffset(arrayOf(0f, 1.2f)),
+        PropertyFactory.textColor("#122140"),
+        PropertyFactory.textHaloColor("#FFFFFF"),
+        PropertyFactory.textHaloWidth(1.5f),
+        PropertyFactory.textOptional(true),
+    )
+    label.minZoom = 15f
+    style.addLayer(label)
+}
+
+private fun updatePoiLayer(style: Style, pois: List<Poi>) {
+    val features = pois.map { poi ->
+        Feature.fromGeometry(Point.fromLngLat(poi.location.longitude, poi.location.latitude)).apply {
+            addStringProperty(PROPERTY_CATEGORY, poi.category.name)
+            addStringProperty(PROPERTY_NAME, poi.name ?: poi.brand.orEmpty())
+        }
+    }
+    style.getSourceAs<GeoJsonSource>(POI_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
+}
+
+private fun updateZones(style: Style, zones: List<ParkingZone>) {
+    val format = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }
+    val features = zones.map { zone ->
+        Feature.fromGeometry(
+            Polygon.fromLngLats(listOf(zone.ring.map { Point.fromLngLat(it.longitude, it.latitude) })),
+        ).apply {
+            addNumberProperty(PROPERTY_PRICE, zone.eurosPerHour)
+            addStringProperty(PROPERTY_LABEL, "Zone ${zone.zone} · ${format.format(zone.eurosPerHour)} €/h")
+        }
+    }
+    style.getSourceAs<GeoJsonSource>(ZONES_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
 private const val NIGHT_SOURCE = "masar-night"

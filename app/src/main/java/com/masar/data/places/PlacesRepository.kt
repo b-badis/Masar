@@ -3,9 +3,12 @@ package com.masar.data.places
 import com.masar.core.common.AppError
 import com.masar.core.common.Outcome
 import com.masar.core.geo.GeoPoint
+import com.masar.core.geo.RouteGeometry
 import com.masar.core.network.execute
+import com.masar.data.offline.OfflinePack
 import java.io.IOException
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -20,16 +23,30 @@ import okhttp3.Request
  * Deux formes de recherche : autour d'un point, ou dans un couloir autour d'une ligne (le trajet à venir).
  */
 class PlacesRepository(
-    private val client: OkHttpClient,
+    client: OkHttpClient,
     /** Serveurs Overpass publics, essayés dans l'ordre : le premier est souvent surchargé (erreurs 429 / 502 / 504). */
     private val endpoints: List<HttpUrl> = DEFAULT_ENDPOINTS,
+    /** Pack hors ligne couvrant un point, prioritaire sur le service en ligne (instantané, sans réseau). */
+    private val offlinePack: suspend (GeoPoint) -> OfflinePack? = { null },
 ) {
-    suspend fun around(category: PoiCategory, center: GeoPoint, radiusMeters: Int): Outcome<List<Poi>> =
-        query(category, around = "around:$radiusMeters,${center.latitude.fmt()},${center.longitude.fmt()}")
+    /** Overpass peut être lent quand il est chargé : délais plus longs que pour les autres services. */
+    private val client = client.newBuilder()
+        .readTimeout(OVERPASS_READ_TIMEOUT_S, TimeUnit.SECONDS)
+        .callTimeout(OVERPASS_CALL_TIMEOUT_S, TimeUnit.SECONDS)
+        .build()
+
+    suspend fun around(category: PoiCategory, center: GeoPoint, radiusMeters: Int): Outcome<List<Poi>> {
+        offlinePack(center)?.let { return Outcome.Success(it.around(category, center, radiusMeters)) }
+        return query(category, around = "around:$radiusMeters,${center.latitude.fmt()},${center.longitude.fmt()}")
+    }
 
     /** Lieux à moins de [radiusMeters] de la ligne [line] (points du trajet, dans l'ordre). */
     suspend fun alongLine(category: PoiCategory, line: List<GeoPoint>, radiusMeters: Int): Outcome<List<Poi>> {
         if (line.isEmpty()) return Outcome.Success(emptyList())
+        val pack = offlinePack(line.first())
+        if (pack != null && pack.covers(line.last())) {
+            return Outcome.Success(line.flatMap { pack.around(category, it, radiusMeters) }.distinctBy { it.id })
+        }
         val coordinates = line.joinToString(",") { "${it.latitude.fmt()},${it.longitude.fmt()}" }
         return query(category, around = "around:$radiusMeters,$coordinates")
     }
@@ -40,6 +57,12 @@ class PlacesRepository(
      */
     suspend fun speedCamerasAlong(line: List<GeoPoint>): List<GeoPoint> {
         if (line.isEmpty()) return emptyList()
+        val pack = offlinePack(line.first())
+        if (pack != null && pack.covers(line.last()) && line.size >= 2) {
+            // Hors ligne : radars du pack à moins de 40 m du trajet (DangerZones refait la projection fine).
+            val geometry = RouteGeometry(line)
+            return pack.cameras().filter { geometry.project(it).offRouteMeters <= OFFLINE_CAMERA_METERS }
+        }
         val coordinates = line.joinToString(",") { "${it.latitude.fmt()},${it.longitude.fmt()}" }
         val body = "[out:json][timeout:25];" +
             "node[highway=speed_camera](around:$CAMERA_RADIUS_M,$coordinates);out $MAX_CAMERAS;"
@@ -127,6 +150,9 @@ class PlacesRepository(
             "https://overpass.private.coffee/api/interpreter".toHttpUrl(),
         )
         private const val MAX_RESULTS = 60
+        private const val OVERPASS_READ_TIMEOUT_S = 30L
+        private const val OVERPASS_CALL_TIMEOUT_S = 40L
+        private const val OFFLINE_CAMERA_METERS = 40.0
         private const val MAX_CAMERAS = 500
         private const val CAMERA_RADIUS_M = 30
         private val json = Json { ignoreUnknownKeys = true }

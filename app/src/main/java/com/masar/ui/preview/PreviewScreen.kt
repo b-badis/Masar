@@ -101,6 +101,7 @@ fun PreviewScreen(
                     state.error != null -> ErrorBlock(state.error, onRetry)
                     else -> RoutesBlock(state, onSelectRoute, onStart)
                 }
+                state.streetParking?.let { StreetParkingLine(it) }
                 if (state.mode == TravelMode.CAR) {
                     OptionsRow(options = options, onParking = onParking, onChange = {
                         onInteraction()
@@ -321,6 +322,36 @@ private fun OptionChip(label: String, icon: ImageVector, selected: Boolean, onCl
         ),
         modifier = Modifier.heightIn(min = 48.dp),
     )
+}
+
+/** Stationnement en rue à destination : zone et tarif, et la zone voisine moins chère (pack hors ligne). */
+@Composable
+private fun StreetParkingLine(info: com.masar.data.offline.StreetParkingInfo) {
+    val context = LocalContext.current
+    val format = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }
+    val main = stringResource(R.string.street_parking_zone, info.zone.zone, format.format(info.zone.eurosPerHour))
+    val cheaper = info.cheaper?.let { zone ->
+        stringResource(
+            R.string.street_parking_cheaper,
+            zone.zone,
+            format.format(zone.eurosPerHour),
+            Formatters.distance(context, info.cheaperDistanceMeters ?: 0.0),
+        )
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        IconBadge(Icons.Rounded.LocalParking, size = 36.dp)
+        Column {
+            Text(main, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            cheaper?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+            }
+            Text(
+                stringResource(R.string.street_parking_indicative),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable

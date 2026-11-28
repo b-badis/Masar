@@ -7,6 +7,7 @@ import com.masar.data.external.ContactAddressReader
 import com.masar.data.external.ShortLinkResolver
 import com.masar.data.location.LocationRepository
 import com.masar.data.notes.RoadNotesStore
+import com.masar.data.offline.OfflinePacksRepository
 import com.masar.data.places.PlacesRepository
 import com.masar.data.prefs.PreferencesStore
 import com.masar.data.prefs.ZoneLabel
@@ -42,7 +43,8 @@ class AppContainer(context: Context) {
     val preferences = PreferencesStore(appContext, io)
     val notes = RoadNotesStore(appContext, io, clock)
     val location = LocationRepository(appContext)
-    val places = PlacesRepository(httpClient)
+    val offlinePacks = OfflinePacksRepository(appContext, httpClient, io)
+    val places = PlacesRepository(httpClient, offlinePack = { point -> offlinePacks.packFor(point) })
     val calendar = CalendarRepository(appContext, io)
     val contacts = ContactAddressReader(appContext, io)
     val shortLinks = ShortLinkResolver(httpClient, io)

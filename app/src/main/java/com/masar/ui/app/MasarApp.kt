@@ -51,6 +51,7 @@ import com.masar.navigation.tunnel.BeaconStatus
 import com.masar.ui.home.HomeActions
 import com.masar.ui.home.HomeCards
 import com.masar.ui.home.HomeScreen
+import com.masar.ui.layers.LayersSheet
 import com.masar.ui.map.MapCamera
 import com.masar.ui.map.MasarMap
 import com.masar.ui.navigation.NavigationActions
@@ -61,6 +62,7 @@ import com.masar.ui.prayer.PrayerScreen
 import com.masar.ui.preview.PreviewPanelHeight
 import com.masar.ui.preview.PreviewScreen
 import com.masar.ui.search.SearchScreen
+import com.masar.ui.settings.OfflineDataState
 import com.masar.ui.settings.SettingsScreen
 import java.time.Duration
 import java.time.ZonedDateTime
@@ -93,6 +95,12 @@ fun MasarApp(viewModel: MainViewModel) {
     val voiceEnabled by viewModel.voiceEnabled.collectAsStateWithLifecycle()
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val beacons by viewModel.beacons.collectAsStateWithLifecycle()
+    val packCatalog by viewModel.packCatalog.collectAsStateWithLifecycle()
+    val installedPacks by viewModel.installedPacks.collectAsStateWithLifecycle()
+    val downloadingPack by viewModel.downloadingPack.collectAsStateWithLifecycle()
+    val packError by viewModel.packError.collectAsStateWithLifecycle()
+    val mapLayers by viewModel.mapLayers.collectAsStateWithLifecycle()
+    var showLayers by rememberSaveable { mutableStateOf(false) }
     val locationEnabled by viewModel.locationEnabled.collectAsStateWithLifecycle()
     val isNight by viewModel.isNight.collectAsStateWithLifecycle()
 
@@ -195,6 +203,8 @@ fun MasarApp(viewModel: MainViewModel) {
             onUserMovedMap = { following = false },
             recenterRequest = recenterRequest,
             navigationMode = isNavigating,
+            poiLayer = mapLayers.pois,
+            parkingZones = mapLayers.zones,
             // Nuit : selon le soleil, ou automatiquement dans un tunnel / sans GPS (FEATURES C5, H1).
             night = isNight ||
                 (
@@ -254,6 +264,7 @@ fun MasarApp(viewModel: MainViewModel) {
                     onAroundMe = { viewModel.openPlaces(PlacesMode.AROUND_ME, PoiCategory.FUEL) },
                     onEmergency = viewModel::emergency,
                     onSettings = viewModel::openSettings,
+                    onLayers = { showLayers = true },
                 ),
                 onSearchClick = { viewModel.openSearch() },
                 onHomeClick = { viewModel.onShortcut(SearchTarget.HOME) },
@@ -324,6 +335,9 @@ fun MasarApp(viewModel: MainViewModel) {
             Screen.Settings -> SettingsScreen(
                 settings = settings,
                 beaconsCount = beacons.size,
+                offlineData = OfflineDataState(packCatalog, installedPacks, downloadingPack, packError),
+                onDownloadPack = viewModel::downloadPack,
+                onDeletePack = viewModel::deletePack,
                 confirmedBeacons = beacons.count { it.status == BeaconStatus.CONFIRMED },
                 onClearBeacons = viewModel::clearBeacons,
                 voiceEnabled = voiceEnabled,
@@ -345,6 +359,21 @@ fun MasarApp(viewModel: MainViewModel) {
                 onBack = { viewModel.back() },
             )
         }
+
+        if (showLayers && screen is Screen.Home) {
+            LayersSheet(
+                selected = settings.mapLayers,
+                hasOfflineData = installedPacks.isNotEmpty(),
+                onToggle = viewModel::toggleMapLayer,
+                onOpenSettings = {
+                    showLayers = false
+                    viewModel.openSettings()
+                },
+                onDismiss = { showLayers = false },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+        LaunchedEffect(screen::class) { if (screen is Screen.Settings) viewModel.refreshPackCatalog() }
 
         if (screen is Screen.Home) {
             Text(

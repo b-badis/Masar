@@ -320,8 +320,12 @@ Un seul écran, sans sous-menus profonds :
 ## L. Hors ligne, recharge et widget
 
 ### L1 — Cartes hors ligne · **C**
-- [ ] Téléchargement par région (ex. « Île-de-France · 420 Mo »), en Wi-Fi par défaut.
-- [ ] Recherche et calcul d'itinéraire fonctionnent sans réseau.
+- [x] Packs de données par région (Île-de-France, Tunisie), quelques Mo, fabriqués chaque semaine par la CI depuis OpenStreetMap et publiés dans la release `data` : parkings, stations, grandes surfaces, boulangeries, pharmacies, hôpitaux, mosquées, bornes, radars, zones de stationnement payant.
+- [x] Réglages → Données hors ligne : télécharger, mettre à jour, supprimer. Les recherches de lieux (autour de moi, de la destination, sur la route) et les zones radar utilisent le pack sans réseau ; Overpass reste la solution de repli hors des régions téléchargées.
+- [x] Calques de la carte (accueil → « Calques ») : lieux par catégorie et zones de stationnement colorées selon le tarif. Les radars ne sont jamais affichés.
+- [x] Stationnement en rue à destination (aperçu de l'itinéraire) : zone, tarif visiteur indicatif, zone voisine moins chère à moins de 1,5 km.
+- [ ] Fond de carte hors ligne (ex. « Île-de-France · 420 Mo »), en Wi-Fi par défaut.
+- [ ] Calcul d'itinéraire sans réseau.
 
 ### L2 — Bornes de recharge · **C**
 - [ ] Pour les véhicules électriques : bornes compatibles sur l'itinéraire (fichier national IRVE de data.gouv.fr + OSM), avec puissance et prise.

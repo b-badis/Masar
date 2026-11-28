@@ -209,4 +209,21 @@
         <item quantity="one">%1$d beacon learned, %2$d confirmed.</item>
         <item quantity="other">%1$d beacons learned, %2$d confirmed.</item>
     </plurals>
+    <string name="layers_title">Layers</string>
+    <string name="layers_need_pack">Layers use offline data. Download your region first (Île-de-France, Tunisia…).</string>
+    <string name="layers_street_parking">Street parking (rates)</string>
+    <string name="layers_hint">OpenStreetMap data, updated weekly. Speed cameras are never shown.</string>
+    <string name="close">Close</string>
+    <string name="offline_open">Open offline data</string>
+    <string name="offline_title">Offline data</string>
+    <string name="offline_hint">Parking, fuel, supermarkets, bakeries, pharmacies, hospitals, mosques, cameras and parking zones on the phone: instant searches, even offline.</string>
+    <string name="offline_loading">Loading regions…</string>
+    <string name="offline_installed">Installed · %1$s MB · %2$s</string>
+    <string name="offline_available">Available · %1$s MB · %2$s</string>
+    <string name="offline_download">Download</string>
+    <string name="offline_update">Update</string>
+    <string name="offline_downloading">Downloading…</string>
+    <string name="street_parking_zone">Street parking: zone %1$s · ~€%2$s/h</string>
+    <string name="street_parking_cheaper">Cheaper zone %1$s (~€%2$s/h) %3$s away</string>
+    <string name="street_parking_indicative">Indicative visitor rate: check the parking meter.</string>
 </resources>

@@ -28,6 +28,7 @@ class MasarApplication : Application() {
             container.preferences.load()
             container.notes.load()
             container.beacons.load()
+            container.offlinePacks.load()
         }
     }
 

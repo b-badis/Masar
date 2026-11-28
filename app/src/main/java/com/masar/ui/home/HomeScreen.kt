@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.GpsOff
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.LocationSearching
 import androidx.compose.material.icons.rounded.Mosque
@@ -68,6 +69,7 @@ data class HomeActions(
     val onAroundMe: () -> Unit,
     val onEmergency: () -> Unit,
     val onSettings: () -> Unit,
+    val onLayers: () -> Unit = {},
 )
 
 /**
@@ -109,6 +111,7 @@ fun HomeScreen(
                     )
                 }
                 ShortcutChip(stringResource(R.string.around_me), Icons.Rounded.Explore, onClick = actions.onAroundMe)
+                ShortcutChip(stringResource(R.string.layers_title), Icons.Rounded.Layers, onClick = actions.onLayers)
             },
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
         )
