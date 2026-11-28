@@ -135,7 +135,7 @@ jobs:
           git tag -f dev
           git push -f origin refs/tags/dev
       - name: Publier
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: dev
           name: Version de test (dernière)
