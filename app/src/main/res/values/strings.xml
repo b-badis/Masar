@@ -1,9 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Morched</string>
+
+    <!-- Accueil -->
     <string name="search_hint">Où allez-vous ?</string>
     <string name="shortcut_home">Maison</string>
     <string name="shortcut_work">Travail</string>
+    <string name="edit_shortcut">Changer l\'adresse</string>
     <string name="map_description">Carte</string>
     <string name="map_attribution">© OpenFreeMap © OpenMapTiles © contributeurs OpenStreetMap</string>
+    <string name="recenter">Recentrer</string>
+    <string name="location_permission_rationale">Pour vous guider, Morched a besoin de votre position. Elle reste sur votre téléphone.</string>
+    <string name="location_permission_grant">Autoriser la localisation</string>
+
+    <!-- Recherche -->
+    <string name="search_field_hint">Adresse, lieu, entreprise…</string>
+    <string name="search_recent">Récents</string>
+    <string name="search_no_results">Aucun résultat</string>
+    <string name="set_home_title">Adresse de la maison</string>
+    <string name="set_work_title">Adresse du travail</string>
+    <string name="remove">Supprimer</string>
+    <string name="back">Retour</string>
+    <string name="retry">Réessayer</string>
+
+    <!-- Itinéraire -->
+    <string name="loading_routes">Calcul de l\'itinéraire…</string>
+    <string name="route_fastest">Le plus rapide</string>
+    <string name="route_slower">+ %1$s</string>
+    <string name="route_no_toll">Sans péage</string>
+    <string name="route_toll">Péage</string>
+    <string name="route_highway">Autoroute</string>
+    <string name="route_ferry">Ferry</string>
+    <string name="options_avoid_tolls">Éviter péages</string>
+    <string name="options_avoid_highways">Éviter autoroutes</string>
+    <string name="options_avoid_ferries">Éviter ferries</string>
+    <string name="start">Partir</string>
+    <string name="start_countdown">Partir (%1$d)</string>
+    <string name="arrival_at">arrivée %1$s</string>
+
+    <!-- Erreurs -->
+    <string name="error_network">Pas de connexion. Vérifiez le réseau.</string>
+    <string name="error_no_route">Aucun itinéraire trouvé.</string>
+    <string name="error_invalid">Réponse inattendue du serveur.</string>
+    <string name="error_no_location">Position inconnue. Activez la localisation.</string>
+
+    <!-- Guidage -->
+    <string name="navigation_stop">Arrêter</string>
+    <string name="navigation_mute">Son coupé</string>
+    <string name="navigation_unmute">Son activé</string>
+    <string name="navigation_rerouting">Recalcul…</string>
+    <string name="navigation_channel">Guidage</string>
+    <string name="navigation_notification_starting">Guidage en cours</string>
+    <string name="arrived_title">Vous êtes arrivé</string>
+    <string name="arrived_done">Terminer</string>
+    <string name="speed_unit">km/h</string>
+    <string name="speed_limit_description">Limitation %1$d km/h</string>
+
+    <!-- Unités -->
+    <string name="distance_km">%1$s km</string>
+    <string name="distance_m">%1$d m</string>
+    <string name="duration_hours_minutes">%1$d h %2$02d</string>
+    <string name="duration_minutes">%1$d min</string>
 </resources>

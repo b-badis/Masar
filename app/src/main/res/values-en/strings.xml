@@ -3,6 +3,54 @@
     <string name="search_hint">Where to?</string>
     <string name="shortcut_home">Home</string>
     <string name="shortcut_work">Work</string>
+    <string name="edit_shortcut">Change address</string>
     <string name="map_description">Map</string>
     <string name="map_attribution">© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors</string>
+    <string name="recenter">Re-center</string>
+    <string name="location_permission_rationale">To guide you, Morched needs your location. It stays on your phone.</string>
+    <string name="location_permission_grant">Allow location</string>
+
+    <string name="search_field_hint">Address, place, business…</string>
+    <string name="search_recent">Recent</string>
+    <string name="search_no_results">No results</string>
+    <string name="set_home_title">Home address</string>
+    <string name="set_work_title">Work address</string>
+    <string name="remove">Remove</string>
+    <string name="back">Back</string>
+    <string name="retry">Retry</string>
+
+    <string name="loading_routes">Calculating route…</string>
+    <string name="route_fastest">Fastest</string>
+    <string name="route_slower">+ %1$s</string>
+    <string name="route_no_toll">No tolls</string>
+    <string name="route_toll">Tolls</string>
+    <string name="route_highway">Highway</string>
+    <string name="route_ferry">Ferry</string>
+    <string name="options_avoid_tolls">Avoid tolls</string>
+    <string name="options_avoid_highways">Avoid highways</string>
+    <string name="options_avoid_ferries">Avoid ferries</string>
+    <string name="start">Go</string>
+    <string name="start_countdown">Go (%1$d)</string>
+    <string name="arrival_at">arrive %1$s</string>
+
+    <string name="error_network">No connection. Check your network.</string>
+    <string name="error_no_route">No route found.</string>
+    <string name="error_invalid">Unexpected server response.</string>
+    <string name="error_no_location">Location unknown. Turn on location.</string>
+
+    <string name="navigation_stop">Stop</string>
+    <string name="navigation_mute">Sound off</string>
+    <string name="navigation_unmute">Sound on</string>
+    <string name="navigation_rerouting">Rerouting…</string>
+    <string name="navigation_channel">Navigation</string>
+    <string name="navigation_notification_starting">Navigating</string>
+    <string name="arrived_title">You have arrived</string>
+    <string name="arrived_done">Done</string>
+    <string name="speed_unit">km/h</string>
+    <string name="speed_limit_description">Speed limit %1$d km/h</string>
+
+    <string name="distance_km">%1$s km</string>
+    <string name="distance_m">%1$d m</string>
+    <string name="duration_hours_minutes">%1$d h %2$02d</string>
+    <string name="duration_minutes">%1$d min</string>
 </resources>

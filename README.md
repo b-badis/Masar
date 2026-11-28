@@ -12,6 +12,28 @@ vitesse, péages, parkings, lieux sur la route, mosquées et horaires de prière
 - [Fonctionnalités](docs/FEATURES.md) : catalogue priorisé avec critères d'acceptation.
 - [Qualité](docs/QUALITE.md) : légèreté, stabilité, absence de fuite mémoire, vérifications automatiques.
 
+## État d'avancement
+
+| Fonctionnalité (voir [FEATURES.md](docs/FEATURES.md)) | État |
+|---|---|
+| A1 Carte centrée sur ma position, bouton « Recentrer » | ✅ |
+| A2 / M1 Recherche multi-sources : adresses (BAN), entreprises (api.gouv.fr), lieux OSM (Photon) | ✅ |
+| A4 Raccourcis Maison / Travail (appui long pour changer l'adresse) | ✅ |
+| A5 Historique des destinations | ✅ |
+| B1 / B2 Itinéraire et jusqu'à 3 alternatives (« Le plus rapide », « Sans péage », « + 4 min ») | ✅ |
+| B3 Éviter péages / autoroutes / ferries (mémorisé) | ✅ |
+| B1 Départ automatique après 10 s, annulé au moindre geste | ✅ |
+| C1 Guidage : manœuvre, distance, rue, heure d'arrivée, temps et distance restants | ✅ |
+| C2 Annonces vocales selon la vitesse, musique baissée pendant l'annonce | ✅ |
+| C3 Recalcul automatique après 3 positions fiables hors itinéraire | ✅ |
+| C6 Guidage en arrière-plan (notification avec « Arrêter ») | ✅ |
+| D1 / D2 Limitation de vitesse (masquée si inconnue) et alerte de dépassement | ✅ |
+| Interface FR / AR (droite à gauche) / EN | ✅ |
+| Le reste (péages en €, signalements, parkings, lieux sur la route, mosquées, tunnels, Android Auto…) | À venir |
+
+Services utilisés, tous gratuits et sans clé : carte OpenFreeMap, itinéraires Valhalla (FOSSGIS),
+recherche BAN / Recherche d'entreprises / Photon.
+
 ## Compiler en local
 Prérequis : JDK 17 ou plus, Android SDK (platform 36).
 

@@ -8,6 +8,9 @@ naming:
     constantPattern: '[A-Z][A-Za-z0-9_]*'
 
 style:
+  ReturnCount:
+    max: 4
+    excludeGuardClauses: true
   MagicNumber:
     ignorePropertyDeclaration: true
     ignoreAnnotated: ['Composable']
@@ -15,6 +18,11 @@ style:
     ignoreAnnotated: ['Preview']
 
 complexity:
+  CyclomaticComplexMethod:
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    thresholdInClasses: 25
+    thresholdInFiles: 25
   LongParameterList:
     ignoreAnnotated: ['Composable']
   LongMethod:

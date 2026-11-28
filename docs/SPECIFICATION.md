@@ -220,7 +220,8 @@ L'application étant gratuite, on limite au maximum les serveurs à gérer et le
 | Voix, position, mode tunnel | Non | Sur le téléphone |
 
 **Phase actuelle : usage personnel, sans aucun serveur.**
-- Itinéraires (avec évitement péages / autoroutes / ferries) et recherche d'adresses : API **openrouteservice** (clé gratuite, quotas journaliers largement suffisants pour une personne).
+- Itinéraires (évitement péages / autoroutes / ferries, alternatives, instructions vocales en français, limitations de vitesse) : serveur public **Valhalla** de l'association FOSSGIS (`valhalla1.openstreetmap.de`), **sans clé**, usage raisonnable. Remplaçable par un serveur Valhalla auto-hébergé en changeant une URL.
+- Recherche : **Base Adresse Nationale** (Géoplateforme IGN), **API Recherche d'entreprises** (api.gouv.fr) et **Photon** (OpenStreetMap, France + Tunisie), interrogées en parallèle, **sans clé**.
 - Carte : **OpenFreeMap**.
 - Signalements, favoris, historique : stockés **sur le téléphone** (Room).
 - Le code passe par des interfaces (`RoutingRepository`, `ReportRepository`…) pour pouvoir brancher plus tard Valhalla ou Supabase sans toucher à l'interface.

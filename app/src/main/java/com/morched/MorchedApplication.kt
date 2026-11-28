@@ -3,15 +3,28 @@ package com.morched
 import android.app.Application
 import android.os.StrictMode
 import com.morched.core.crash.CrashLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
 
+@Suppress("LateinitUsage") // Initialisé dans onCreate, avant tout accès.
 class MorchedApplication : Application() {
+
+    lateinit var container: AppContainer
+        private set
+
+    /** Portée liée à la vie de l'application (et non GlobalScope) pour les tâches de démarrage. */
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.DEBUG) enableStrictMode()
         CrashLog.install(this)
         MapLibre.getInstance(this)
+        container = AppContainer(this)
+        applicationScope.launch { container.preferences.load() }
     }
 
     private fun enableStrictMode() {

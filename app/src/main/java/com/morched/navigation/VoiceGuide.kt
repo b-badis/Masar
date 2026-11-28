@@ -1,0 +1,87 @@
+package com.morched.navigation
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import androidx.core.content.ContextCompat
+import java.util.Locale
+
+/**
+ * Synthèse vocale : baisse la musique pendant l'annonce (audio ducking) puis la remet.
+ * Doit être fermée avec [shutdown] à la fin du trajet (sinon le moteur TTS reste chargé en mémoire).
+ */
+class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.OnInitListener {
+
+    private val appContext = context.applicationContext
+    private val audioManager = ContextCompat.getSystemService(appContext, AudioManager::class.java)
+    private val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+    private val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        .setAudioAttributes(attributes)
+        .build()
+
+    private val tts = TextToSpeech(appContext, this)
+
+    @Volatile private var ready = false
+
+    @Volatile private var pending: String? = null
+
+    @Volatile var muted: Boolean = false
+
+    override fun onInit(status: Int) {
+        if (status != TextToSpeech.SUCCESS) return
+        val result = tts.setLanguage(locale)
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts.setLanguage(Locale.getDefault())
+        }
+        tts.setAudioAttributes(attributes)
+        tts.setOnUtteranceProgressListener(
+            object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) = Unit
+                override fun onDone(utteranceId: String?) = abandonFocus()
+
+                @Suppress("OVERRIDE_DEPRECATION") // Méthode abstraite encore obligatoire.
+                override fun onError(utteranceId: String?) = abandonFocus()
+
+                override fun onError(utteranceId: String?, errorCode: Int) = abandonFocus()
+            },
+        )
+        ready = true
+        pending?.let { speak(it) }
+        pending = null
+    }
+
+    fun speak(text: String) {
+        if (muted || text.isBlank()) return
+        if (!ready) {
+            pending = text
+            return
+        }
+        requestFocus()
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
+    }
+
+    fun shutdown() {
+        ready = false
+        tts.stop()
+        tts.shutdown()
+        abandonFocus()
+    }
+
+    private fun requestFocus() {
+        audioManager?.requestAudioFocus(focusRequest)
+    }
+
+    private fun abandonFocus() {
+        audioManager?.abandonAudioFocusRequest(focusRequest)
+    }
+
+    private companion object {
+        const val UTTERANCE_ID = "morched"
+    }
+}

@@ -3,6 +3,54 @@
     <string name="search_hint">إلى أين؟</string>
     <string name="shortcut_home">المنزل</string>
     <string name="shortcut_work">العمل</string>
+    <string name="edit_shortcut">تغيير العنوان</string>
     <string name="map_description">خريطة</string>
     <string name="map_attribution">© OpenFreeMap © OpenMapTiles © مساهمو OpenStreetMap</string>
+    <string name="recenter">إعادة التوسيط</string>
+    <string name="location_permission_rationale">لإرشادك، يحتاج مرشد إلى موقعك. يبقى الموقع على هاتفك.</string>
+    <string name="location_permission_grant">السماح بالوصول إلى الموقع</string>
+
+    <string name="search_field_hint">عنوان، مكان، شركة…</string>
+    <string name="search_recent">الأخيرة</string>
+    <string name="search_no_results">لا توجد نتائج</string>
+    <string name="set_home_title">عنوان المنزل</string>
+    <string name="set_work_title">عنوان العمل</string>
+    <string name="remove">حذف</string>
+    <string name="back">رجوع</string>
+    <string name="retry">إعادة المحاولة</string>
+
+    <string name="loading_routes">جارٍ حساب المسار…</string>
+    <string name="route_fastest">الأسرع</string>
+    <string name="route_slower">+ %1$s</string>
+    <string name="route_no_toll">بدون رسوم</string>
+    <string name="route_toll">طريق برسوم</string>
+    <string name="route_highway">طريق سيارة</string>
+    <string name="route_ferry">عبّارة</string>
+    <string name="options_avoid_tolls">تجنّب الرسوم</string>
+    <string name="options_avoid_highways">تجنّب الطرق السيارة</string>
+    <string name="options_avoid_ferries">تجنّب العبّارات</string>
+    <string name="start">انطلق</string>
+    <string name="start_countdown">انطلق (%1$d)</string>
+    <string name="arrival_at">الوصول %1$s</string>
+
+    <string name="error_network">لا يوجد اتصال. تحقّق من الشبكة.</string>
+    <string name="error_no_route">لم يتم العثور على مسار.</string>
+    <string name="error_invalid">استجابة غير متوقعة من الخادم.</string>
+    <string name="error_no_location">الموقع غير معروف. فعّل تحديد الموقع.</string>
+
+    <string name="navigation_stop">إيقاف</string>
+    <string name="navigation_mute">الصوت مكتوم</string>
+    <string name="navigation_unmute">الصوت مفعّل</string>
+    <string name="navigation_rerouting">إعادة الحساب…</string>
+    <string name="navigation_channel">الإرشاد</string>
+    <string name="navigation_notification_starting">الإرشاد جارٍ</string>
+    <string name="arrived_title">لقد وصلت</string>
+    <string name="arrived_done">إنهاء</string>
+    <string name="speed_unit">كم/س</string>
+    <string name="speed_limit_description">السرعة القصوى %1$d كم/س</string>
+
+    <string name="distance_km">%1$s كم</string>
+    <string name="distance_m">%1$d م</string>
+    <string name="duration_hours_minutes">%1$d س %2$02d د</string>
+    <string name="duration_minutes">%1$d د</string>
 </resources>

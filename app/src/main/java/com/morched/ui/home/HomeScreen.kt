@@ -1,5 +1,6 @@
 package com.morched.ui.home
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,8 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,50 +24,73 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.morched.R
-import com.morched.core.geo.GeoPoint
-import com.morched.ui.map.MapLibreMap
 
-/** Vue initiale couvrant la France et la Tunisie. */
-private val INITIAL_CENTER = GeoPoint(latitude = 42.0, longitude = 6.0)
-private const val INITIAL_ZOOM = 3.8
-
+/** Accueil : barre de recherche, raccourcis, recentrage (la carte est dessinée dessous par MorchedApp). */
 @Composable
 fun HomeScreen(
+    hasLocationPermission: Boolean,
+    showRecenter: Boolean,
+    onSearchClick: () -> Unit,
+    onHomeClick: () -> Unit,
+    onWorkClick: () -> Unit,
+    onHomeLongClick: () -> Unit,
+    onWorkLongClick: () -> Unit,
+    onRecenter: () -> Unit,
+    onRequestPermission: () -> Unit,
     modifier: Modifier = Modifier,
-    onSearchClick: () -> Unit = {},
-    onHomeClick: () -> Unit = {},
-    onWorkClick: () -> Unit = {},
 ) {
-    val mapDescription = stringResource(R.string.map_description)
-    Box(modifier = modifier.fillMaxSize()) {
-        MapLibreMap(
-            center = INITIAL_CENTER,
-            zoom = INITIAL_ZOOM,
-            modifier = Modifier
-                .fillMaxSize()
-                .semantics { contentDescription = mapDescription },
-        )
+    Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         HomeOverlay(
             onSearchClick = onSearchClick,
             onHomeClick = onHomeClick,
             onWorkClick = onWorkClick,
-            modifier = Modifier
-                .safeDrawingPadding()
-                .padding(16.dp),
+            onHomeLongClick = onHomeLongClick,
+            onWorkLongClick = onWorkLongClick,
+            modifier = Modifier.padding(16.dp),
         )
-        Text(
-            text = stringResource(R.string.map_attribution),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .safeDrawingPadding()
-                .padding(8.dp),
-        )
+        if (!hasLocationPermission) {
+            PermissionBanner(
+                onRequestPermission = onRequestPermission,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(16.dp),
+            )
+        } else if (showRecenter) {
+            ExtendedFloatingActionButton(
+                onClick = onRecenter,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .testTag("recenter"),
+            ) {
+                Text(stringResource(R.string.recenter))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionBanner(onRequestPermission: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 6.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = stringResource(R.string.location_permission_rationale),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Button(onClick = onRequestPermission, modifier = Modifier.heightIn(min = 56.dp).fillMaxWidth()) {
+                Text(stringResource(R.string.location_permission_grant))
+            }
+        }
     }
 }
 
@@ -77,12 +101,14 @@ fun HomeOverlay(
     onHomeClick: () -> Unit,
     onWorkClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onHomeLongClick: () -> Unit = {},
+    onWorkLongClick: () -> Unit = {},
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SearchBar(onClick = onSearchClick)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ShortcutChip(label = stringResource(R.string.shortcut_home), onClick = onHomeClick)
-            ShortcutChip(label = stringResource(R.string.shortcut_work), onClick = onWorkClick)
+            ShortcutChip(stringResource(R.string.shortcut_home), onClick = onHomeClick, onLongClick = onHomeLongClick)
+            ShortcutChip(stringResource(R.string.shortcut_work), onClick = onWorkClick, onLongClick = onWorkLongClick)
         }
     }
 }
@@ -119,12 +145,23 @@ private fun SearchBar(onClick: () -> Unit) {
     }
 }
 
+/** Raccourci Maison / Travail : tap = y aller, appui long = changer l'adresse (FEATURES A4). */
 @Composable
-private fun ShortcutChip(label: String, onClick: () -> Unit) {
-    AssistChip(
-        onClick = onClick,
-        label = { Text(label) },
-        colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.heightIn(min = 48.dp),
-    )
+private fun ShortcutChip(label: String, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val editLabel = stringResource(R.string.edit_shortcut)
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 4.dp,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = editLabel),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
 }

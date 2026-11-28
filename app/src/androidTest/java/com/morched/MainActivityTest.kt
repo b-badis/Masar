@@ -1,9 +1,12 @@
 package com.morched
 
+import android.Manifest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.rule.GrantPermissionRule
 import leakcanary.DetectLeaksAfterTestSuccess
 import leakcanary.TestDescriptionHolder
 import org.junit.Rule
@@ -19,11 +22,25 @@ class MainActivityTest {
 
     @get:Rule
     val rules: RuleChain = RuleChain.outerRule(TestDescriptionHolder)
+        .around(
+            GrantPermissionRule.grant(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ),
+        )
         .around(DetectLeaksAfterTestSuccess())
         .around(composeRule)
 
     @Test
     fun appStartsAndShowsSearchBar() {
+        composeRule.onNodeWithTag("search_bar").assertIsDisplayed()
+    }
+
+    @Test
+    fun searchScreenOpensAndClosesWithBack() {
+        composeRule.onNodeWithTag("search_bar").performClick()
+        composeRule.onNodeWithTag("search_field").assertIsDisplayed()
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithTag("search_bar").assertIsDisplayed()
     }
 
