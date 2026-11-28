@@ -254,7 +254,7 @@ puis éventuellement à une API maison (Ktor) avec Redis pour la diffusion par z
 
 | Domaine | Exigence |
 |---|---|
-| Performance | Démarrage à froid < 2 s ; calcul d'itinéraire < 2 s pour 500 km ; carte à 60 i/s en guidage |
+| Performance | Démarrage à froid ≤ 1,5 s ; calcul d'itinéraire < 2 s pour 500 km ; carte à 60 i/s en guidage |
 | Batterie | ≤ 8 % de batterie par heure de guidage écran allumé (téléphone de milieu de gamme) |
 | Données mobiles | ≤ 5 Mo par heure de guidage (hors téléchargement de cartes) |
 | Fiabilité | Le guidage continue si le réseau est coupé (itinéraire déjà calculé gardé en mémoire) |
@@ -262,6 +262,7 @@ puis éventuellement à une API maison (Ktor) avec Redis pour la diffusion par z
 | Accessibilité | TalkBack, police système jusqu'à 200 %, contrastes WCAG AA |
 | Internationalisation | Toutes les chaînes traduites ; arabe en écriture de droite à gauche (RTL) |
 | Sécurité | HTTPS partout, jetons d'authentification chiffrés (EncryptedSharedPreferences / Keystore) |
+| Légèreté, stabilité, mémoire | Téléchargement ≤ 20 Mo, ≥ 99,9 % de sessions sans crash, 0 ANR, 0 fuite mémoire, mémoire stable après 2 h de guidage. Règles et vérifications détaillées dans [QUALITE.md](QUALITE.md) |
 
 ---
 
