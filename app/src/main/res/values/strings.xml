@@ -162,4 +162,5 @@
     <string name="asr_hanafi">Hanafite</string>
     <string name="preview_walking">Itinéraire à pied</string>
     <string name="preview_parking">Trouver un parking</string>
+    <string name="settings_version">Version : %1$s</string>
 </resources>

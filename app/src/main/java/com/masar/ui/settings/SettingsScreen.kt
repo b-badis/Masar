@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.masar.BuildConfig
 import com.masar.R
 import com.masar.data.prayer.AsrMadhab
 import com.masar.data.prayer.PrayerMethod
@@ -137,6 +138,11 @@ fun SettingsScreen(
             Text(log, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = { onShareCrashLog(log) }) { Text(stringResource(R.string.share)) }
         }
+        Text(
+            stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
         Text(
             stringResource(R.string.settings_about),
             style = MaterialTheme.typography.bodySmall,

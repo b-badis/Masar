@@ -155,4 +155,5 @@
     <string name="asr_hanafi">Hanafi</string>
     <string name="preview_walking">Walking route</string>
     <string name="preview_parking">Find parking</string>
+    <string name="settings_version">Version: %1$s</string>
 </resources>

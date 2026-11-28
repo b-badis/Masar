@@ -55,6 +55,8 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Version affichée dans l'appli (Réglages)
+        run: echo "VERSION_NAME=0.1.${{ github.run_number }}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
       - name: Compiler debug et release
         run: |
           ./gradlew assembleDebug assembleRelease
@@ -130,7 +132,11 @@ jobs:
           cp apk/app-arm64-v8a-release.apk Masar-telephone-arm64.apk
           cp apk/app-armeabi-v7a-release.apk Masar-ancien-telephone-armv7.apk
           cp apk/app-x86_64-release.apk Masar-emulateur-x86_64.apk
-      - name: Déplacer l'étiquette « dev » sur ce commit
+      - name: Supprimer l'ancienne version de test (aucun ancien fichier ne reste)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete dev --yes --cleanup-tag || true
+      - name: Placer l'étiquette « dev » sur ce commit
         run: |
           git tag -f dev
           git push -f origin refs/tags/dev
@@ -142,7 +148,8 @@ jobs:
           prerelease: true
           make_latest: false
           body: |
-            Version de test construite automatiquement à partir du commit ${{ github.sha }}.
+            Version **0.1.${{ github.run_number }}-${{ github.sha }}** (les 7 premiers caractères s'affichent dans Réglages de l'appli).
+            Construite automatiquement à partir du dernier commit validé par la CI.
 
             **Sur un téléphone récent, installez `Masar-telephone-arm64.apk`.**
             (`armv7` : téléphones de plus de 8 ans environ ; `x86_64` : émulateur.)
