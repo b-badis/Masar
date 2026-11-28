@@ -9,11 +9,19 @@ Contexte et principes d'ergonomie : voir [SPECIFICATION.md](SPECIFICATION.md).
 
 ## Périmètre actuel : usage personnel (sans serveur)
 
-| Gardé | Retiré pour l'instant (nécessite un serveur ou une communauté) |
+**Toutes les fonctionnalités sont conservées.** Celles qui dépendaient d'un serveur ou d'une communauté
+sont adaptées pour fonctionner seul, sur le téléphone, avec des services gratuits :
+
+| Fonctionnalité | Adaptation en usage personnel |
 |---|---|
-| A1–A6, B1–B5, C1–C6, D1–D2, E1–E2, G1, H1, J1, K1, L1, L3 | F4–F5 (confirmations, points), J2–J3 (compte, RGPD serveur), J4 (partage en direct), I1–I3 (trafic temps réel : pas de source gratuite fiable) |
-| F1–F3 deviennent **mes notes de route** : stockées sur le téléphone, rappelées à chaque passage | |
-| Nouveaux modules **M** (saisie simplifiée des destinations) et **N** (outils personnels) | |
+| F1–F3 Signalements | **Mes notes de route** : stockées sur le téléphone, rappelées à chaque passage |
+| F4 Confirmer / infirmer | « Toujours là ? » s'applique à mes propres notes ; expiration automatique |
+| F5 Points | Statistiques personnelles (km parcourus, temps gagné, péages économisés) |
+| I1–I3 Trafic temps réel | API **TomTom** (offre gratuite journalière) ; sans clé, la fonction est simplement masquée |
+| J2 Compte | Sauvegarde / restauration locale ou sur Google Drive (fichier chiffré) |
+| J3 Mes données | Export et effacement des données du téléphone |
+| J4 Partage d'arrivée | Envoi de l'heure d'arrivée par SMS / WhatsApp, mise à jour en cas de retard important |
+| Nouveaux modules | **M** saisie simplifiée · **N** outils personnels · **O** lieux sur la route et parkings |
 
 ---
 
@@ -26,7 +34,7 @@ Contexte et principes d'ergonomie : voir [SPECIFICATION.md](SPECIFICATION.md).
 | A3 | Recherche vocale | M |
 | A4 | Favoris Maison / Travail | M |
 | A5 | Historique et suggestions de destination | S |
-| A6 | Catégories rapides (essence, parking, recharge) | S |
+| A6 | Catégories rapides (voir module O) | S |
 | B1 | Calcul d'itinéraire voiture | M |
 | B2 | Itinéraires alternatifs (jusqu'à 3) | M |
 | B3 | Éviter péages / autoroutes / ferries | M |
@@ -58,7 +66,7 @@ Contexte et principes d'ergonomie : voir [SPECIFICATION.md](SPECIFICATION.md).
 | J4 | Partage de l'heure d'arrivée | C |
 | K1 | Android Auto | S |
 | L1 | Cartes hors ligne | C |
-| L2 | Parkings et bornes de recharge | C |
+| L2 | Bornes de recharge (parkings : voir O1) | C |
 | L3 | Widget d'écran d'accueil (« Maison : 18 min ») | C |
 | M1 | Recherche multi-sources (adresses, commerces, entreprises) | M |
 | M2 | « Partager vers Morched » depuis n'importe quelle appli | M |
@@ -71,6 +79,10 @@ Contexte et principes d'ergonomie : voir [SPECIFICATION.md](SPECIFICATION.md).
 | N2 | Lieux enregistrés avec étiquettes | S |
 | N3 | Carnet de trajets et frais kilométriques | C |
 | N4 | Prix des carburants sur le trajet (France) | C |
+| O1 | Trouver un parking (classement distance / prix) | S |
+| O2 | Lieux sur la route (station, grande surface, boulangerie, pharmacie, hôpital…) | M |
+| O3 | Lieux autour de la destination | S |
+| O4 | Urgences : hôpital le plus proche | S |
 | W1 | Mode moto, poids lourd, camping-car | W |
 | W2 | Intégration OBD-II | W |
 
@@ -109,7 +121,7 @@ Contexte et principes d'ergonomie : voir [SPECIFICATION.md](SPECIFICATION.md).
 
 ### A6 — Catégories rapides · **S**
 - [ ] Puces « Essence », « Parking », « Recharge », « Restaurant » sous la barre de recherche.
-- [ ] Pendant un guidage, les résultats sont triés par **détour minimal** et non par distance à vol d'oiseau.
+- [ ] Pendant un guidage, les résultats sont triés par **détour minimal** et non par distance à vol d'oiseau (détail : module O).
 
 ---
 
@@ -310,9 +322,9 @@ Un seul écran, sans sous-menus profonds :
 - [ ] Téléchargement par région (ex. « Île-de-France · 420 Mo »), en Wi-Fi par défaut.
 - [ ] Recherche et calcul d'itinéraire fonctionnent sans réseau.
 
-### L2 — Parkings et bornes de recharge · **C**
-- [ ] À l'approche de la destination : « Parkings à proximité » avec prix et disponibilité quand la donnée existe.
-- [ ] Pour les véhicules électriques : bornes compatibles sur l'itinéraire.
+### L2 — Bornes de recharge · **C**
+- [ ] Pour les véhicules électriques : bornes compatibles sur l'itinéraire (fichier national IRVE de data.gouv.fr + OSM), avec puissance et prise.
+- [ ] Parkings : voir O1.
 
 ### L3 — Widget d'écran d'accueil · **C**
 - [ ] Widget « Maison · 18 min » / « Travail · 25 min » ; un tap lance le guidage directement.
@@ -384,6 +396,63 @@ dans le champ « lieu ». Morched lit l'agenda (permission demandée à l'activa
 ### N4 — Prix des carburants · **C**
 - [ ] Stations sur le trajet avec prix du jour (données ouvertes « Prix des carburants » du gouvernement français) et détour estimé.
 - [ ] En Tunisie, prix réglementés : simple affichage des stations.
+
+---
+
+## O. Lieux sur la route et parkings
+
+Sources gratuites : **OpenStreetMap** (via l'API Overpass ou openrouteservice POI), **Base nationale des
+lieux de stationnement** et données ouvertes des villes (data.gouv.fr), **Prix des carburants** (France).
+En Tunisie, OpenStreetMap uniquement.
+
+### O1 — Trouver un parking · **S**
+**En tant que** conducteur, **je veux** savoir où me garer près de ma destination, **afin de** choisir le meilleur compromis entre marche et prix.
+- [ ] Accès : bouton « Parking » sur l'aperçu d'itinéraire, proposition automatique à 2 km de l'arrivée, ou commande vocale « Trouve un parking ».
+- [ ] **Durée de stationnement** estimée automatiquement (durée du rendez-vous de l'agenda, sinon 2 h), modifiable en un tap (1 h / 2 h / 4 h / journée).
+- [ ] Liste de 5 suggestions maximum, chacune avec :
+  - type (souterrain, en surface, rue, parking relais) ;
+  - **distance à pied** jusqu'à la destination (« 4 min à pied ») ;
+  - **prix estimé pour la durée choisie** (« 6,40 € pour 2 h ») ou « Gratuit » / « Prix inconnu » ;
+  - horaires, hauteur maximale, places PMR, bornes de recharge quand l'information existe ;
+  - disponibilité en temps réel pour les villes qui la publient (ex. Lyon, Bordeaux, Strasbourg, Montpellier).
+- [ ] **Trois classements** au choix par des puces : **Recommandé** (par défaut), **Le plus proche**, **Le moins cher**.
+- [ ] Le classement « Recommandé » combine : temps de marche (poids 50 %), prix pour la durée (35 %), disponibilité / fermeture (15 %). Un parking fermé à l'heure d'arrivée est exclu.
+- [ ] Les suggestions sont aussi affichées sur la carte, avec le prix dans la bulle.
+- [ ] Un tap = le parking devient la destination ; à l'arrivée, l'itinéraire à pied vers la vraie destination est proposé et la position de la voiture est enregistrée (N1).
+- [ ] Parkings favoris : je peux marquer « mon parking habituel » pour un lieu ; il est alors proposé en premier.
+
+### O2 — Lieux sur la route · **M**
+**En tant que** conducteur en route, **je veux** trouver un arrêt sans faire un grand détour.
+- [ ] Bouton « Sur la route » dans le menu de guidage ; commande vocale « Trouve une boulangerie sur la route ».
+- [ ] Grille de grandes icônes (2 taps maximum) :
+
+| Catégorie | Données OSM | Informations affichées |
+|---|---|---|
+| Station-service | `amenity=fuel` | Marque, **prix du carburant de mon véhicule** (France), lavage, gonflage |
+| Grande surface | `shop=supermarket` | Enseigne, horaires, station intégrée |
+| Boulangerie | `shop=bakery` | Horaires |
+| Pharmacie | `amenity=pharmacy` | Horaires, lien vers le 3237 pour les pharmacies de garde (France) |
+| Hôpital | `amenity=hospital` | Service d'urgences oui/non |
+| Aire de repos / toilettes | `highway=rest_area`, `amenity=toilets` | Services disponibles |
+| Café / restauration | `amenity=cafe`, `fast_food`, `restaurant` | Horaires |
+| Distributeur de billets | `amenity=atm` | Banque |
+| Borne de recharge | `amenity=charging_station` | Puissance, prise |
+
+- [ ] Recherche dans un couloir autour de l'itinéraire **devant moi** (jamais derrière) : 1 km en ville, 5 km hors agglomération, sorties d'autoroute comprises.
+- [ ] Résultats triés par **détour réel en minutes** (« + 3 min »), puis par distance sur l'itinéraire (« dans 12 km »).
+- [ ] Filtre **« Ouvert à mon passage »** activé par défaut (calculé avec l'heure d'arrivée estimée au lieu, pas l'heure actuelle).
+- [ ] Pour les stations-service : tri alternatif **« Le moins cher »** et rappel quand le réservoir est estimé bas (si autonomie renseignée).
+- [ ] Un tap = **ajout comme étape** ; le guidage reprend vers la destination finale après l'arrêt, sans autre action.
+- [ ] Les lieux sont aussi affichés en icônes le long du tracé, sans masquer les instructions de guidage.
+
+### O3 — Lieux autour de la destination · **S**
+- [ ] Mêmes catégories que O2, autour de la destination ou d'un point de la carte (appui long).
+- [ ] Classement par distance à pied ou en voiture.
+
+### O4 — Urgences · **S**
+- [ ] Bouton « Urgences » accessible depuis le menu (et en commande vocale « Hôpital le plus proche »).
+- [ ] Lance immédiatement le guidage vers l'hôpital avec service d'urgences le plus rapide à rejoindre, sans écran de choix.
+- [ ] Affiche en un tap les numéros d'urgence du pays (France : 15, 17, 18, 112 ; Tunisie : 190, 197, 198).
 
 ---
 
