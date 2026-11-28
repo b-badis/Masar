@@ -316,7 +316,7 @@ Un seul écran, sans sous-menus profonds :
 
 ---
 
-## L. Plus tard
+## L. Hors ligne, recharge et widget
 
 ### L1 — Cartes hors ligne · **C**
 - [ ] Téléchargement par région (ex. « Île-de-France · 420 Mo »), en Wi-Fi par défaut.
@@ -455,6 +455,8 @@ En Tunisie, OpenStreetMap uniquement.
 - [ ] Affiche en un tap les numéros d'urgence du pays (France : 15, 17, 18, 112 ; Tunisie : 190, 197, 198).
 
 ---
+
+## W. Plus tard
 
 ### W1 — Autres véhicules · **W**
 Profils moto, poids lourd (hauteur, poids), camping-car.
