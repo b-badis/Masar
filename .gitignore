@@ -9,3 +9,5 @@ captures/
 *.keystore
 *.jks
 keystore.properties
+# Clé de développement volontairement versionnée (usage personnel, voir README « Signature »).
+!config/signing/dev.keystore

@@ -11,7 +11,7 @@ plugins {
 }
 
 // Signature de la version publiée : fournie par la CI (secrets GitHub) ou par l'environnement local.
-// Sans clé, la version "release" est signée avec la clé de debug (suffisant pour un usage personnel).
+// Sans clé, la version "release" est signée avec la clé de développement (suffisant pour un usage personnel).
 val releaseKeystorePath: String? = System.getenv("MORCHED_KEYSTORE_PATH")
 
 android {
@@ -33,6 +33,14 @@ android {
     }
 
     signingConfigs {
+        // Clé de développement fixe, versionnée : chaque version de test s'installe par-dessus la précédente,
+        // quel que soit le poste ou la CI qui l'a construite. Ne pas l'utiliser pour une publication publique.
+        getByName("debug") {
+            storeFile = rootProject.file("config/signing/dev.keystore")
+            storePassword = "android"
+            keyAlias = "morched-dev"
+            keyPassword = "android"
+        }
         if (releaseKeystorePath != null) {
             create("release") {
                 storeFile = file(releaseKeystorePath)

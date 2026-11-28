@@ -62,7 +62,8 @@ Prérequis : JDK 17 ou plus, Android SDK (platform 36).
 | [`release.yml`](.github/workflows/release.yml) | Tag `v*` (ex. `v0.1.0`) | Vérifications, APK signés par architecture + App Bundle, publication dans GitHub Releases |
 | [`dependabot.yml`](.github/dependabot.yml) | Chaque semaine | Mises à jour des dépendances Gradle et des actions GitHub |
 
-L'APK de debug de chaque build est téléchargeable dans l'onglet **Actions** (artefact `morched-debug-apk`).
+**Télécharger l'application** : page [Releases → « Version de test »](https://github.com/b-badis/Morched/releases/tag/dev),
+fichier `Morched-telephone-arm64.apk`. Elle est mise à jour automatiquement à chaque modification validée par la CI.
 
 ### Publier une version
 ```bash
@@ -72,8 +73,9 @@ git push origin v0.1.0
 L'APK à installer sur le téléphone est `app-arm64-v8a-release.apk` (la quasi-totalité des téléphones récents).
 
 ### Signature (recommandé)
-Sans clé, la version est signée avec une clé de debug : elle s'installe, mais les mises à jour devront
-toujours venir du même poste de build. Pour une clé définitive :
+Sans clé, les versions sont signées avec la clé de développement `config/signing/dev.keystore`, volontairement
+versionnée pour que chaque version de test s'installe par-dessus la précédente. Elle convient à un usage personnel,
+pas à une diffusion publique. Pour une clé définitive (à faire avant toute publication) :
 
 ```bash
 keytool -genkeypair -v -keystore morched.jks -alias morched -keyalg RSA -keysize 4096 -validity 10000
