@@ -7,6 +7,16 @@ Contexte et principes d'ergonomie : voir [SPECIFICATION.md](SPECIFICATION.md).
 
 ---
 
+## Périmètre actuel : usage personnel (sans serveur)
+
+| Gardé | Retiré pour l'instant (nécessite un serveur ou une communauté) |
+|---|---|
+| A1–A6, B1–B5, C1–C6, D1–D2, E1–E2, G1, H1, J1, K1, L1, L3 | F4–F5 (confirmations, points), J2–J3 (compte, RGPD serveur), J4 (partage en direct), I1–I3 (trafic temps réel : pas de source gratuite fiable) |
+| F1–F3 deviennent **mes notes de route** : stockées sur le téléphone, rappelées à chaque passage | |
+| Nouveaux modules **M** (saisie simplifiée des destinations) et **N** (outils personnels) | |
+
+---
+
 ## Vue d'ensemble
 
 | ID | Fonctionnalité | Priorité |
@@ -50,6 +60,17 @@ Contexte et principes d'ergonomie : voir [SPECIFICATION.md](SPECIFICATION.md).
 | L1 | Cartes hors ligne | C |
 | L2 | Parkings et bornes de recharge | C |
 | L3 | Widget d'écran d'accueil (« Maison : 18 min ») | C |
+| M1 | Recherche multi-sources (adresses, commerces, entreprises) | M |
+| M2 | « Partager vers Morched » depuis n'importe quelle appli | M |
+| M3 | Ouvrir les liens d'adresse et de carte avec Morched | M |
+| M4 | Rendez-vous de l'agenda (Doctolib, etc.) | S |
+| M5 | Adresses des contacts | S |
+| M6 | Adresse copiée détectée | S |
+| M7 | Scanner une adresse (photo) | C |
+| N1 | Où est garée ma voiture | S |
+| N2 | Lieux enregistrés avec étiquettes | S |
+| N3 | Carnet de trajets et frais kilométriques | C |
+| N4 | Prix des carburants sur le trajet (France) | C |
 | W1 | Mode moto, poids lourd, camping-car | W |
 | W2 | Intégration OBD-II | W |
 
@@ -295,6 +316,76 @@ Un seul écran, sans sous-menus profonds :
 
 ### L3 — Widget d'écran d'accueil · **C**
 - [ ] Widget « Maison · 18 min » / « Travail · 25 min » ; un tap lance le guidage directement.
+
+## M. Saisie simplifiée des destinations
+
+Objectif : ne presque jamais taper une adresse. La destination vient de là où elle se trouve déjà
+(un message, un agenda, un contact, une fiche Doctolib…).
+
+### M1 — Recherche multi-sources · **M**
+Une seule barre de recherche, qui interroge en parallèle plusieurs sources gratuites et fusionne les résultats :
+
+| Source | Ce qu'elle trouve | Pays | Clé ? |
+|---|---|---|---|
+| Base Adresse Nationale (Géoplateforme IGN) | Adresses françaises, très précise | France | Non |
+| API Recherche d'entreprises (api.gouv.fr) | Entreprises et établissements par nom (« Boulangerie Dupont Lyon ») | France | Non |
+| Photon / openrouteservice (OpenStreetMap) | Commerces, lieux publics, adresses | France + Tunisie | Clé ORS gratuite |
+| Mes lieux (N2), favoris, contacts (M5), historique | Ce que je connais déjà | Partout | — |
+| *Option* : Google Places | Le plus complet pour les commerces | Partout | Clé, quota gratuit mensuel |
+
+- [ ] Les résultats personnels (favoris, contacts, historique) apparaissent en premier.
+- [ ] Les doublons entre sources sont fusionnés (même lieu à moins de 50 m avec un nom proche).
+- [ ] Chaque résultat indique son type par une icône (adresse, commerce, entreprise, contact, rendez-vous).
+- [ ] Recherche « par catégorie près de… » : « pharmacie près de la gare ».
+
+### M2 — « Partager vers Morched » · **M**
+- [ ] Morched apparaît dans le menu « Partager » d'Android.
+- [ ] Le texte partagé (fiche Doctolib, SMS, e-mail, page web, fiche Google Maps) est analysé pour en extraire l'adresse ou les coordonnées, puis l'aperçu d'itinéraire s'ouvre directement.
+- [ ] Si plusieurs adresses sont trouvées, on propose de choisir.
+
+### M3 — Ouvrir les liens d'adresse avec Morched · **M**
+- [ ] Morched se déclare comme application de navigation pour les liens `geo:`, `google.navigation:` et les liens Google Maps / OpenStreetMap.
+- [ ] Ainsi, toucher l'adresse d'un rendez-vous dans Doctolib, d'un contact ou d'un site web propose « Ouvrir avec Morched ».
+
+### M4 — Rendez-vous de l'agenda · **S**
+Doctolib (comme beaucoup d'applis) peut ajouter les rendez-vous à l'agenda du téléphone, avec l'adresse
+dans le champ « lieu ». Morched lit l'agenda (permission demandée à l'activation de la fonction) :
+- [ ] L'accueil affiche « Prochain rendez-vous : Dr Martin, 14:30 — Partir à 14:05 » ; un tap lance le guidage.
+- [ ] Notification « Il est temps de partir » selon le temps de trajet estimé (marge réglable).
+- [ ] Seuls les événements avec un lieu sont pris en compte ; aucune donnée ne quitte le téléphone.
+
+### M5 — Adresses des contacts · **S**
+- [ ] Taper « Maman » ou « Karim » dans la recherche propose l'adresse du contact.
+- [ ] Permission contacts demandée seulement à la première utilisation.
+
+### M6 — Adresse copiée détectée · **S**
+- [ ] À l'ouverture de l'appli, si le presse-papiers contient une adresse, un bandeau propose « Aller à : 12 rue … ? ».
+- [ ] Respecte les règles Android 12+ (lecture uniquement quand l'appli est au premier plan).
+
+### M7 — Scanner une adresse · **C**
+- [ ] Photographier une carte de visite, un courrier ou une affiche : l'adresse est reconnue sur le téléphone (ML Kit, hors ligne) et l'itinéraire proposé.
+
+---
+
+## N. Outils personnels
+
+### N1 — Où est garée ma voiture · **S**
+- [ ] À la fin d'un guidage (ou à la déconnexion du Bluetooth de la voiture), la position est enregistrée.
+- [ ] Bouton « Retrouver ma voiture » avec guidage à pied.
+
+### N2 — Lieux enregistrés avec étiquettes · **S**
+- [ ] Enregistrer n'importe quel lieu avec un nom personnel (« Garage », « Kiné », « Chez Sonia ») et une étiquette.
+- [ ] Ces noms sont trouvés en priorité par la recherche (M1).
+
+### N3 — Carnet de trajets et frais kilométriques · **C**
+- [ ] Liste des trajets (date, départ, arrivée, km), étiquetables « Pro » / « Perso ».
+- [ ] Export CSV et calcul des indemnités selon le barème kilométrique fiscal français.
+
+### N4 — Prix des carburants · **C**
+- [ ] Stations sur le trajet avec prix du jour (données ouvertes « Prix des carburants » du gouvernement français) et détour estimé.
+- [ ] En Tunisie, prix réglementés : simple affichage des stations.
+
+---
 
 ### W1 — Autres véhicules · **W**
 Profils moto, poids lourd (hauteur, poids), camping-car.
