@@ -72,7 +72,7 @@ Ces règles s'appliquent à **chaque écran** et servent de grille de relecture 
 
 ## 4. Périmètre fonctionnel
 
-Les fonctionnalités sont regroupées en 10 modules. Les priorités suivent la méthode MoSCoW :
+Les fonctionnalités sont regroupées en 15 modules. Les priorités suivent la méthode MoSCoW :
 **M** = indispensable au MVP, **S** = version 1.0, **C** = version 1.x, **W** = plus tard.
 
 | Module | Contenu | Priorité |
@@ -89,6 +89,9 @@ Les fonctionnalités sont regroupées en 10 modules. Les priorités suivent la m
 | J. Compte et réglages | Profil véhicule, voix, unités, confidentialité | M (local) / S (compte) |
 | K. Android Auto | Projection sur l'écran de la voiture | S |
 | L. Hors ligne | Cartes téléchargées par région | C |
+| M. Saisie simplifiée | Partager vers Morched, liens d'adresse, agenda (Doctolib), contacts | M / S |
+| N. Outils personnels | Voiture garée, lieux personnels, carnet de trajets, carburant | S / C |
+| O. Lieux sur la route | Parkings (distance / prix), stations, grandes surfaces, boulangeries, pharmacies, hôpitaux | M / S |
 
 Détails dans [FEATURES.md](FEATURES.md).
 
