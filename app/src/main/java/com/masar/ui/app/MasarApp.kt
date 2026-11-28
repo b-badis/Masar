@@ -42,6 +42,7 @@ import com.masar.core.crash.CrashLog
 import com.masar.core.geo.GeoPoint
 import com.masar.data.external.ExternalDestinationParser
 import com.masar.data.places.PoiCategory
+import com.masar.data.prefs.NightMode
 import com.masar.navigation.NavigationState
 import com.masar.ui.home.HomeActions
 import com.masar.ui.home.HomeCards
@@ -88,6 +89,7 @@ fun MasarApp(viewModel: MainViewModel) {
     val voiceEnabled by viewModel.voiceEnabled.collectAsStateWithLifecycle()
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val locationEnabled by viewModel.locationEnabled.collectAsStateWithLifecycle()
+    val isNight by viewModel.isNight.collectAsStateWithLifecycle()
 
     var following by rememberSaveable { mutableStateOf(true) }
     var recenterRequest by remember { mutableIntStateOf(0) }
@@ -186,6 +188,13 @@ fun MasarApp(viewModel: MainViewModel) {
             onUserMovedMap = { following = false },
             recenterRequest = recenterRequest,
             navigationMode = isNavigating,
+            // Nuit : selon le soleil, ou automatiquement dans un tunnel / sans GPS (FEATURES C5, H1).
+            night = isNight ||
+                (
+                    settings.nightMode == NightMode.AUTO &&
+                        isNavigating &&
+                        (activeNavigation?.inTunnel == true || activeNavigation?.progress?.isEstimated == true)
+                    ),
             modifier = Modifier
                 .fillMaxSize()
                 .semantics { contentDescription = mapDescription },
@@ -281,6 +290,7 @@ fun MasarApp(viewModel: MainViewModel) {
             )
             Screen.Navigation -> NavigationScreen(
                 state = navigation,
+                speedDisplay = settings.speedDisplay,
                 nextPrayer = prayer?.next,
                 actions = NavigationActions(
                     onRecenter = onMyLocation,

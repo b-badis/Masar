@@ -83,7 +83,13 @@ internal data class ValhallaTraceRequest(
 
 @Serializable
 internal data class ValhallaTraceFilters(
-    val attributes: List<String> = listOf("edge.speed_limit", "edge.begin_shape_index", "edge.end_shape_index"),
+    val attributes: List<String> = listOf(
+        "edge.speed_limit",
+        "edge.tunnel",
+        "edge.lane_count",
+        "edge.begin_shape_index",
+        "edge.end_shape_index",
+    ),
     val action: String = "include",
 )
 
@@ -94,6 +100,8 @@ internal data class ValhallaTraceResponse(val edges: List<ValhallaEdge> = emptyL
 internal data class ValhallaEdge(
     /** Nombre (km/h), ou texte comme « unlimited » : d'où le type générique. */
     @SerialName("speed_limit") val speedLimit: JsonElement? = null,
+    val tunnel: Boolean? = null,
+    @SerialName("lane_count") val laneCount: Int? = null,
     @SerialName("begin_shape_index") val beginShapeIndex: Int? = null,
     @SerialName("end_shape_index") val endShapeIndex: Int? = null,
 )

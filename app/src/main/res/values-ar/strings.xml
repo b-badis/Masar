@@ -166,4 +166,23 @@
     <string name="navigation_along_route_long">إضافة توقف على الطريق</string>
     <string name="navigation_share_arrival">مشاركة وقت وصولي</string>
     <string name="places_none">لا يوجد مكان من هذا النوع بالقرب.</string>
+    <string name="navigation_danger_zone">منطقة خطر · متبقٍ %1$s</string>
+    <string name="settings_speed_display">عرض سرعتي</string>
+    <string name="speed_display_always">دائمًا</string>
+    <string name="speed_display_smart">قرب الحد أو عند تغيّره</string>
+    <string name="speed_display_never">أبدًا (إلا عند التجاوز)</string>
+    <string name="settings_night_mode">خريطة ليلية</string>
+    <string name="night_mode_auto">تلقائي (الشمس، الأنفاق)</string>
+    <string name="night_mode_day">نهار دائمًا</string>
+    <string name="night_mode_night">ليل دائمًا</string>
+    <string name="settings_danger_zones">مناطق الخطر (الرادارات)</string>
+    <string name="settings_danger_zones_hint">وفق القانون الفرنسي: يُعلَن عن منطقة من 300 م إلى 4 كم، وليس الموقع الدقيق للرادار. بيانات OpenStreetMap وقد تكون غير مكتملة.</string>
+    <plurals name="navigation_lanes">
+        <item quantity="zero">%d مسار</item>
+        <item quantity="one">مسار واحد</item>
+        <item quantity="two">مساران</item>
+        <item quantity="few">%d مسارات</item>
+        <item quantity="many">%d مسارًا</item>
+        <item quantity="other">%d مسار</item>
+    </plurals>
 </resources>

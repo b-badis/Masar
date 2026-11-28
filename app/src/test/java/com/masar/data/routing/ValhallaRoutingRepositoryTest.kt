@@ -102,34 +102,42 @@ class ValhallaRoutingRepositoryTest {
     }
 
     @Test
-    fun `speed limits are parsed and invalid values ignored`() = runTest {
+    fun `road attributes are parsed and invalid values ignored`() = runTest {
         server.enqueue(MockResponse().setBody("{\"trip\":${trip(110.0, false)}}"))
         val route = (repository.routes(GeoPoint(48.85, 2.35), GeoPoint(48.87, 2.37), RouteOptions()) as Outcome.Success)
             .value.first()
         server.takeRequest()
         server.enqueue(
             MockResponse().setBody(
-                """{"edges":[{"speed_limit":50,"begin_shape_index":0,"end_shape_index":1},
-                   {"speed_limit":"unlimited","begin_shape_index":1,"end_shape_index":2},
-                   {"begin_shape_index":2,"end_shape_index":3}]}""",
+                """{"edges":[{"speed_limit":50,"lane_count":2,"begin_shape_index":0,"end_shape_index":1},
+                   {"speed_limit":"unlimited","tunnel":true,"lane_count":3,"begin_shape_index":1,"end_shape_index":2},
+                   {"tunnel":true,"begin_shape_index":2,"end_shape_index":3}]}""",
             ),
         )
-        val limits = repository.speedLimits(route)
+        val attributes = repository.roadAttributes(route)
+        val limits = attributes.speedLimits
         assertEquals(listOf(SpeedLimitSpan(0, 1, 50)), limits)
+        // Deux tronçons de tunnel contigus fusionnés ; nombre de voies par tronçon.
+        assertEquals(listOf(ShapeSpan(1, 3)), attributes.tunnels)
+        assertEquals(listOf(LaneSpan(0, 1, 2), LaneSpan(1, 2, 3)), attributes.lanes)
+        val enriched = route.withAttributes(attributes)
+        assertTrue(enriched.isTunnelAt(2))
+        assertEquals(3, enriched.lanesAt(1))
         val traceBody = server.takeRequest().body.readUtf8()
         assertTrue(traceBody, traceBody.contains("\"shape_match\":\"edge_walk\""))
         assertTrue(traceBody, traceBody.contains("\"costing\":\"auto\""))
+        assertTrue(traceBody, traceBody.contains("edge.tunnel"))
         assertEquals(50, route.copy(speedLimits = limits).speedLimitAt(0))
         assertEquals(null, route.copy(speedLimits = limits).speedLimitAt(1))
     }
 
     @Test
-    fun `speed limit failure returns an empty list`() = runTest {
+    fun `road attributes failure returns empty attributes`() = runTest {
         server.enqueue(MockResponse().setBody("{\"trip\":${trip(110.0, false)}}"))
         val route = (repository.routes(GeoPoint(48.85, 2.35), GeoPoint(48.87, 2.37), RouteOptions()) as Outcome.Success)
             .value.first()
         server.enqueue(MockResponse().setResponseCode(500))
-        assertEquals(emptyList<SpeedLimitSpan>(), repository.speedLimits(route))
+        assertEquals(RoadAttributes(), repository.roadAttributes(route))
     }
 
     @Test

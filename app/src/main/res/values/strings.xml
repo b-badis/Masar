@@ -173,4 +173,19 @@
     <string name="navigation_along_route_long">Ajouter un arrêt sur la route</string>
     <string name="navigation_share_arrival">Partager mon heure d\'arrivée</string>
     <string name="places_none">Aucun lieu de ce type à proximité.</string>
+    <string name="navigation_danger_zone">Zone de danger · encore %1$s</string>
+    <string name="settings_speed_display">Afficher ma vitesse</string>
+    <string name="speed_display_always">Toujours</string>
+    <string name="speed_display_smart">Près de la limite ou si elle change</string>
+    <string name="speed_display_never">Jamais (sauf dépassement)</string>
+    <string name="settings_night_mode">Carte de nuit</string>
+    <string name="night_mode_auto">Automatique (soleil, tunnels)</string>
+    <string name="night_mode_day">Toujours jour</string>
+    <string name="night_mode_night">Toujours nuit</string>
+    <string name="settings_danger_zones">Zones de danger (radars)</string>
+    <string name="settings_danger_zones_hint">Conforme à la loi française : une zone de 300 m à 4 km est annoncée, jamais l\'emplacement exact d\'un radar. Données OpenStreetMap, sans garantie d\'exhaustivité.</string>
+    <plurals name="navigation_lanes">
+        <item quantity="one">%d voie</item>
+        <item quantity="other">%d voies</item>
+    </plurals>
 </resources>

@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.masar.R
 import com.masar.data.notes.RoadNoteType
 import com.masar.data.prayer.NextPrayer
+import com.masar.data.prefs.SpeedDisplay
 import com.masar.data.routing.Maneuver
 import com.masar.navigation.NavigationState
 import com.masar.ui.components.IconBadge
@@ -77,13 +79,14 @@ import com.masar.ui.theme.GuidanceStreetStyle
 @Composable
 fun NavigationScreen(
     state: NavigationState,
+    speedDisplay: SpeedDisplay,
     nextPrayer: NextPrayer?,
     actions: NavigationActions,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         when (state) {
-            is NavigationState.Active -> ActiveGuidance(state, nextPrayer, actions)
+            is NavigationState.Active -> ActiveGuidance(state, speedDisplay, nextPrayer, actions)
             is NavigationState.Arrived -> ArrivalCard(state, actions.onFinish, Modifier.align(Alignment.BottomCenter))
             NavigationState.Idle -> Unit
         }
@@ -105,7 +108,12 @@ data class NavigationActions(
 )
 
 @Composable
-private fun ActiveGuidance(state: NavigationState.Active, nextPrayer: NextPrayer?, actions: NavigationActions) {
+private fun ActiveGuidance(
+    state: NavigationState.Active,
+    speedDisplay: SpeedDisplay,
+    nextPrayer: NextPrayer?,
+    actions: NavigationActions,
+) {
     val context = LocalContext.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
     val progress = state.progress
@@ -140,11 +148,14 @@ private fun ActiveGuidance(state: NavigationState.Active, nextPrayer: NextPrayer
                 hasThen = thenManeuver != null,
             )
             if (thenManeuver != null) ThenPill(thenManeuver)
-            state.stop?.let {
-                InfoChip(
-                    text = stringResource(R.string.navigation_via, it.name),
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+            state.dangerZoneRemainingMeters?.let { remainingMeters ->
+                DangerZoneBanner(Formatters.distance(context, remainingMeters), Modifier.padding(top = 8.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                state.lanes?.takeIf { it > 1 }?.let { lanes ->
+                    InfoChip(text = pluralStringResource(R.plurals.navigation_lanes, lanes, lanes))
+                }
+                state.stop?.let { InfoChip(text = stringResource(R.string.navigation_via, it.name)) }
             }
         }
 
@@ -164,11 +175,13 @@ private fun ActiveGuidance(state: NavigationState.Active, nextPrayer: NextPrayer
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
             ) {
-                SpeedPanel(
-                    speedKmh = progress?.speedKmh,
-                    limitKmh = state.speedLimitKmh,
-                    isOverSpeed = state.isOverSpeed,
-                )
+                if (shouldShowSpeed(speedDisplay, state)) {
+                    SpeedPanel(
+                        speedKmh = progress?.speedKmh,
+                        limitKmh = state.speedLimitKmh,
+                        isOverSpeed = state.isOverSpeed,
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     MyLocationButton(onClick = actions.onRecenter)
@@ -232,6 +245,44 @@ private fun ActiveGuidance(state: NavigationState.Active, nextPrayer: NextPrayer
 }
 
 private enum class Sheet { NONE, REPORT, MORE }
+
+/**
+ * Réglage « Affichage de la vitesse » : toujours ; seulement près de la limite (10 km/h ou moins), au-dessus,
+ * ou quand elle vient de changer ; ou jamais (sauf en cas de dépassement : la sécurité passe d'abord).
+ */
+private fun shouldShowSpeed(mode: SpeedDisplay, state: NavigationState.Active): Boolean {
+    if (state.isOverSpeed) return true
+    val limit = state.speedLimitKmh
+    val speed = state.progress?.speedKmh
+    return when (mode) {
+        SpeedDisplay.ALWAYS -> true
+        SpeedDisplay.NEVER -> false
+        SpeedDisplay.SMART ->
+            limit != null &&
+                (state.limitChangedRecently || (speed != null && speed >= limit - NEAR_LIMIT_KMH))
+    }
+}
+
+private const val NEAR_LIMIT_KMH = 10
+
+/** Zone de danger (FEATURES G1) : jamais la position d'un radar, seulement la longueur restante de la zone. */
+@Composable
+private fun DangerZoneBanner(remaining: String, modifier: Modifier = Modifier) {
+    Surface(color = GuidanceColors.Alert, shape = CircleShape, shadowElevation = 6.dp, modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Icon(Icons.Rounded.Warning, contentDescription = null, tint = Color.White)
+            Text(
+                stringResource(R.string.navigation_danger_zone, remaining),
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+    }
+}
 
 @Composable
 private fun ManeuverBanner(

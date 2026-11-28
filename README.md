@@ -22,7 +22,10 @@ vitesse, péages, parkings, lieux sur la route, mosquées et horaires de prière
 | A6 Catégories rapides (station, parking, pharmacie, mosquée…) | ✅ |
 | B1 / B2 / B3 Itinéraires, 3 alternatives, éviter péages / autoroutes / ferries, départ auto | ✅ |
 | C1 / C2 / C3 / C6 Guidage, annonces vocales, recalcul, arrière-plan | ✅ |
-| D1 / D2 Limitation de vitesse et alerte (tolérance réglable) | ✅ |
+| D1 / D2 Limitation de vitesse et alerte (tolérance réglable) ; affichage : toujours / près de la limite ou si elle change / jamais | ✅ |
+| C5 Carte de nuit automatique (coucher → lever du soleil, tunnels) ou forcée | ✅ |
+| G1 Zones de danger légales (radars OSM, zone de 300 m à 4 km, jamais l'emplacement exact) | ✅ |
+| Nombre de voies de la route actuelle (OSM) | ✅ — la voie conseillée (flèches de voies) est à venir |
 | F1–F4 Notes de route personnelles : signaler en 2 taps, « Annuler », alerte à l'approche, « Toujours là ? » | ✅ |
 | H1 Tunnels : position estimée le long du trajet quand le GPS est perdu | ✅ |
 | J1 / J3 Réglages, export et effacement des données, journal des erreurs | ✅ |

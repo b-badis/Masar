@@ -15,6 +15,8 @@ interface Phrases {
     fun arrived(): String
     fun overSpeed(limitKmh: Int): String
     fun noteAhead(type: RoadNoteType): String
+    fun dangerZone(lengthMeters: Double): String
+    fun dangerZoneEnd(): String
 }
 
 object InstructionLanguage {
@@ -58,6 +60,19 @@ object FrenchPhrases : Phrases {
     override fun rerouting() = "Nouvel itinéraire."
     override fun arrived() = "Vous êtes arrivé."
     override fun overSpeed(limitKmh: Int) = "Attention, limitation à $limitKmh."
+    override fun dangerZone(lengthMeters: Double): String {
+        val rounded = roundedDistance(lengthMeters)
+        val distance = if (rounded >= KM) {
+            val km = rounded / KM
+            "${format.format(km)} ${if (km >= 2) "kilomètres" else "kilomètre"}"
+        } else {
+            "${rounded.toInt()} mètres"
+        }
+        return "Zone de danger sur $distance."
+    }
+
+    override fun dangerZoneEnd() = "Fin de la zone de danger."
+
     override fun noteAhead(type: RoadNoteType) = "Attention, " + when (type) {
         RoadNoteType.ACCIDENT -> "accident signalé."
         RoadNoteType.WORKS -> "travaux signalés."
@@ -85,6 +100,19 @@ object EnglishPhrases : Phrases {
     override fun rerouting() = "New route."
     override fun arrived() = "You have arrived."
     override fun overSpeed(limitKmh: Int) = "Caution, speed limit $limitKmh."
+    override fun dangerZone(lengthMeters: Double): String {
+        val rounded = roundedDistance(lengthMeters)
+        val distance = if (rounded >= KM) {
+            val km = rounded / KM
+            "${format.format(km)} ${if (km == 1.0) "kilometer" else "kilometers"}"
+        } else {
+            "${rounded.toInt()} meters"
+        }
+        return "Danger zone for $distance."
+    }
+
+    override fun dangerZoneEnd() = "End of danger zone."
+
     override fun noteAhead(type: RoadNoteType) = "Caution, " + when (type) {
         RoadNoteType.ACCIDENT -> "accident reported."
         RoadNoteType.WORKS -> "road works reported."

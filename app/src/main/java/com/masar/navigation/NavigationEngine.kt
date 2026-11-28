@@ -11,6 +11,7 @@ import com.masar.data.location.LocationRepository
 import com.masar.data.notes.RoadNote
 import com.masar.data.notes.RoadNoteType
 import com.masar.data.notes.RoadNotesStore
+import com.masar.data.routing.RoadAttributes
 import com.masar.data.routing.Route
 import com.masar.data.routing.RouteOptions
 import com.masar.data.routing.RoutingRepository
@@ -48,6 +49,14 @@ sealed interface NavigationState {
         val notePrompt: RoadNote? = null,
         /** Dernière note créée, pour le bandeau « Annuler » (5 s). */
         val lastReported: RoadNote? = null,
+        /** Dans un tunnel (données OSM) : la carte passe en mode nuit. */
+        val inTunnel: Boolean = false,
+        /** Nombre de voies de la route actuelle, si connu. */
+        val lanes: Int? = null,
+        /** La limitation vient de changer (affichage « intelligent » de la vitesse). */
+        val limitChangedRecently: Boolean = false,
+        /** Dans une zone de danger : distance restante avant sa fin. */
+        val dangerZoneRemainingMeters: Double? = null,
     ) : NavigationState
 
     data class Arrived(val destination: Place) : NavigationState
@@ -60,6 +69,7 @@ sealed interface NavigationState {
  * Tout le traitement se fait sur un seul fil logique ([worker]) : pas de concurrence sur l'état du trajet.
  * [stop] annule la portée et libère GPS, synthèse vocale et bip : rien ne survit au trajet.
  */
+@Suppress("LongParameterList") // Dépendances injectées explicitement (AppContainer).
 class NavigationEngine(
     context: Context,
     private val locationRepository: LocationRepository,
@@ -69,6 +79,8 @@ class NavigationEngine(
     private val main: CoroutineDispatcher,
     private val onCarParked: suspend (GeoPoint) -> Unit,
     private val speedToleranceKmh: () -> Int,
+    private val speedCameras: suspend (List<GeoPoint>) -> List<GeoPoint>,
+    private val dangerZonesEnabled: () -> Boolean,
 ) {
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow<NavigationState>(NavigationState.Idle)
@@ -84,6 +96,10 @@ class NavigationEngine(
     private var lastFixElapsedMs = 0L
     private var lastSpeedMps = 0.0
     private var lastRawPosition: GeoPoint? = null
+    private var dangerZones: List<DangerZone> = emptyList()
+    private var currentZone: DangerZone? = null
+    private var lastLimit: Int? = null
+    private var lastLimitChangeMs = 0L
     private val phrases = InstructionLanguage.phrases()
 
     fun start(destination: Place, route: Route, routeOptions: RouteOptions, muted: Boolean) {
@@ -122,6 +138,9 @@ class NavigationEngine(
         planner = null
         noteAlerts = null
         lastRawPosition = null
+        dangerZones = emptyList()
+        currentZone = null
+        lastLimit = null
         _state.value = NavigationState.Idle
     }
 
@@ -188,14 +207,26 @@ class NavigationEngine(
         }
         updateActive { it.copy(route = route, progress = null, speedLimitKmh = null) }
         if ((_state.value as? NavigationState.Active)?.options?.mode == TravelMode.WALK) return
+        dangerZones = emptyList()
+        currentZone = null
         scope?.launch {
-            val limits = routing.speedLimits(route)
-            if (limits.isNotEmpty() && tracker?.route === route) {
-                val withLimits = route.copy(speedLimits = limits)
-                tracker = RouteProgressTracker(withLimits)
-                updateActive { it.copy(route = withLimits) }
+            val attributes = routing.roadAttributes(route)
+            var current = route
+            if (attributes != RoadAttributes() && tracker?.route === route) {
+                current = route.withAttributes(attributes)
+                tracker = RouteProgressTracker(current)
+                updateActive { it.copy(route = current) }
             }
+            if (dangerZonesEnabled()) loadDangerZones(current)
         }
+    }
+
+    /** Zones de danger (FEATURES G1) : radars OSM le long du trajet, transformés en zones légales. */
+    private suspend fun loadDangerZones(route: Route) {
+        val geometry = route.geometry
+        val step = (geometry.lengthMeters / MAX_CAMERA_SAMPLES).coerceAtLeast(CAMERA_SAMPLE_STEP_M)
+        val cameras = speedCameras(geometry.sample(0.0, geometry.lengthMeters, step))
+        if (tracker?.route?.geometry === geometry) dangerZones = DangerZones.build(route, cameras)
     }
 
     private suspend fun onLocation(location: Location) {
@@ -224,11 +255,15 @@ class NavigationEngine(
             onArrived(active)
             return
         }
-        val limit = activeTracker.route.speedLimitAt(progress.shapeIndex)
-        val overSpeed = limit != null &&
-            progress.speedKmh != null &&
-            progress.speedKmh > limit + speedToleranceKmh()
+        val route = activeTracker.route
+        val limit = route.speedLimitAt(progress.shapeIndex)
+        val now = SystemClock.elapsedRealtime()
+        if (limit != null && limit != lastLimit) lastLimitChangeMs = now
+        lastLimit = limit
+        val overSpeed = isOverSpeed(limit, progress.speedKmh)
         if (overSpeed && !active.isOverSpeed) tone?.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_DURATION_MS)
+        val zone = dangerZones.firstOrNull { progress.distanceAlongMeters in it }
+        announceDangerZone(zone, progress.distanceAlongMeters)
 
         val announcement = planner?.next(progress)
         val currentNotes = notes.notes.value
@@ -244,6 +279,10 @@ class NavigationEngine(
                 speedLimitKmh = limit,
                 isOverSpeed = overSpeed,
                 notePrompt = passed ?: it.notePrompt,
+                inTunnel = route.isTunnelAt(progress.shapeIndex),
+                lanes = route.lanesAt(progress.shapeIndex),
+                limitChangedRecently = lastLimitChangeMs > 0 && now - lastLimitChangeMs < LIMIT_CHANGE_DISPLAY_MS,
+                dangerZoneRemainingMeters = zone?.let { z -> z.endMeters - progress.distanceAlongMeters },
             )
         }
         if (passed != null) {
@@ -252,6 +291,21 @@ class NavigationEngine(
                 updateActive { s -> if (s.notePrompt?.id == passed.id) s.copy(notePrompt = null) else s }
             }
         }
+    }
+
+    private fun isOverSpeed(limit: Int?, speedKmh: Int?): Boolean =
+        limit != null && speedKmh != null && speedKmh > limit + speedToleranceKmh()
+
+    private fun announceDangerZone(zone: DangerZone?, alongMeters: Double) {
+        if (zone == currentZone) return
+        when {
+            zone != null -> {
+                tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_DURATION_MS)
+                voice?.speak(phrases.dangerZone(zone.endMeters - alongMeters))
+            }
+            currentZone != null -> voice?.speak(phrases.dangerZoneEnd())
+        }
+        currentZone = zone
     }
 
     /** Sans position GPS depuis quelques secondes (tunnel…), le curseur continue d'avancer sur le tracé. */
@@ -334,5 +388,8 @@ class NavigationEngine(
         const val GPS_LOST_AFTER_MS = 3_000L
         const val MAX_ESTIMATION_MS = 120_000L
         const val MIN_ESTIMATION_SPEED = 2.0
+        const val LIMIT_CHANGE_DISPLAY_MS = 15_000L
+        const val MAX_CAMERA_SAMPLES = 400
+        const val CAMERA_SAMPLE_STEP_M = 500.0
     }
 }

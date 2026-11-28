@@ -66,6 +66,9 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             asrMadhab = enumOrDefault(prefs.getString(KEY_ASR_MADHAB, null), AsrMadhab.STANDARD),
             calendarEnabled = prefs.getBoolean(KEY_CALENDAR, false),
             clipboardEnabled = prefs.getBoolean(KEY_CLIPBOARD, true),
+            nightMode = enumOrDefault(prefs.getString(KEY_NIGHT_MODE, null), NightMode.AUTO),
+            speedDisplay = enumOrDefault(prefs.getString(KEY_SPEED_DISPLAY, null), SpeedDisplay.ALWAYS),
+            dangerZonesEnabled = prefs.getBoolean(KEY_DANGER_ZONES, true),
         )
     }
 
@@ -84,6 +87,9 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putString(KEY_ASR_MADHAB, updated.asrMadhab.name)
             putBoolean(KEY_CALENDAR, updated.calendarEnabled)
             putBoolean(KEY_CLIPBOARD, updated.clipboardEnabled)
+            putString(KEY_NIGHT_MODE, updated.nightMode.name)
+            putString(KEY_SPEED_DISPLAY, updated.speedDisplay.name)
+            putBoolean(KEY_DANGER_ZONES, updated.dangerZonesEnabled)
         }
     }
 
@@ -197,6 +203,9 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_ASR_MADHAB = "asr_madhab"
         const val KEY_CALENDAR = "calendar"
         const val KEY_CLIPBOARD = "clipboard"
+        const val KEY_NIGHT_MODE = "night_mode"
+        const val KEY_SPEED_DISPLAY = "speed_display"
+        const val KEY_DANGER_ZONES = "danger_zones"
         const val DEFAULT_SPEED_TOLERANCE = 5
         const val MAX_HISTORY = 8
     }
@@ -210,7 +219,22 @@ data class AppSettings(
     val asrMadhab: AsrMadhab = AsrMadhab.STANDARD,
     val calendarEnabled: Boolean = false,
     val clipboardEnabled: Boolean = true,
+    val nightMode: NightMode = NightMode.AUTO,
+    val speedDisplay: SpeedDisplay = SpeedDisplay.ALWAYS,
+    val dangerZonesEnabled: Boolean = true,
 )
+
+/** Carte de nuit : automatique (coucher → lever du soleil, tunnels), ou forcée. */
+enum class NightMode { AUTO, DAY, NIGHT }
+
+/** Affichage de la vitesse pendant le guidage. */
+enum class SpeedDisplay {
+    ALWAYS,
+
+    /** Seulement près de la limite (à 10 km/h ou moins), au-dessus, ou quand elle vient de changer. */
+    SMART,
+    NEVER,
+}
 
 @Serializable
 private data class ExportedOptions(val avoidTolls: Boolean, val avoidHighways: Boolean, val avoidFerries: Boolean)

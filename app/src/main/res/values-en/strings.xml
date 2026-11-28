@@ -166,4 +166,19 @@
     <string name="navigation_along_route_long">Add a stop along the route</string>
     <string name="navigation_share_arrival">Share my arrival time</string>
     <string name="places_none">No place of this kind nearby.</string>
+    <string name="navigation_danger_zone">Danger zone · %1$s left</string>
+    <string name="settings_speed_display">Show my speed</string>
+    <string name="speed_display_always">Always</string>
+    <string name="speed_display_smart">Near the limit or when it changes</string>
+    <string name="speed_display_never">Never (except when speeding)</string>
+    <string name="settings_night_mode">Night map</string>
+    <string name="night_mode_auto">Automatic (sun, tunnels)</string>
+    <string name="night_mode_day">Always day</string>
+    <string name="night_mode_night">Always night</string>
+    <string name="settings_danger_zones">Danger zones (speed cameras)</string>
+    <string name="settings_danger_zones_hint">Compliant with French law: a 300 m to 4 km zone is announced, never the exact position of a camera. OpenStreetMap data, may be incomplete.</string>
+    <plurals name="navigation_lanes">
+        <item quantity="one">%d lane</item>
+        <item quantity="other">%d lanes</item>
+    </plurals>
 </resources>

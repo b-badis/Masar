@@ -19,10 +19,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +49,8 @@ import com.masar.R
 import com.masar.data.prayer.AsrMadhab
 import com.masar.data.prayer.PrayerMethod
 import com.masar.data.prefs.AppSettings
+import com.masar.data.prefs.NightMode
+import com.masar.data.prefs.SpeedDisplay
 import com.masar.ui.components.IconBadge
 import com.masar.ui.components.ScreenHeader
 
@@ -88,6 +92,26 @@ fun SettingsScreen(
             ChoiceRow(listOf(0, 5, 10), settings.speedToleranceKmh, label = { "+$it km/h" }) { v ->
                 onUpdate { it.copy(speedToleranceKmh = v) }
             }
+            Label(Icons.Rounded.Speed, stringResource(R.string.settings_speed_display))
+            ChoiceRow(SpeedDisplay.entries, settings.speedDisplay, label = { stringResource(it.label()) }) { v ->
+                onUpdate { it.copy(speedDisplay = v) }
+            }
+            Label(Icons.Rounded.DarkMode, stringResource(R.string.settings_night_mode))
+            ChoiceRow(NightMode.entries, settings.nightMode, label = { stringResource(it.label()) }) { v ->
+                onUpdate { it.copy(nightMode = v) }
+            }
+            SwitchRow(
+                Icons.Rounded.Warning,
+                stringResource(R.string.settings_danger_zones),
+                settings.dangerZonesEnabled,
+            ) { v ->
+                onUpdate { it.copy(dangerZonesEnabled = v) }
+            }
+            Text(
+                stringResource(R.string.settings_danger_zones_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         Section {
@@ -234,6 +258,18 @@ private fun PrayerMethod.label(): Int = when (this) {
     PrayerMethod.UOIF -> R.string.prayer_method_uoif
     PrayerMethod.TUNISIA -> R.string.prayer_method_tunisia
     PrayerMethod.MWL -> R.string.prayer_method_mwl
+}
+
+private fun SpeedDisplay.label(): Int = when (this) {
+    SpeedDisplay.ALWAYS -> R.string.speed_display_always
+    SpeedDisplay.SMART -> R.string.speed_display_smart
+    SpeedDisplay.NEVER -> R.string.speed_display_never
+}
+
+private fun NightMode.label(): Int = when (this) {
+    NightMode.AUTO -> R.string.night_mode_auto
+    NightMode.DAY -> R.string.night_mode_day
+    NightMode.NIGHT -> R.string.night_mode_night
 }
 
 private fun AsrMadhab.label(): Int = when (this) {

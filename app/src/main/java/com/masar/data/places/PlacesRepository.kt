@@ -34,6 +34,18 @@ class PlacesRepository(
         return query(category, around = "around:$radiusMeters,$coordinates")
     }
 
+    /**
+     * Radars répertoriés dans OpenStreetMap le long du trajet. Usage interne uniquement : ils servent à
+     * construire des zones de danger et ne sont jamais affichés ni annoncés à leur position exacte.
+     */
+    suspend fun speedCamerasAlong(line: List<GeoPoint>): List<GeoPoint> {
+        if (line.isEmpty()) return emptyList()
+        val coordinates = line.joinToString(",") { "${it.latitude.fmt()},${it.longitude.fmt()}" }
+        val body = "[out:json][timeout:25];" +
+            "node[highway=speed_camera](around:$CAMERA_RADIUS_M,$coordinates);out $MAX_CAMERAS;"
+        return (queryBody(body, PoiCategory.FUEL) as? Outcome.Success)?.value?.map { it.location }.orEmpty()
+    }
+
     private suspend fun query(category: PoiCategory, around: String): Outcome<List<Poi>> {
         val body = buildString {
             append("[out:json][timeout:15];(")
@@ -43,6 +55,10 @@ class PlacesRepository(
             }
             append(");out center tags ").append(MAX_RESULTS).append(";")
         }
+        return queryBody(body, category)
+    }
+
+    private suspend fun queryBody(body: String, category: PoiCategory): Outcome<List<Poi>> {
         var lastError: AppError = AppError.Network
         for (endpoint in endpoints) {
             when (val result = queryOnce(endpoint, body, category)) {
@@ -111,6 +127,8 @@ class PlacesRepository(
             "https://overpass.private.coffee/api/interpreter".toHttpUrl(),
         )
         private const val MAX_RESULTS = 60
+        private const val MAX_CAMERAS = 500
+        private const val CAMERA_RADIUS_M = 30
         private val json = Json { ignoreUnknownKeys = true }
 
         private fun Double.fmt(): String = String.format(Locale.ROOT, "%.5f", this)

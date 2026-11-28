@@ -47,6 +47,21 @@ data class Maneuver(
 /** Limitation de vitesse sur une portion du tracé [beginIndex, endIndex]. */
 data class SpeedLimitSpan(val beginIndex: Int, val endIndex: Int, val kmh: Int)
 
+/** Portion du tracé [beginIndex, endIndex[ (tunnel…). */
+data class ShapeSpan(val beginIndex: Int, val endIndex: Int) {
+    operator fun contains(shapeIndex: Int) = shapeIndex >= beginIndex && shapeIndex < endIndex
+}
+
+/** Nombre de voies (dans le sens de circulation) sur une portion du tracé. */
+data class LaneSpan(val beginIndex: Int, val endIndex: Int, val lanes: Int)
+
+/** Attributs de la route le long du tracé, issus d'OpenStreetMap via Valhalla. Vides si indisponibles. */
+data class RoadAttributes(
+    val speedLimits: List<SpeedLimitSpan> = emptyList(),
+    val tunnels: List<ShapeSpan> = emptyList(),
+    val lanes: List<LaneSpan> = emptyList(),
+)
+
 data class Route(
     val geometry: RouteGeometry,
     val maneuvers: List<Maneuver>,
@@ -58,7 +73,17 @@ data class Route(
     /** Tracé encodé d'origine (sert à demander les limitations de vitesse). */
     val encodedShape: String,
     val speedLimits: List<SpeedLimitSpan> = emptyList(),
+    val tunnels: List<ShapeSpan> = emptyList(),
+    val lanes: List<LaneSpan> = emptyList(),
 ) {
     fun speedLimitAt(shapeIndex: Int): Int? =
         speedLimits.firstOrNull { shapeIndex >= it.beginIndex && shapeIndex < it.endIndex }?.kmh
+
+    fun isTunnelAt(shapeIndex: Int): Boolean = tunnels.any { shapeIndex in it }
+
+    fun lanesAt(shapeIndex: Int): Int? =
+        lanes.firstOrNull { shapeIndex >= it.beginIndex && shapeIndex < it.endIndex }?.lanes
+
+    fun withAttributes(attributes: RoadAttributes) =
+        copy(speedLimits = attributes.speedLimits, tunnels = attributes.tunnels, lanes = attributes.lanes)
 }

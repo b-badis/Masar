@@ -95,22 +95,22 @@ class ValhallaRoutingRepository(
         )
     }
 
-    override suspend fun speedLimits(route: Route): List<SpeedLimitSpan> = try {
+    override suspend fun roadAttributes(route: Route): RoadAttributes = try {
         val response = post(
             "trace_attributes",
             json.encodeToString(ValhallaTraceRequest.serializer(), ValhallaTraceRequest(route.encodedShape)),
         )
         if (response.isSuccessful) {
-            parseSpeedLimits(json.decodeFromString(ValhallaTraceResponse.serializer(), response.body))
+            parseAttributes(json.decodeFromString(ValhallaTraceResponse.serializer(), response.body))
         } else {
-            emptyList()
+            RoadAttributes()
         }
     } catch (ignored: IOException) {
-        emptyList()
+        RoadAttributes()
     } catch (ignored: SerializationException) {
-        emptyList()
+        RoadAttributes()
     } catch (ignored: IllegalArgumentException) {
-        emptyList()
+        RoadAttributes()
     }
 
     private suspend fun post(path: String, body: String) = client.execute(
@@ -126,12 +126,33 @@ class ValhallaRoutingRepository(
         return if (routes.isEmpty()) Outcome.Failure(AppError.NoRoute) else Outcome.Success(routes)
     }
 
-    internal fun parseSpeedLimits(response: ValhallaTraceResponse): List<SpeedLimitSpan> =
-        response.edges.mapNotNull { edge ->
-            val begin = edge.beginShapeIndex ?: return@mapNotNull null
-            val end = edge.endShapeIndex ?: return@mapNotNull null
-            val kmh = (edge.speedLimit as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
-            if (kmh in VALID_SPEED_LIMITS) SpeedLimitSpan(begin, end, kmh) else null
+    internal fun parseAttributes(response: ValhallaTraceResponse): RoadAttributes {
+        val edges = response.edges.filter { it.beginShapeIndex != null && it.endShapeIndex != null }
+        return RoadAttributes(
+            speedLimits = edges.mapNotNull { edge ->
+                val kmh = (edge.speedLimit as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
+                if (kmh in VALID_SPEED_LIMITS) SpeedLimitSpan(edge.begin(), edge.end(), kmh) else null
+            },
+            tunnels = mergeSpans(edges.filter { it.tunnel == true }.map { ShapeSpan(it.begin(), it.end()) }),
+            lanes = edges.mapNotNull { edge ->
+                edge.laneCount?.takeIf { it in VALID_LANE_COUNTS }?.let { LaneSpan(edge.begin(), edge.end(), it) }
+            },
+        )
+    }
+
+    private fun ValhallaEdge.begin() = checkNotNull(beginShapeIndex)
+    private fun ValhallaEdge.end() = checkNotNull(endShapeIndex)
+
+    /** Fusionne les portions contiguës (un tunnel est souvent découpé en plusieurs tronçons). */
+    private fun mergeSpans(spans: List<ShapeSpan>): List<ShapeSpan> = spans.sortedBy { it.beginIndex }
+        .fold(mutableListOf()) { acc, span ->
+            val last = acc.lastOrNull()
+            if (last != null && span.beginIndex <= last.endIndex) {
+                acc[acc.size - 1] = ShapeSpan(last.beginIndex, maxOf(last.endIndex, span.endIndex))
+            } else {
+                acc += span
+            }
+            acc
         }
 
     /** Assemble les tronçons (« legs ») d'un trajet avec étapes en un seul tracé continu. */
@@ -179,6 +200,7 @@ class ValhallaRoutingRepository(
         private const val HEADING_TOLERANCE = 45
         private const val METERS_PER_KM = 1000.0
         private val VALID_SPEED_LIMITS = 5..150
+        private val VALID_LANE_COUNTS = 1..8
 
         /** Codes d'erreur Valhalla « pas d'itinéraire possible » (442 : aucun chemin, 171 : point hors réseau). */
         private val NO_ROUTE_ERRORS = setOf(442, 171, 170)

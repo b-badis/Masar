@@ -170,6 +170,7 @@ class ScreenshotsTest {
     @Test
     fun navigation() = capture("04-guidage") {
         NavigationScreen(
+            speedDisplay = com.masar.data.prefs.SpeedDisplay.ALWAYS,
             state = NavigationState.Active(
                 destination = destination,
                 route = route,
@@ -190,6 +191,8 @@ class ScreenshotsTest {
                 isRerouting = false,
                 isMuted = false,
                 options = RouteOptions(),
+                lanes = 3,
+                dangerZoneRemainingMeters = 1200.0,
             ),
             nextPrayer = null,
             actions = NavigationActions(noop, noop, noop, noop, {}, noop, {}, noop, {}, {}),

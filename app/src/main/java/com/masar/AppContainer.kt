@@ -68,6 +68,8 @@ class AppContainer(context: Context) {
             preferences.setParkedCar(Place.of(appContext.getString(R.string.my_car), "", point, PlaceKind.FAVORITE))
         },
         speedToleranceKmh = { preferences.settings.value.speedToleranceKmh },
+        speedCameras = { line -> places.speedCamerasAlong(line) },
+        dangerZonesEnabled = { preferences.settings.value.dangerZonesEnabled },
     )
 
     fun startNavigationService() = NavigationService.start(appContext)

@@ -18,9 +18,12 @@ import com.masar.data.places.Poi
 import com.masar.data.places.PoiCategory
 import com.masar.data.places.RankedPoi
 import com.masar.data.prayer.NextPrayer
+import com.masar.data.prayer.Prayer
+import com.masar.data.prayer.PrayerMethod
 import com.masar.data.prayer.PrayerSchedule
 import com.masar.data.prayer.PrayerTimesCalculator
 import com.masar.data.prefs.AppSettings
+import com.masar.data.prefs.NightMode
 import com.masar.data.routing.Route
 import com.masar.data.routing.RouteOptions
 import com.masar.data.routing.TravelMode
@@ -167,6 +170,29 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Nuit selon le soleil à ma position (coucher → lever), ou forcée dans les réglages (FEATURES C5). */
+    val isNight: StateFlow<Boolean> = combine(
+        userLocation.map { it?.toGeoPoint()?.rounded() }.distinctUntilChanged(),
+        settings,
+        minuteTicker(),
+    ) { location, s, _ ->
+        when (s.nightMode) {
+            NightMode.DAY -> false
+            NightMode.NIGHT -> true
+            NightMode.AUTO -> isDark(location)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    private fun isDark(location: GeoPoint?): Boolean {
+        val zone = ZoneId.systemDefault()
+        val now = ZonedDateTime.now(zone)
+        if (location == null) return now.hour < DEFAULT_SUNRISE_HOUR || now.hour >= DEFAULT_SUNSET_HOUR
+        val schedule = PrayerTimesCalculator.compute(now.toLocalDate(), location, zone, PrayerMethod.AUTO)
+        val sunrise = schedule[Prayer.SUNRISE] ?: return false
+        val sunset = schedule[Prayer.MAGHRIB] ?: return false
+        return now.isBefore(sunrise) || now.isAfter(sunset)
+    }
 
     private var routesJob: Job? = null
     private var countdownJob: Job? = null
@@ -602,6 +628,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         const val ALONG_ROUTE_RADIUS_M = 2_000
         const val ALONG_ROUTE_LOOKAHEAD_M = 40_000.0
         const val ALONG_ROUTE_SAMPLE_STEP_M = 1_500.0
+        const val DEFAULT_SUNRISE_HOUR = 7
+        const val DEFAULT_SUNSET_HOUR = 20
     }
 }
 

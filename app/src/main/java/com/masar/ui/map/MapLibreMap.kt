@@ -34,6 +34,7 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -43,6 +44,7 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
 
 /** Style de carte gratuit, sans clé (OpenFreeMap, données OpenStreetMap). */
 const val OPEN_FREE_MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty"
@@ -86,6 +88,8 @@ fun MasarMap(
     recenterRequest: Int = 0,
     /** Guidage : la position est une flèche orientée dans le sens de la marche. */
     navigationMode: Boolean = false,
+    /** Carte de nuit (soir, tunnel) : le fond de carte est assombri, tracé et position restent vifs. */
+    night: Boolean = false,
     styleUrl: String = OPEN_FREE_MAP_STYLE,
 ) {
     val context = LocalContext.current
@@ -151,6 +155,11 @@ fun MasarMap(
 
     LaunchedEffect(holder.ready, routes, selectedRoute, destination) {
         holder.style?.let { updateRoutes(it, routes, selectedRoute, destination) }
+    }
+    LaunchedEffect(holder.ready, night) {
+        holder.style?.getLayer(NIGHT_LAYER)?.setProperties(
+            PropertyFactory.visibility(if (night) Property.VISIBLE else Property.NONE),
+        )
     }
     LaunchedEffect(holder.ready, userLocation, navigationMode) {
         holder.style?.let { updateUserLocation(it, userLocation, navigationMode) }
@@ -242,6 +251,7 @@ private const val ARROW_IMAGE = "masar-arrow"
 
 @Suppress("MagicNumber", "LongMethod") // Épaisseurs et couleurs du style de carte.
 private fun addLayers(style: Style) {
+    addNightLayer(style)
     style.addSource(GeoJsonSource(ROUTES_SOURCE))
     style.addSource(GeoJsonSource(DESTINATION_SOURCE))
     style.addSource(GeoJsonSource(USER_SOURCE))
@@ -318,6 +328,33 @@ private fun addLayers(style: Style) {
             PropertyFactory.iconIgnorePlacement(true),
         ),
     )
+}
+
+private const val NIGHT_SOURCE = "masar-night"
+private const val NIGHT_LAYER = "masar-night"
+
+/** Voile de nuit posé sous les libellés du fond de carte (les noms de rues restent lisibles). */
+@Suppress("MagicNumber")
+private fun addNightLayer(style: Style) {
+    val world = Polygon.fromLngLats(
+        listOf(
+            listOf(
+                Point.fromLngLat(-180.0, -85.0),
+                Point.fromLngLat(180.0, -85.0),
+                Point.fromLngLat(180.0, 85.0),
+                Point.fromLngLat(-180.0, 85.0),
+                Point.fromLngLat(-180.0, -85.0),
+            ),
+        ),
+    )
+    style.addSource(GeoJsonSource(NIGHT_SOURCE, Feature.fromGeometry(world)))
+    val layer = FillLayer(NIGHT_LAYER, NIGHT_SOURCE).withProperties(
+        PropertyFactory.fillColor("#0B1530"),
+        PropertyFactory.fillOpacity(0.6f),
+        PropertyFactory.visibility(Property.NONE),
+    )
+    val firstLabels = style.layers.firstOrNull { it is SymbolLayer }?.id
+    if (firstLabels != null) style.addLayerBelow(layer, firstLabels) else style.addLayer(layer)
 }
 
 private fun updateRoutes(style: Style, routes: List<RouteGeometry>, selectedRoute: Int, destination: GeoPoint?) {

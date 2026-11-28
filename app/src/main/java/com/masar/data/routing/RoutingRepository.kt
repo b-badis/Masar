@@ -14,6 +14,6 @@ interface RoutingRepository {
         via: List<GeoPoint> = emptyList(),
     ): Outcome<List<Route>>
 
-    /** Limitations de vitesse le long du tracé ; liste vide si indisponible (jamais d'erreur bloquante). */
-    suspend fun speedLimits(route: Route): List<SpeedLimitSpan>
+    /** Limitations de vitesse, tunnels et nombre de voies le long du tracé ; vides si indisponibles. */
+    suspend fun roadAttributes(route: Route): RoadAttributes
 }
