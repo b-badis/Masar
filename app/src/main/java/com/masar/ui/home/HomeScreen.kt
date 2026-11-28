@@ -88,7 +88,11 @@ fun HomeScreen(
                         )
                     }
                     SmallChip(stringResource(R.string.around_me), onClick = actions.onAroundMe)
-                    SmallChip(stringResource(R.string.settings_title), onClick = actions.onSettings)
+                    SmallChip(
+                        stringResource(R.string.settings_title),
+                        onClick = actions.onSettings,
+                        tag = "open_settings",
+                    )
                 },
             )
         }
@@ -211,8 +215,8 @@ fun HomeOverlay(
 }
 
 @Composable
-private fun SmallChip(label: String, onClick: () -> Unit, onLongClick: () -> Unit = {}) =
-    ShortcutChip(label, onClick, onLongClick)
+private fun SmallChip(label: String, onClick: () -> Unit, onLongClick: () -> Unit = {}, tag: String? = null) =
+    ShortcutChip(label, onClick, onLongClick, tag)
 
 @Composable
 private fun SearchBar(onClick: () -> Unit) {
@@ -248,7 +252,7 @@ private fun SearchBar(onClick: () -> Unit) {
 
 /** Raccourci Maison / Travail : tap = y aller, appui long = changer l'adresse (FEATURES A4). */
 @Composable
-private fun ShortcutChip(label: String, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ShortcutChip(label: String, onClick: () -> Unit, onLongClick: () -> Unit, tag: String? = null) {
     val editLabel = stringResource(R.string.edit_shortcut)
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -256,6 +260,7 @@ private fun ShortcutChip(label: String, onClick: () -> Unit, onLongClick: () -> 
         shadowElevation = 4.dp,
         modifier = Modifier
             .heightIn(min = 48.dp)
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = editLabel),
     ) {
         Box(

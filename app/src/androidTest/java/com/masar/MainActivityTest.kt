@@ -55,7 +55,7 @@ class MainActivityTest {
     @Test
     fun settingsScreenOpensAndCloses() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        composeRule.onNodeWithText(context.getString(R.string.settings_title)).performClick()
+        composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.onNodeWithText(context.getString(R.string.settings_voice)).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.back)).performClick()
         composeRule.onNodeWithTag("search_bar").assertIsDisplayed()

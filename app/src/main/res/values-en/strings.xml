@@ -159,6 +159,6 @@
     <string name="location_disabled">Phone location is turned off.</string>
     <string name="location_enable">Turn on</string>
     <string name="location_waiting">Finding your location… Go outside if it takes a while.</string>
-    <string name="location_settings">Settings</string>
+    <string name="location_settings">Location settings</string>
     <string name="my_location">My location</string>
 </resources>

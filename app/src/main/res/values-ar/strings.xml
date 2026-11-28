@@ -159,6 +159,6 @@
     <string name="location_disabled">خدمة الموقع في الهاتف متوقفة.</string>
     <string name="location_enable">تفعيل</string>
     <string name="location_waiting">جارٍ تحديد موقعك… اخرج إلى الهواء الطلق إذا تأخّرت الإشارة.</string>
-    <string name="location_settings">الإعدادات</string>
+    <string name="location_settings">إعدادات الموقع</string>
     <string name="my_location">موقعي</string>
 </resources>

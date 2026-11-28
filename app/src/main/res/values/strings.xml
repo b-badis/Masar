@@ -166,6 +166,6 @@
     <string name="location_disabled">La localisation du téléphone est désactivée.</string>
     <string name="location_enable">Activer</string>
     <string name="location_waiting">Recherche de votre position… Sortez à l\'extérieur si le signal tarde.</string>
-    <string name="location_settings">Réglages</string>
+    <string name="location_settings">Réglages GPS</string>
     <string name="my_location">Ma position</string>
 </resources>
