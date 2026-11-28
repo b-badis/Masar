@@ -83,6 +83,7 @@ sont adaptées pour fonctionner seul, sur le téléphone, avec des services grat
 | O2 | Lieux sur la route (station, grande surface, boulangerie, pharmacie, hôpital…) | M |
 | O3 | Lieux autour de la destination | S |
 | O4 | Urgences : hôpital le plus proche | S |
+| O5 | Mosquées proches et horaires de prière | S |
 | W1 | Mode moto, poids lourd, camping-car | W |
 | W2 | Intégration OBD-II | W |
 
@@ -433,6 +434,7 @@ En Tunisie, OpenStreetMap uniquement.
 | Boulangerie | `shop=bakery` | Horaires |
 | Pharmacie | `amenity=pharmacy` | Horaires, lien vers le 3237 pour les pharmacies de garde (France) |
 | Hôpital | `amenity=hospital` | Service d'urgences oui/non |
+| Mosquée | `amenity=place_of_worship` + `religion=muslim` | Nom, prochaine prière, parking, accès PMR |
 | Aire de repos / toilettes | `highway=rest_area`, `amenity=toilets` | Services disponibles |
 | Café / restauration | `amenity=cafe`, `fast_food`, `restaurant` | Horaires |
 | Distributeur de billets | `amenity=atm` | Banque |
@@ -453,6 +455,20 @@ En Tunisie, OpenStreetMap uniquement.
 - [ ] Bouton « Urgences » accessible depuis le menu (et en commande vocale « Hôpital le plus proche »).
 - [ ] Lance immédiatement le guidage vers l'hôpital avec service d'urgences le plus rapide à rejoindre, sans écran de choix.
 - [ ] Affiche en un tap les numéros d'urgence du pays (France : 15, 17, 18, 112 ; Tunisie : 190, 197, 198).
+
+### O5 — Mosquées proches et horaires de prière · **S**
+**En tant que** conducteur musulman, **je veux** trouver une mosquée proche ou sur ma route, et savoir si j'y arriverai avant la prochaine prière.
+- [ ] Mosquées disponibles dans les trois recherches : **autour de moi**, **sur la route** (O2, tri par détour) et **autour de la destination** (O3). Données OpenStreetMap, France et Tunisie.
+- [ ] Fiche : nom, adresse, distance / détour, parking à proximité (O1), accès PMR quand l'information existe.
+- [ ] **Horaires de prière calculés sur le téléphone**, hors ligne, sans serveur (bibliothèque Adhan), selon la position :
+  - méthode par défaut selon le pays : France → UOIF (12°) ; Tunisie → méthode du ministère tunisien des Affaires religieuses (18° / 18°) ;
+  - méthode, madhab (calcul de l'Asr) et ajustements en minutes réglables dans les paramètres.
+- [ ] **Suggestion « Prochaine prière »** pendant un trajet : « Asr à 15:42 — Mosquée Al-Fath, + 4 min de détour, arrivée 15:30 ». Seules les mosquées atteignables avant l'heure de la prière sont proposées ; un tap = ajout comme étape.
+- [ ] **Vendredi** : rappel facultatif pour la prière du vendredi (Jumu'a), avec la mosquée la plus proche du lieu où je serai.
+- [ ] **Direction de la qibla** : boussole accessible depuis la fiche d'une mosquée et depuis le menu (utile en aire de repos).
+- [ ] Notification facultative avant chaque prière pendant un trajet (désactivée par défaut, aucune notification hors trajet sauf choix contraire).
+- [ ] Commande vocale : « Trouve une mosquée sur la route », « Quelle est la prochaine prière ? ».
+- [ ] Fonction entièrement facultative, activable à l'onboarding ou dans les paramètres ; aucune donnée ne quitte le téléphone.
 
 ---
 

@@ -91,7 +91,7 @@ Les fonctionnalités sont regroupées en 15 modules. Les priorités suivent la m
 | L. Hors ligne | Cartes téléchargées par région | C |
 | M. Saisie simplifiée | Partager vers Morched, liens d'adresse, agenda (Doctolib), contacts | M / S |
 | N. Outils personnels | Voiture garée, lieux personnels, carnet de trajets, carburant | S / C |
-| O. Lieux sur la route | Parkings (distance / prix), stations, grandes surfaces, boulangeries, pharmacies, hôpitaux | M / S |
+| O. Lieux sur la route | Parkings (distance / prix), stations, grandes surfaces, boulangeries, pharmacies, hôpitaux, mosquées et horaires de prière | M / S |
 
 Détails dans [FEATURES.md](FEATURES.md).
 
