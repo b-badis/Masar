@@ -1,0 +1,118 @@
+package com.morched.data.places
+
+import com.morched.core.geo.GeoMath
+import com.morched.core.geo.GeoPoint
+import com.morched.core.geo.RouteGeometry
+import com.morched.data.prayer.NextPrayer
+import java.time.LocalDateTime
+
+/** Lieu avec les informations calculées pour l'affichage et le tri. */
+data class RankedPoi(
+    val poi: Poi,
+    /** Distance à vol d'oiseau depuis le point de référence (moi, ou la destination), en mètres. */
+    val distanceMeters: Double,
+    /** Pour une recherche sur le trajet : distance restant à parcourir avant le lieu. */
+    val aheadMeters: Double? = null,
+    /** Détour estimé (aller-retour depuis le trajet), en secondes. */
+    val detourSeconds: Double? = null,
+    /** Ouvert au moment où j'y arriverai ; null si les horaires sont inconnus. */
+    val openOnArrival: Boolean? = null,
+)
+
+enum class ParkingSort { RECOMMENDED, CLOSEST, CHEAPEST }
+
+object PlaceRanking {
+
+    private const val DETOUR_SPEED_MPS = 8.3 // ~30 km/h pour quitter et rejoindre le trajet
+    private const val ROAD_FACTOR = 1.3 // la route est plus longue que la ligne droite
+    private const val MIN_AHEAD_METERS = 100.0
+    private const val SECONDS_PER_METER_DRIVING = 1 / 15.0 // ~54 km/h pour estimer l'heure d'arrivée
+
+    /** Trie les lieux autour d'un point par distance. */
+    fun around(pois: List<Poi>, reference: GeoPoint, now: LocalDateTime): List<RankedPoi> = pois.map { poi ->
+        val distance = GeoMath.distanceMeters(reference, poi.location)
+        RankedPoi(
+            poi = poi,
+            distanceMeters = distance,
+            openOnArrival = OpeningHours.isOpen(
+                poi.openingHours,
+                now.plusSeconds((distance * ROAD_FACTOR * SECONDS_PER_METER_DRIVING).toLong()),
+            ),
+        )
+    }.sortedBy { it.distanceMeters }
+
+    /**
+     * Lieux le long du trajet, uniquement devant moi, triés par détour puis par distance sur le trajet (FEATURES O2).
+     */
+    fun alongRoute(
+        pois: List<Poi>,
+        route: RouteGeometry,
+        currentAlongMeters: Double,
+        now: LocalDateTime,
+    ): List<RankedPoi> = pois.mapNotNull { poi ->
+        val projection = route.project(poi.location)
+        val ahead = projection.distanceAlongMeters - currentAlongMeters
+        if (ahead < MIN_AHEAD_METERS) return@mapNotNull null
+        val detour = 2 * projection.offRouteMeters * ROAD_FACTOR / DETOUR_SPEED_MPS
+        val arrival = now.plusSeconds((ahead * SECONDS_PER_METER_DRIVING).toLong())
+        RankedPoi(
+            poi = poi,
+            distanceMeters = ahead,
+            aheadMeters = ahead,
+            detourSeconds = detour,
+            openOnArrival = OpeningHours.isOpen(poi.openingHours, arrival),
+        )
+    }.sortedWith(compareBy<RankedPoi> { detourBucket(it) }.thenBy { it.aheadMeters })
+
+    private const val DETOUR_BUCKET_SECONDS = 60.0
+    private fun detourBucket(poi: RankedPoi): Int = ((poi.detourSeconds ?: 0.0) / DETOUR_BUCKET_SECONDS).toInt()
+
+    /** Heure d'arrivée estimée au lieu (pour la suggestion « avant la prochaine prière »). */
+    fun arrivalAt(ranked: RankedPoi, now: LocalDateTime): LocalDateTime = now.plusSeconds(
+        (
+            ((ranked.aheadMeters ?: ranked.distanceMeters * ROAD_FACTOR) * SECONDS_PER_METER_DRIVING) +
+                (ranked.detourSeconds ?: 0.0) / 2
+            ).toLong(),
+    )
+
+    /**
+     * Classement des parkings (FEATURES O1) : temps de marche 50 %, prix 35 %, fermeture 15 %.
+     * Les données de prix d'OpenStreetMap se limitent le plus souvent à « gratuit / payant ».
+     */
+    fun parkings(ranked: List<RankedPoi>, sort: ParkingSort): List<RankedPoi> {
+        val usable = ranked.filter { it.openOnArrival != false }
+        return when (sort) {
+            ParkingSort.CLOSEST -> usable.sortedBy { it.distanceMeters }
+            ParkingSort.CHEAPEST -> usable.sortedWith(compareBy({ priceScore(it.poi) }, { it.distanceMeters }))
+            ParkingSort.RECOMMENDED -> {
+                val maxDistance = usable.maxOfOrNull { it.distanceMeters }?.coerceAtLeast(1.0) ?: 1.0
+                usable.sortedBy { r ->
+                    WALK_WEIGHT * (r.distanceMeters / maxDistance) +
+                        PRICE_WEIGHT * priceScore(r.poi) +
+                        OPEN_WEIGHT * (if (r.openOnArrival == null) UNKNOWN_SCORE else 0.0)
+                }
+            }
+        }
+    }
+
+    private const val WALK_WEIGHT = 0.5
+    private const val PRICE_WEIGHT = 0.35
+    private const val OPEN_WEIGHT = 0.15
+    private const val UNKNOWN_SCORE = 0.5
+    private const val PAID_SCORE = 1.0
+    private const val UNKNOWN_PRICE_SCORE = 0.6
+
+    private fun priceScore(poi: Poi): Double = when (poi.isFree) {
+        true -> 0.0
+        false -> PAID_SCORE
+        null -> UNKNOWN_PRICE_SCORE
+    }
+}
+
+/** Ne garde que les lieux atteignables avant la prochaine prière (FEATURES O5). */
+object NextPrayerFilter {
+    fun reachableBefore(ranked: List<RankedPoi>, prayer: NextPrayer, now: LocalDateTime): List<RankedPoi> {
+        val deadline = prayer.time.toLocalDateTime()
+        return ranked.filter { !PlaceRanking.arrivalAt(it, now).isAfter(deadline) }
+    }
+}

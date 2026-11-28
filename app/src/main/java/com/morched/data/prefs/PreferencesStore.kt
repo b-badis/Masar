@@ -3,6 +3,8 @@ package com.morched.data.prefs
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.morched.data.prayer.AsrMadhab
+import com.morched.data.prayer.PrayerMethod
 import com.morched.data.routing.RouteOptions
 import com.morched.data.search.Place
 import kotlinx.coroutines.CoroutineDispatcher
@@ -10,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -38,6 +41,12 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
     private val _voiceEnabled = MutableStateFlow(true)
     val voiceEnabled: StateFlow<Boolean> = _voiceEnabled.asStateFlow()
 
+    private val _parkedCar = MutableStateFlow<Place?>(null)
+    val parkedCar: StateFlow<Place?> = _parkedCar.asStateFlow()
+
+    private val _settings = MutableStateFlow(AppSettings())
+    val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
     /** Lecture initiale hors du fil principal (docs/QUALITE.md §3.2). */
     suspend fun load() = withContext(io) {
         _routeOptions.value = RouteOptions(
@@ -49,7 +58,59 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         _work.value = readPlace(KEY_WORK)
         _history.value = readHistory()
         _voiceEnabled.value = prefs.getBoolean(KEY_VOICE, true)
+        _parkedCar.value = readPlace(KEY_PARKED_CAR)
+        _settings.value = AppSettings(
+            speedToleranceKmh = prefs.getInt(KEY_SPEED_TOLERANCE, DEFAULT_SPEED_TOLERANCE),
+            prayerEnabled = prefs.getBoolean(KEY_PRAYER_ENABLED, true),
+            prayerMethod = enumOrDefault(prefs.getString(KEY_PRAYER_METHOD, null), PrayerMethod.AUTO),
+            asrMadhab = enumOrDefault(prefs.getString(KEY_ASR_MADHAB, null), AsrMadhab.STANDARD),
+            calendarEnabled = prefs.getBoolean(KEY_CALENDAR, false),
+            clipboardEnabled = prefs.getBoolean(KEY_CLIPBOARD, true),
+        )
     }
+
+    suspend fun setParkedCar(place: Place?) {
+        _parkedCar.value = place
+        write { putPlace(KEY_PARKED_CAR, place) }
+    }
+
+    suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        val updated = transform(_settings.value)
+        _settings.value = updated
+        write {
+            putInt(KEY_SPEED_TOLERANCE, updated.speedToleranceKmh)
+            putBoolean(KEY_PRAYER_ENABLED, updated.prayerEnabled)
+            putString(KEY_PRAYER_METHOD, updated.prayerMethod.name)
+            putString(KEY_ASR_MADHAB, updated.asrMadhab.name)
+            putBoolean(KEY_CALENDAR, updated.calendarEnabled)
+            putBoolean(KEY_CLIPBOARD, updated.clipboardEnabled)
+        }
+    }
+
+    /** Export de toutes les données personnelles (FEATURES J3). */
+    fun exportJson(): String = json.encodeToString(
+        ExportedData.serializer(),
+        ExportedData(
+            home = _home.value,
+            work = _work.value,
+            parkedCar = _parkedCar.value,
+            history = _history.value,
+            routeOptions = ExportedOptions(
+                _routeOptions.value.avoidTolls,
+                _routeOptions.value.avoidHighways,
+                _routeOptions.value.avoidFerries,
+            ),
+        ),
+    )
+
+    /** Efface toutes les préférences et données personnelles (FEATURES J3). */
+    suspend fun clearAll() {
+        write { clear() }
+        load()
+    }
+
+    private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =
+        name?.let { runCatching { enumValueOf<T>(it) }.getOrNull() } ?: default
 
     suspend fun setRouteOptions(options: RouteOptions) {
         _routeOptions.value = options
@@ -129,6 +190,36 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_WORK = "work"
         const val KEY_HISTORY = "history"
         const val KEY_VOICE = "voice"
+        const val KEY_PARKED_CAR = "parked_car"
+        const val KEY_SPEED_TOLERANCE = "speed_tolerance"
+        const val KEY_PRAYER_ENABLED = "prayer_enabled"
+        const val KEY_PRAYER_METHOD = "prayer_method"
+        const val KEY_ASR_MADHAB = "asr_madhab"
+        const val KEY_CALENDAR = "calendar"
+        const val KEY_CLIPBOARD = "clipboard"
+        const val DEFAULT_SPEED_TOLERANCE = 5
         const val MAX_HISTORY = 8
     }
 }
+
+/** Réglages (FEATURES J1) : chacun a une valeur par défaut raisonnable. */
+data class AppSettings(
+    val speedToleranceKmh: Int = 5,
+    val prayerEnabled: Boolean = true,
+    val prayerMethod: PrayerMethod = PrayerMethod.AUTO,
+    val asrMadhab: AsrMadhab = AsrMadhab.STANDARD,
+    val calendarEnabled: Boolean = false,
+    val clipboardEnabled: Boolean = true,
+)
+
+@Serializable
+private data class ExportedOptions(val avoidTolls: Boolean, val avoidHighways: Boolean, val avoidFerries: Boolean)
+
+@Serializable
+private data class ExportedData(
+    val home: Place?,
+    val work: Place?,
+    val parkedCar: Place?,
+    val history: List<Place>,
+    val routeOptions: ExportedOptions,
+)

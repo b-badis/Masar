@@ -34,3 +34,22 @@ class RouteGeometryTest {
         assertTrue(GeoMath.bearingDegrees(GeoPoint(0.0, 0.0), GeoPoint(0.0, 1.0)) in 89.9..90.1)
     }
 }
+
+class RouteGeometrySamplingTest {
+
+    private val geometry = RouteGeometry(listOf(GeoPoint(0.0, 0.0), GeoPoint(0.0, 0.001), GeoPoint(0.0, 0.002)))
+
+    @Test
+    fun `point at a distance is interpolated`() {
+        assertEquals(0.0015, geometry.pointAt(geometry.lengthMeters * 0.75).longitude, 1e-6)
+        assertEquals(0.002, geometry.pointAt(10_000.0).longitude, 1e-9)
+        assertEquals(0.0, geometry.pointAt(-5.0).longitude, 1e-9)
+    }
+
+    @Test
+    fun `sampling covers the requested span`() {
+        val samples = geometry.sample(0.0, geometry.lengthMeters, 50.0)
+        assertEquals(6, samples.size)
+        assertEquals(0.002, samples.last().longitude, 1e-9)
+    }
+}

@@ -16,23 +16,33 @@ vitesse, péages, parkings, lieux sur la route, mosquées et horaires de prière
 
 | Fonctionnalité (voir [FEATURES.md](docs/FEATURES.md)) | État |
 |---|---|
-| A1 Carte centrée sur ma position, bouton « Recentrer » | ✅ |
+| A1 Carte centrée sur ma position, « Recentrer » | ✅ |
 | A2 / M1 Recherche multi-sources : adresses (BAN), entreprises (api.gouv.fr), lieux OSM (Photon) | ✅ |
-| A4 Raccourcis Maison / Travail (appui long pour changer l'adresse) | ✅ |
-| A5 Historique des destinations | ✅ |
-| B1 / B2 Itinéraire et jusqu'à 3 alternatives (« Le plus rapide », « Sans péage », « + 4 min ») | ✅ |
-| B3 Éviter péages / autoroutes / ferries (mémorisé) | ✅ |
-| B1 Départ automatique après 10 s, annulé au moindre geste | ✅ |
-| C1 Guidage : manœuvre, distance, rue, heure d'arrivée, temps et distance restants | ✅ |
-| C2 Annonces vocales selon la vitesse, musique baissée pendant l'annonce | ✅ |
-| C3 Recalcul automatique après 3 positions fiables hors itinéraire | ✅ |
-| C6 Guidage en arrière-plan (notification avec « Arrêter ») | ✅ |
-| D1 / D2 Limitation de vitesse (masquée si inconnue) et alerte de dépassement | ✅ |
-| Interface FR / AR (droite à gauche) / EN | ✅ |
-| Le reste (péages en €, signalements, parkings, lieux sur la route, mosquées, tunnels, Android Auto…) | À venir |
+| A4 / A5 Maison / Travail (appui long pour changer), historique | ✅ |
+| A6 Catégories rapides (station, parking, pharmacie, mosquée…) | ✅ |
+| B1 / B2 / B3 Itinéraires, 3 alternatives, éviter péages / autoroutes / ferries, départ auto | ✅ |
+| C1 / C2 / C3 / C6 Guidage, annonces vocales, recalcul, arrière-plan | ✅ |
+| D1 / D2 Limitation de vitesse et alerte (tolérance réglable) | ✅ |
+| F1–F4 Notes de route personnelles : signaler en 2 taps, « Annuler », alerte à l'approche, « Toujours là ? » | ✅ |
+| H1 Tunnels : position estimée le long du trajet quand le GPS est perdu | ✅ |
+| J1 / J3 Réglages, export et effacement des données, journal des erreurs | ✅ |
+| J4 Partage de l'heure d'arrivée (toucher l'heure pendant le guidage) | ✅ |
+| M2 « Partager vers Morched » (Doctolib, SMS, e-mail…) | ✅ |
+| M3 « Ouvrir avec Morched » (liens geo:, Google Maps, OpenStreetMap) | ✅ |
+| M4 Prochain rendez-vous de l'agenda (facultatif) | ✅ |
+| M5 Adresse d'un contact (sans permission Contacts) | ✅ |
+| M6 Adresse copiée détectée | ✅ |
+| N1 Voiture garée mémorisée, retour à pied | ✅ |
+| O1 Parkings près de la destination : Recommandé / Le plus proche / Le moins cher | ✅ |
+| O2 / O3 Lieux sur la route (détour, ouvert à mon passage, ajout comme étape) et autour de moi | ✅ |
+| O4 Urgences : guidage immédiat vers l'hôpital avec urgences le plus proche | ✅ |
+| O5 Mosquées, horaires de prière hors ligne (UOIF / Tunisie / LIM, Asr standard / hanafite), qibla, « Mosquée avant Asr » | ✅ |
+| E1 Prix des péages en € | ⏳ données tarifaires à intégrer |
+| I1–I3 Trafic temps réel | ⏳ nécessite une clé TomTom |
+| K1 Android Auto, L1 cartes hors ligne, N3 carnet de trajets, N4 prix des carburants, M7 scan d'adresse | ⏳ à venir |
 
 Services utilisés, tous gratuits et sans clé : carte OpenFreeMap, itinéraires Valhalla (FOSSGIS),
-recherche BAN / Recherche d'entreprises / Photon.
+recherche BAN / Recherche d'entreprises / Photon, lieux Overpass (OpenStreetMap).
 
 ## Compiler en local
 Prérequis : JDK 17 ou plus, Android SDK (platform 36).

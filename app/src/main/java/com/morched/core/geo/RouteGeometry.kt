@@ -49,6 +49,36 @@ class RouteGeometry(val points: List<GeoPoint>) {
         return checkNotNull(best)
     }
 
+    /** Point situé à [distanceMeters] du début du tracé (borné au tracé). */
+    fun pointAt(distanceMeters: Double): GeoPoint {
+        val target = distanceMeters.coerceIn(0.0, lengthMeters)
+        var index = cumulativeMeters.indexOfFirst { it >= target }.coerceAtLeast(1)
+        if (index >= points.size) index = points.size - 1
+        val start = cumulativeMeters[index - 1]
+        val span = (cumulativeMeters[index] - start).takeIf { it > 0 } ?: return points[index]
+        val t = (target - start) / span
+        val a = points[index - 1]
+        val b = points[index]
+        return GeoPoint(
+            latitude = a.latitude + (b.latitude - a.latitude) * t,
+            longitude = a.longitude + (b.longitude - a.longitude) * t,
+        )
+    }
+
+    /** Points régulièrement espacés entre [fromMeters] et [toMeters] (pour les recherches le long du trajet). */
+    fun sample(fromMeters: Double, toMeters: Double, stepMeters: Double): List<GeoPoint> {
+        val end = toMeters.coerceAtMost(lengthMeters)
+        if (end <= fromMeters) return listOf(pointAt(fromMeters))
+        val result = mutableListOf<GeoPoint>()
+        var d = fromMeters
+        while (d < end) {
+            result += pointAt(d)
+            d += stepMeters
+        }
+        result += pointAt(end)
+        return result
+    }
+
     private fun projectOnSegment(position: GeoPoint, index: Int): Projection {
         val a = points[index]
         val b = points[index + 1]

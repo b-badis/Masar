@@ -11,6 +11,7 @@ interface RoutingRepository {
         options: RouteOptions,
         headingDegrees: Double? = null,
         alternatives: Int = 2,
+        via: List<GeoPoint> = emptyList(),
     ): Outcome<List<Route>>
 
     /** Limitations de vitesse le long du tracé ; liste vide si indisponible (jamais d'erreur bloquante). */

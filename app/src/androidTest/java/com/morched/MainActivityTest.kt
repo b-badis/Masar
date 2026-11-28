@@ -4,8 +4,10 @@ import android.Manifest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import leakcanary.DetectLeaksAfterTestSuccess
 import leakcanary.TestDescriptionHolder
@@ -41,6 +43,15 @@ class MainActivityTest {
         composeRule.onNodeWithTag("search_bar").performClick()
         composeRule.onNodeWithTag("search_field").assertIsDisplayed()
         composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithTag("search_bar").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsScreenOpensAndCloses() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        composeRule.onNodeWithText(context.getString(R.string.settings_title)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.settings_voice)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.back)).performClick()
         composeRule.onNodeWithTag("search_bar").assertIsDisplayed()
     }
 

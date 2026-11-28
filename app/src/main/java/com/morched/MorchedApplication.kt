@@ -24,7 +24,10 @@ class MorchedApplication : Application() {
         CrashLog.install(this)
         MapLibre.getInstance(this)
         container = AppContainer(this)
-        applicationScope.launch { container.preferences.load() }
+        applicationScope.launch {
+            container.preferences.load()
+            container.notes.load()
+        }
     }
 
     private fun enableStrictMode() {

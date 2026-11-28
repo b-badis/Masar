@@ -1,17 +1,36 @@
 package com.morched.ui.app
 
 import android.location.Location
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.morched.AppContainer
 import com.morched.core.common.AppError
 import com.morched.core.common.Outcome
 import com.morched.core.geo.GeoPoint
+import com.morched.data.external.Appointment
+import com.morched.data.external.ExternalDestination
+import com.morched.data.notes.RoadNoteType
+import com.morched.data.places.NextPrayerFilter
+import com.morched.data.places.ParkingSort
+import com.morched.data.places.PlaceRanking
+import com.morched.data.places.Poi
+import com.morched.data.places.PoiCategory
+import com.morched.data.places.RankedPoi
+import com.morched.data.prayer.NextPrayer
+import com.morched.data.prayer.PrayerSchedule
+import com.morched.data.prayer.PrayerTimesCalculator
+import com.morched.data.prefs.AppSettings
 import com.morched.data.routing.Route
 import com.morched.data.routing.RouteOptions
+import com.morched.data.routing.TravelMode
 import com.morched.data.search.Place
 import com.morched.data.search.PlaceKind
 import com.morched.navigation.NavigationState
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -20,10 +39,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -33,6 +54,9 @@ import kotlinx.coroutines.launch
 
 /** Ce que l'utilisateur cherche : une destination, ou l'adresse de la maison / du travail. */
 enum class SearchTarget { DESTINATION, HOME, WORK }
+
+/** Où chercher des lieux (FEATURES O2, O3, A6). */
+enum class PlacesMode { AROUND_ME, ALONG_ROUTE, AROUND_DESTINATION }
 
 sealed interface Screen {
     data object Home : Screen
@@ -47,9 +71,30 @@ sealed interface Screen {
         val error: AppError? = null,
         /** Secondes avant le départ automatique ; null si annulé. */
         val countdown: Int? = null,
+        val mode: TravelMode = TravelMode.CAR,
+        /** Urgence : départ immédiat dès que l'itinéraire est calculé. */
+        val startImmediately: Boolean = false,
     ) : Screen
 
     data object Navigation : Screen
+
+    data class Places(
+        val mode: PlacesMode,
+        val category: PoiCategory,
+        val reference: GeoPoint?,
+        val results: List<RankedPoi> = emptyList(),
+        val isLoading: Boolean = true,
+        val error: AppError? = null,
+        val parkingSort: ParkingSort = ParkingSort.RECOMMENDED,
+        val openOnly: Boolean = true,
+        /** Suggestion « mosquée avant la prochaine prière » (FEATURES O5). */
+        val beforePrayer: NextPrayer? = null,
+        val returnTo: Screen = Home,
+    ) : Screen
+
+    data object Settings : Screen
+
+    data object Prayer : Screen
 }
 
 data class SearchUiState(
@@ -59,8 +104,12 @@ data class SearchUiState(
     val error: AppError? = null,
 )
 
+data class PrayerUiState(val schedule: PrayerSchedule, val next: NextPrayer?, val qiblaBearing: Double)
+
 /** État de tous les écrans (un seul état par écran, immuable : docs/QUALITE.md §5). */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+// Orchestration des écrans ; la logique métier est dans les couches data / navigation.
+@Suppress("LargeClass", "TooManyFunctions")
 class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     private val prefs = container.preferences
@@ -86,11 +135,42 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val home = prefs.home
     val work = prefs.work
     val history = prefs.history
+    val parkedCar = prefs.parkedCar
+    val settings = prefs.settings
     val navigationState = engine.state
     val voiceEnabled = prefs.voiceEnabled
+    val notes = container.notes.notes
+
+    private val _appointment = MutableStateFlow<Appointment?>(null)
+    val appointment: StateFlow<Appointment?> = _appointment.asStateFlow()
+
+    /** Horaires du jour et prochaine prière, recalculés chaque minute (hors ligne). */
+    val prayer: StateFlow<PrayerUiState?> = combine(
+        userLocation.map { it?.toGeoPoint()?.rounded() }.distinctUntilChanged(),
+        settings,
+        minuteTicker(),
+    ) { location, s, _ ->
+        if (location == null || !s.prayerEnabled) {
+            null
+        } else {
+            val zone = ZoneId.systemDefault()
+            PrayerUiState(
+                schedule = PrayerTimesCalculator.compute(
+                    LocalDate.now(zone),
+                    location,
+                    zone,
+                    s.prayerMethod,
+                    s.asrMadhab,
+                ),
+                next = PrayerTimesCalculator.next(ZonedDateTime.now(zone), location, s.prayerMethod, s.asrMadhab),
+                qiblaBearing = PrayerTimesCalculator.qiblaBearing(location),
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     private var routesJob: Job? = null
     private var countdownJob: Job? = null
+    private var placesJob: Job? = null
 
     init {
         _search.map { it.query.trim() }
@@ -110,8 +190,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     // --- Accueil ---------------------------------------------------------------------------------
 
-    fun openSearch(target: SearchTarget = SearchTarget.DESTINATION) {
-        _search.value = SearchUiState()
+    fun openSearch(target: SearchTarget = SearchTarget.DESTINATION, query: String = "") {
+        _search.value = SearchUiState(query = query)
         _screen.value = Screen.Search(target)
     }
 
@@ -122,6 +202,61 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             SearchTarget.DESTINATION -> null
         }
         if (place == null) openSearch(target) else showPreview(place)
+    }
+
+    /** Retrouver ma voiture (FEATURES N1) : itinéraire à pied. */
+    fun goToCar() {
+        parkedCar.value?.let { showPreview(it, mode = TravelMode.WALK) }
+    }
+
+    fun forgetCar() {
+        viewModelScope.launch { prefs.setParkedCar(null) }
+    }
+
+    fun refreshAppointment() {
+        if (!settings.value.calendarEnabled) {
+            _appointment.value = null
+            return
+        }
+        viewModelScope.launch { _appointment.value = container.calendar.nextAppointment(container.clock()) }
+    }
+
+    fun goToAppointment(appointment: Appointment) = goToQuery(appointment.location)
+
+    /** Cherche [text] et ouvre directement l'aperçu du meilleur résultat ; sinon la recherche pré-remplie. */
+    fun goToQuery(text: String) {
+        viewModelScope.launch {
+            val near = userLocation.value?.toGeoPoint()
+            when (val result = container.search.search(text, near)) {
+                is Outcome.Success -> result.value.firstOrNull()?.let { showPreview(it) } ?: openSearch(query = text)
+                is Outcome.Failure -> openSearch(query = text)
+            }
+        }
+    }
+
+    // --- Entrées externes (liens, partage, contacts) ----------------------------------------------
+
+    fun handleExternal(destination: ExternalDestination) {
+        when (destination) {
+            is ExternalDestination.Coordinates -> showPreview(
+                Place.of(
+                    name =
+                    destination.label
+                        ?: "%.5f, %.5f".format(destination.point.latitude, destination.point.longitude),
+                    address = "",
+                    location = destination.point,
+                    kind = PlaceKind.POI,
+                ),
+            )
+            is ExternalDestination.Query -> goToQuery(destination.text)
+            is ExternalDestination.ShortLink -> viewModelScope.launch {
+                container.shortLinks.resolve(destination.url)?.let { handleExternal(it) }
+            }
+        }
+    }
+
+    fun onContactPicked(uri: Uri) {
+        viewModelScope.launch { container.contacts.read(uri)?.let { goToQuery(it) } }
     }
 
     // --- Recherche --------------------------------------------------------------------------------
@@ -161,8 +296,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     // --- Aperçu d'itinéraire ----------------------------------------------------------------------
 
-    private fun showPreview(destination: Place) {
-        _screen.value = Screen.Preview(destination)
+    private fun showPreview(destination: Place, mode: TravelMode = TravelMode.CAR, startImmediately: Boolean = false) {
+        _screen.value = Screen.Preview(destination, mode = mode, startImmediately = startImmediately)
         loadRoutes()
     }
 
@@ -182,7 +317,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             val result = container.routing.routes(
                 from = origin.toGeoPoint(),
                 to = preview.destination.location,
-                options = routeOptions.value,
+                options = routeOptions.value.copy(mode = preview.mode),
                 headingDegrees = if (origin.hasBearing() && origin.hasSpeed() && origin.speed > MOVING_MPS) {
                     origin.bearing.toDouble()
                 } else {
@@ -192,7 +327,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             when (result) {
                 is Outcome.Success -> {
                     updatePreview { it.copy(routes = result.value, selected = 0, isLoading = false) }
-                    startCountdown()
+                    if (preview.startImmediately) startNavigation() else startCountdown()
                 }
                 is Outcome.Failure -> updatePreview { it.copy(isLoading = false, error = result.error) }
             }
@@ -215,7 +350,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setRouteOptions(options: RouteOptions) {
         viewModelScope.launch {
-            prefs.setRouteOptions(options)
+            prefs.setRouteOptions(options.copy(mode = TravelMode.CAR))
             loadRoutes()
         }
     }
@@ -240,9 +375,116 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val preview = _screen.value as? Screen.Preview ?: return
         val route = preview.routes.getOrNull(preview.selected) ?: return
         countdownJob?.cancel()
-        engine.start(preview.destination, route, routeOptions.value, muted = !voiceEnabled.value)
+        engine.start(
+            destination = preview.destination,
+            route = route,
+            routeOptions = routeOptions.value.copy(mode = preview.mode),
+            muted = !voiceEnabled.value,
+        )
         container.startNavigationService()
         _screen.value = Screen.Navigation
+    }
+
+    // --- Lieux : sur la route, autour de moi, autour de la destination ----------------------------
+
+    fun openPlaces(mode: PlacesMode, category: PoiCategory, beforePrayer: NextPrayer? = null) {
+        val returnTo = _screen.value
+        val reference = when (mode) {
+            PlacesMode.AROUND_ME, PlacesMode.ALONG_ROUTE -> userLocation.value?.toGeoPoint()
+            PlacesMode.AROUND_DESTINATION -> (returnTo as? Screen.Preview)?.destination?.location
+        }
+        cancelCountdown()
+        _screen.value = Screen.Places(mode, category, reference, beforePrayer = beforePrayer, returnTo = returnTo)
+        loadPlaces()
+    }
+
+    fun changePlacesCategory(category: PoiCategory) {
+        updatePlaces { it.copy(category = category, beforePrayer = null) }
+        loadPlaces()
+    }
+
+    fun setParkingSort(sort: ParkingSort) = updatePlaces { state ->
+        state.copy(parkingSort = sort, results = PlaceRanking.parkings(state.results, sort))
+    }
+
+    fun toggleOpenOnly() = updatePlaces { it.copy(openOnly = !it.openOnly) }
+
+    fun retryPlaces() = loadPlaces()
+
+    private fun loadPlaces() {
+        val state = _screen.value as? Screen.Places ?: return
+        placesJob?.cancel()
+        updatePlaces { it.copy(isLoading = true, error = null, results = emptyList()) }
+        placesJob = viewModelScope.launch {
+            val now = LocalDateTime.now()
+            val active = engine.state.value as? NavigationState.Active
+            val result: Outcome<List<RankedPoi>> = when {
+                state.mode == PlacesMode.ALONG_ROUTE && active != null -> alongRoute(state.category, active, now)
+                state.reference != null -> {
+                    val radius = if (state.category == PoiCategory.PARKING) PARKING_RADIUS_M else AROUND_RADIUS_M
+                    when (val r = container.places.around(state.category, state.reference, radius)) {
+                        is Outcome.Success -> Outcome.Success(PlaceRanking.around(r.value, state.reference, now))
+                        is Outcome.Failure -> r
+                    }
+                }
+                else -> Outcome.Failure(AppError.NoLocation)
+            }
+            when (result) {
+                is Outcome.Success -> {
+                    var list = result.value
+                    state.beforePrayer?.let { prayer -> list = NextPrayerFilter.reachableBefore(list, prayer, now) }
+                    if (state.category == PoiCategory.PARKING) list = PlaceRanking.parkings(list, state.parkingSort)
+                    updatePlaces { it.copy(results = list, isLoading = false) }
+                }
+                is Outcome.Failure -> updatePlaces { it.copy(isLoading = false, error = result.error) }
+            }
+        }
+    }
+
+    private suspend fun alongRoute(
+        category: PoiCategory,
+        active: NavigationState.Active,
+        now: LocalDateTime,
+    ): Outcome<List<RankedPoi>> {
+        val geometry = active.route.geometry
+        val along = active.progress?.distanceAlongMeters ?: 0.0
+        val line = geometry.sample(along, along + ALONG_ROUTE_LOOKAHEAD_M, ALONG_ROUTE_SAMPLE_STEP_M)
+        return when (val r = container.places.alongLine(category, line, ALONG_ROUTE_RADIUS_M)) {
+            is Outcome.Success -> Outcome.Success(PlaceRanking.alongRoute(r.value, geometry, along, now))
+            is Outcome.Failure -> r
+        }
+    }
+
+    fun onPoiSelected(poi: Poi) {
+        val state = _screen.value as? Screen.Places ?: return
+        val place = Place.of(
+            name = poi.name ?: poi.brand ?: "",
+            address = listOfNotNull(poi.tags["addr:street"], poi.tags["addr:city"]).joinToString(", "),
+            location = poi.location,
+            kind = PlaceKind.POI,
+        )
+        if (state.mode == PlacesMode.ALONG_ROUTE && engine.state.value is NavigationState.Active) {
+            engine.addStop(place)
+            _screen.value = Screen.Navigation
+        } else {
+            showPreview(place)
+        }
+    }
+
+    /** Urgences (FEATURES O4) : guidage immédiat vers l'hôpital avec urgences le plus proche. */
+    fun emergency() {
+        val here = userLocation.value?.toGeoPoint() ?: return
+        viewModelScope.launch {
+            val result = container.places.around(PoiCategory.HOSPITAL, here, EMERGENCY_RADIUS_M)
+            val hospitals = (result as? Outcome.Success)?.value.orEmpty()
+            val ranked = PlaceRanking.around(hospitals, here, LocalDateTime.now())
+            val target = ranked.firstOrNull { it.poi.hasEmergency } ?: ranked.firstOrNull() ?: return@launch
+            if (engine.state.value is NavigationState.Active) engine.stop()
+            showPreview(
+                Place.of(target.poi.name ?: "", "", target.poi.location, PlaceKind.POI),
+                startImmediately = true,
+            )
+        }
     }
 
     // --- Guidage ----------------------------------------------------------------------------------
@@ -263,19 +505,56 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         engine.setMuted(!enabled)
     }
 
+    fun report(type: RoadNoteType) = engine.report(type)
+    fun undoReport() = engine.undoReport()
+    fun answerNotePrompt(stillThere: Boolean) = engine.answerNotePrompt(stillThere)
+
+    // --- Réglages et prière -----------------------------------------------------------------------
+
+    fun openSettings() {
+        _screen.value = Screen.Settings
+    }
+
+    fun openPrayer() {
+        _screen.value = Screen.Prayer
+    }
+
+    fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        viewModelScope.launch {
+            prefs.updateSettings(transform)
+            refreshAppointment()
+        }
+    }
+
+    fun clearNotes() {
+        viewModelScope.launch { container.notes.clear() }
+    }
+
+    fun clearAllData() {
+        viewModelScope.launch {
+            prefs.clearAll()
+            container.notes.clear()
+        }
+    }
+
+    fun exportData(): String = prefs.exportJson()
+
     // --- Retour arrière ---------------------------------------------------------------------------
 
     /** Retourne false si l'écran d'accueil est déjà affiché (l'activité gère alors le retour). */
     fun back(): Boolean {
-        when (_screen.value) {
-            Screen.Home -> return false
-            is Screen.Search -> _screen.value = Screen.Home
+        when (val current = _screen.value) {
+            Screen.Home, Screen.Navigation -> return false
+            is Screen.Search, Screen.Settings, Screen.Prayer -> _screen.value = Screen.Home
             is Screen.Preview -> {
                 routesJob?.cancel()
                 countdownJob?.cancel()
                 _screen.value = Screen.Home
             }
-            Screen.Navigation -> return false
+            is Screen.Places -> {
+                placesJob?.cancel()
+                _screen.value = current.returnTo
+            }
         }
         return true
     }
@@ -285,16 +564,43 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         if (current is Screen.Preview) _screen.value = transform(current)
     }
 
+    private inline fun updatePlaces(transform: (Screen.Places) -> Screen.Places) {
+        val current = _screen.value
+        if (current is Screen.Places) _screen.value = transform(current)
+    }
+
+    private fun minuteTicker() = flow {
+        while (true) {
+            emit(Unit)
+            delay(ONE_MINUTE_MS)
+        }
+    }
+
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val SEARCH_DEBOUNCE_MS = 300L
         const val MIN_QUERY_LENGTH = 3
         const val AUTO_START_SECONDS = 10
         const val ONE_SECOND_MS = 1_000L
+        const val ONE_MINUTE_MS = 60_000L
         const val LOCATION_WAIT_STEPS = 20
         const val LOCATION_WAIT_STEP_MS = 500L
         const val MOVING_MPS = 2f
+        const val AROUND_RADIUS_M = 3_000
+        const val PARKING_RADIUS_M = 800
+        const val EMERGENCY_RADIUS_M = 30_000
+        const val ALONG_ROUTE_RADIUS_M = 2_000
+        const val ALONG_ROUTE_LOOKAHEAD_M = 40_000.0
+        const val ALONG_ROUTE_SAMPLE_STEP_M = 1_500.0
     }
 }
 
 fun Location.toGeoPoint() = GeoPoint(latitude = latitude, longitude = longitude)
+
+/** Arrondi à ~1 km : les horaires de prière ne changent pas sur cette distance (évite des recalculs). */
+private fun GeoPoint.rounded() = GeoPoint(
+    latitude = Math.round(latitude * ROUNDING) / ROUNDING,
+    longitude = Math.round(longitude * ROUNDING) / ROUNDING,
+)
+
+private const val ROUNDING = 100.0

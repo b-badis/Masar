@@ -67,3 +67,25 @@ class RouteProgressTrackerTest {
         assertFalse(tracker.needsReroute)
     }
 }
+
+class DeadReckoningTest {
+
+    @Test
+    fun `estimated position advances along the route at the last speed`() {
+        val tracker = RouteProgressTracker(TestRoutes.route)
+        val start = tracker.update(TestRoutes.fix(0.0, 0.002))
+        val estimated = tracker.estimate(start, elapsedSeconds = 10.0, speedMetersPerSecond = 15.0)
+        assertEquals(start.distanceAlongMeters + 150.0, estimated.distanceAlongMeters, 0.5)
+        assertTrue(estimated.isEstimated)
+        assertTrue(estimated.remainingDistanceMeters < start.remainingDistanceMeters)
+    }
+
+    @Test
+    fun `estimation never goes past the end of the route`() {
+        val tracker = RouteProgressTracker(TestRoutes.route)
+        val start = tracker.update(TestRoutes.fix(0.0, 0.008))
+        val estimated = tracker.estimate(start, elapsedSeconds = 600.0, speedMetersPerSecond = 30.0)
+        assertEquals(TestRoutes.route.geometry.lengthMeters, estimated.distanceAlongMeters, 0.01)
+        assertTrue(estimated.hasArrived)
+    }
+}

@@ -35,6 +35,7 @@ import com.morched.R
 import com.morched.core.common.AppError
 import com.morched.data.routing.Route
 import com.morched.data.routing.RouteOptions
+import com.morched.data.routing.TravelMode
 import com.morched.ui.app.Screen
 import com.morched.ui.format.Formatters
 
@@ -52,6 +53,7 @@ fun PreviewScreen(
     onBack: () -> Unit,
     onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
+    onParking: () -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         Surface(
@@ -103,10 +105,14 @@ fun PreviewScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                RouteOptionsRow(options = options, onChange = {
-                    onInteraction()
-                    onOptionsChange(it)
-                })
+                if (state.mode == TravelMode.CAR) {
+                    RouteOptionsRow(options = options, onChange = {
+                        onInteraction()
+                        onOptionsChange(it)
+                    })
+                } else {
+                    Text(stringResource(R.string.preview_walking), color = MaterialTheme.colorScheme.secondary)
+                }
                 when {
                     state.isLoading -> Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -124,6 +130,12 @@ fun PreviewScreen(
                                 selected = index == state.selected,
                                 onClick = { onSelectRoute(index) },
                             )
+                        }
+                        if (state.mode == TravelMode.CAR) {
+                            OutlinedButton(
+                                onClick = onParking,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) { Text(stringResource(R.string.preview_parking)) }
                         }
                         Button(
                             onClick = onStart,

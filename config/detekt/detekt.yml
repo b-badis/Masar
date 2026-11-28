@@ -13,6 +13,7 @@ style:
     excludeGuardClauses: true
   MagicNumber:
     ignorePropertyDeclaration: true
+    ignoreEnums: true
     ignoreAnnotated: ['Composable']
   UnusedPrivateMember:
     ignoreAnnotated: ['Preview']
@@ -23,8 +24,12 @@ complexity:
   TooManyFunctions:
     thresholdInClasses: 25
     thresholdInFiles: 25
+    thresholdInObjects: 25
   LongParameterList:
     ignoreAnnotated: ['Composable']
+    functionThreshold: 7
+    # Constructeurs : injection de dépendances explicite.
+    constructorThreshold: 10
   LongMethod:
     ignoreAnnotated: ['Composable']
 

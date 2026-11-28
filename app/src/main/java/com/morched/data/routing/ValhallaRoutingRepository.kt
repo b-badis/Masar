@@ -34,27 +34,9 @@ class ValhallaRoutingRepository(
         options: RouteOptions,
         headingDegrees: Double?,
         alternatives: Int,
+        via: List<GeoPoint>,
     ): Outcome<List<Route>> {
-        val request = ValhallaRouteRequest(
-            locations = listOf(
-                ValhallaLocation(
-                    lat = from.latitude,
-                    lon = from.longitude,
-                    heading = headingDegrees?.toInt(),
-                    headingTolerance = headingDegrees?.let { HEADING_TOLERANCE },
-                ),
-                ValhallaLocation(lat = to.latitude, lon = to.longitude),
-            ),
-            costingOptions = mapOf(
-                "auto" to ValhallaAutoOptions(
-                    useTolls = if (options.avoidTolls) AVOID else NEUTRAL,
-                    useHighways = if (options.avoidHighways) AVOID else NEUTRAL,
-                    useFerry = if (options.avoidFerries) AVOID else NEUTRAL,
-                ),
-            ),
-            alternates = alternatives,
-            language = language(),
-        )
+        val request = buildRequest(from, to, options, headingDegrees, alternatives, via)
         return try {
             val response = post("route", json.encodeToString(ValhallaRouteRequest.serializer(), request))
             val body = json.decodeFromString(ValhallaRouteResponse.serializer(), response.body)
@@ -70,6 +52,47 @@ class ValhallaRoutingRepository(
         } catch (ignored: IllegalArgumentException) {
             Outcome.Failure(AppError.InvalidData)
         }
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildRequest(
+        from: GeoPoint,
+        to: GeoPoint,
+        options: RouteOptions,
+        headingDegrees: Double?,
+        alternatives: Int,
+        via: List<GeoPoint>,
+    ): ValhallaRouteRequest {
+        val isCar = options.mode == TravelMode.CAR
+        return ValhallaRouteRequest(
+            locations = buildList {
+                add(
+                    ValhallaLocation(
+                        lat = from.latitude,
+                        lon = from.longitude,
+                        heading = headingDegrees?.toInt(),
+                        headingTolerance = headingDegrees?.let { HEADING_TOLERANCE },
+                    ),
+                )
+                via.forEach { add(ValhallaLocation(lat = it.latitude, lon = it.longitude, type = "break")) }
+                add(ValhallaLocation(lat = to.latitude, lon = to.longitude))
+            },
+            costing = if (isCar) "auto" else "pedestrian",
+            costingOptions = if (isCar) {
+                mapOf(
+                    "auto" to ValhallaAutoOptions(
+                        useTolls = if (options.avoidTolls) AVOID else NEUTRAL,
+                        useHighways = if (options.avoidHighways) AVOID else NEUTRAL,
+                        useFerry = if (options.avoidFerries) AVOID else NEUTRAL,
+                    ),
+                )
+            } else {
+                emptyMap()
+            },
+            // Valhalla ne calcule pas d'alternatives avec des étapes intermédiaires.
+            alternates = if (via.isEmpty()) alternatives else 0,
+            language = language(),
+        )
     }
 
     override suspend fun speedLimits(route: Route): List<SpeedLimitSpan> = try {
@@ -111,24 +134,34 @@ class ValhallaRoutingRepository(
             if (kmh in VALID_SPEED_LIMITS) SpeedLimitSpan(begin, end, kmh) else null
         }
 
+    /** Assemble les tronçons (« legs ») d'un trajet avec étapes en un seul tracé continu. */
     private fun ValhallaTrip.toRoute(): Route? {
-        // Itinéraire sans étape intermédiaire : une seule « leg ».
-        val leg = legs.firstOrNull() ?: return null
-        val points = Polyline.decode(leg.shape)
+        if (legs.isEmpty()) return null
+        val points = mutableListOf<GeoPoint>()
+        val maneuvers = mutableListOf<Maneuver>()
+        legs.forEach { leg ->
+            val legPoints = Polyline.decode(leg.shape)
+            if (legPoints.isEmpty()) return@forEach
+            // Le premier point d'un tronçon est le dernier du précédent : on ne le duplique pas.
+            val offset = if (points.isEmpty()) 0 else points.size - 1
+            val newPoints = if (points.isEmpty()) legPoints else legPoints.drop(1)
+            points += newPoints
+            maneuvers += leg.maneuvers.map { it.toManeuver(legPoints.size, offset) }
+        }
         if (points.size < 2) return null
         return Route(
             geometry = RouteGeometry(points),
-            maneuvers = leg.maneuvers.map { it.toManeuver(points.size) },
+            maneuvers = maneuvers,
             distanceMeters = summary.length * METERS_PER_KM,
             durationSeconds = summary.time,
             hasTolls = summary.hasToll,
             hasHighways = summary.hasHighway,
             hasFerries = summary.hasFerry,
-            encodedShape = leg.shape,
+            encodedShape = Polyline.encode(points),
         )
     }
 
-    private fun ValhallaManeuver.toManeuver(pointCount: Int) = Maneuver(
+    private fun ValhallaManeuver.toManeuver(pointCount: Int, offset: Int = 0) = Maneuver(
         type = maneuverType(type),
         instruction = instruction,
         verbalAlert = verbalAlert,
@@ -136,7 +169,7 @@ class ValhallaRoutingRepository(
         streetName = streetNames.firstOrNull(),
         lengthMeters = length * METERS_PER_KM,
         durationSeconds = time,
-        beginShapeIndex = beginShapeIndex.coerceIn(0, pointCount - 1),
+        beginShapeIndex = offset + beginShapeIndex.coerceIn(0, pointCount - 1),
         roundaboutExit = roundaboutExitCount,
     )
 

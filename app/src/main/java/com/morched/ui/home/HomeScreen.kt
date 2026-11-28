@@ -1,6 +1,7 @@
 package com.morched.ui.home
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,27 +12,54 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.morched.R
+
+/** Informations affichées en cartes sur l'accueil (chacune facultative). */
+data class HomeCards(
+    val nextPrayerLabel: String? = null,
+    val appointmentLabel: String? = null,
+    val hasParkedCar: Boolean = false,
+    val clipboardAddress: String? = null,
+)
+
+/** Actions de l'accueil (hors raccourcis de l'en-tête). */
+data class HomeActions(
+    val onPrayer: () -> Unit,
+    val onAppointment: () -> Unit,
+    val onCar: () -> Unit,
+    val onForgetCar: () -> Unit,
+    val onClipboardGo: () -> Unit,
+    val onClipboardDismiss: () -> Unit,
+    val onAroundMe: () -> Unit,
+    val onEmergency: () -> Unit,
+    val onSettings: () -> Unit,
+)
 
 /** Accueil : barre de recherche, raccourcis, recentrage (la carte est dessinée dessous par MorchedApp). */
 @Composable
 fun HomeScreen(
     hasLocationPermission: Boolean,
     showRecenter: Boolean,
+    cards: HomeCards,
+    actions: HomeActions,
     onSearchClick: () -> Unit,
     onHomeClick: () -> Unit,
     onWorkClick: () -> Unit,
@@ -42,32 +70,91 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
-        HomeOverlay(
-            onSearchClick = onSearchClick,
-            onHomeClick = onHomeClick,
-            onWorkClick = onWorkClick,
-            onHomeLongClick = onHomeLongClick,
-            onWorkLongClick = onWorkLongClick,
-            modifier = Modifier.padding(16.dp),
-        )
-        if (!hasLocationPermission) {
-            PermissionBanner(
-                onRequestPermission = onRequestPermission,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(16.dp),
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HomeOverlay(
+                onSearchClick = onSearchClick,
+                onHomeClick = onHomeClick,
+                onWorkClick = onWorkClick,
+                onHomeLongClick = onHomeLongClick,
+                onWorkLongClick = onWorkLongClick,
+                extraChips = {
+                    if (cards.hasParkedCar) {
+                        SmallChip(
+                            stringResource(R.string.my_car),
+                            onClick = actions.onCar,
+                            onLongClick = actions.onForgetCar,
+                        )
+                    }
+                    SmallChip(stringResource(R.string.around_me), onClick = actions.onAroundMe)
+                    SmallChip(stringResource(R.string.settings_title), onClick = actions.onSettings)
+                },
             )
-        } else if (showRecenter) {
-            ExtendedFloatingActionButton(
-                onClick = onRecenter,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp)
-                    .testTag("recenter"),
-            ) {
-                Text(stringResource(R.string.recenter))
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            cards.clipboardAddress?.let { address ->
+                InfoCard(
+                    text = stringResource(R.string.clipboard_go, address),
+                    action = stringResource(R.string.go),
+                    onAction = actions.onClipboardGo,
+                    onDismiss = actions.onClipboardDismiss,
+                )
+            }
+            cards.appointmentLabel?.let {
+                InfoCard(text = it, action = stringResource(R.string.go), onAction = actions.onAppointment)
+            }
+            cards.nextPrayerLabel?.let {
+                InfoCard(text = it, action = stringResource(R.string.prayer_details), onAction = actions.onPrayer)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (hasLocationPermission) {
+                    Button(
+                        onClick = actions.onEmergency,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.heightIn(min = 56.dp),
+                    ) { Text(stringResource(R.string.emergency)) }
+                }
+                Box(modifier = Modifier.weight(1f))
+                if (hasLocationPermission && showRecenter) {
+                    ExtendedFloatingActionButton(
+                        onClick = onRecenter,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("recenter"),
+                    ) {
+                        Text(stringResource(R.string.recenter))
+                    }
+                }
+            }
+            if (!hasLocationPermission) PermissionBanner(onRequestPermission = onRequestPermission)
+        }
+    }
+}
+
+@Composable
+private fun InfoCard(text: String, action: String, onAction: () -> Unit, onDismiss: (() -> Unit)? = null) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 6.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+            )
+            TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
+            if (onDismiss != null) {
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("✕") }
             }
         }
     }
@@ -103,15 +190,24 @@ fun HomeOverlay(
     modifier: Modifier = Modifier,
     onHomeLongClick: () -> Unit = {},
     onWorkLongClick: () -> Unit = {},
+    extraChips: @Composable () -> Unit = {},
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SearchBar(onClick = onSearchClick)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
             ShortcutChip(stringResource(R.string.shortcut_home), onClick = onHomeClick, onLongClick = onHomeLongClick)
             ShortcutChip(stringResource(R.string.shortcut_work), onClick = onWorkClick, onLongClick = onWorkLongClick)
+            extraChips()
         }
     }
 }
+
+@Composable
+private fun SmallChip(label: String, onClick: () -> Unit, onLongClick: () -> Unit = {}) =
+    ShortcutChip(label, onClick, onLongClick)
 
 @Composable
 private fun SearchBar(onClick: () -> Unit) {

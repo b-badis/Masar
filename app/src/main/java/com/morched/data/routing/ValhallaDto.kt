@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonElement
 internal data class ValhallaRouteRequest(
     val locations: List<ValhallaLocation>,
     val costing: String = "auto",
-    @SerialName("costing_options") val costingOptions: Map<String, ValhallaAutoOptions>,
+    @SerialName("costing_options") val costingOptions: Map<String, ValhallaAutoOptions> = emptyMap(),
     val alternates: Int,
     val language: String,
     val units: String = "kilometers",
@@ -20,6 +20,8 @@ internal data class ValhallaLocation(
     val lon: Double,
     val heading: Int? = null,
     @SerialName("heading_tolerance") val headingTolerance: Int? = null,
+    /** « break » : arrêt avec annonce d'arrivée ; « via » : passage sans arrêt. */
+    val type: String? = null,
 )
 
 @Serializable

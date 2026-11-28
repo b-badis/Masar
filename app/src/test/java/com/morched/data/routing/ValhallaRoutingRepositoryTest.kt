@@ -114,4 +114,38 @@ class ValhallaRoutingRepositoryTest {
         server.enqueue(MockResponse().setResponseCode(500))
         assertEquals(emptyList<SpeedLimitSpan>(), repository.speedLimits(route))
     }
+
+    @Test
+    fun `legs of a trip with a stop are joined into one route`() = runTest {
+        val leg1 = Polyline.encode(listOf(GeoPoint(48.0, 2.0), GeoPoint(48.01, 2.0)))
+        val leg2 = Polyline.encode(listOf(GeoPoint(48.01, 2.0), GeoPoint(48.02, 2.0), GeoPoint(48.03, 2.0)))
+        server.enqueue(
+            MockResponse().setBody(
+                """{"trip":{"legs":[
+                  {"shape":"$leg1","maneuvers":[{"type":1,"begin_shape_index":0,"time":10},{"type":4,"begin_shape_index":1}]},
+                  {"shape":"$leg2","maneuvers":[{"type":1,"begin_shape_index":0,"time":20},{"type":4,"begin_shape_index":2}]}
+                ],"summary":{"time":30,"length":3.3}}}""",
+            ),
+        )
+        val route = (
+            repository.routes(
+                GeoPoint(48.0, 2.0),
+                GeoPoint(48.03, 2.0),
+                RouteOptions(),
+                via = listOf(GeoPoint(48.01, 2.0)),
+            ) as Outcome.Success
+            ).value.single()
+        assertEquals(4, route.geometry.points.size)
+        assertEquals(listOf(0, 1, 1, 3), route.maneuvers.map { it.beginShapeIndex })
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("\"type\":\"break\""))
+        assertTrue(body.contains("\"alternates\":0"))
+    }
+
+    @Test
+    fun `walking mode uses the pedestrian costing`() = runTest {
+        server.enqueue(MockResponse().setBody("{\"trip\":${trip(600.0, false)}}"))
+        repository.routes(GeoPoint(48.0, 2.0), GeoPoint(48.01, 2.0), RouteOptions(mode = TravelMode.WALK))
+        assertTrue(server.takeRequest().body.readUtf8().contains("\"costing\":\"pedestrian\""))
+    }
 }

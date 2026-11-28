@@ -23,6 +23,10 @@ data class RouteProgress(
     val speedKmh: Int?,
     val isOffRoute: Boolean,
     val hasArrived: Boolean,
+    /** Distance parcourue depuis le début du tracé (m). */
+    val distanceAlongMeters: Double = 0.0,
+    /** Position estimée (perte du signal GPS, tunnel) plutôt que mesurée. */
+    val isEstimated: Boolean = false,
 )
 
 /**
@@ -73,6 +77,34 @@ class RouteProgressTracker(val route: Route) {
             speedKmh = fix.speedMetersPerSecond?.let { (it * MPS_TO_KMH).toInt() },
             isOffRoute = isOffRoute,
             hasArrived = !isOffRoute && remaining < ARRIVAL_METERS,
+            distanceAlongMeters = along,
+        )
+    }
+
+    /**
+     * Navigation à l'estime (FEATURES H1) : sans GPS, on avance le long du tracé à la dernière vitesse connue.
+     * Aucune décision de recalcul n'est prise sur une position estimée.
+     */
+    fun estimate(lastProgress: RouteProgress, elapsedSeconds: Double, speedMetersPerSecond: Double): RouteProgress {
+        val along = (lastProgress.distanceAlongMeters + speedMetersPerSecond * elapsedSeconds)
+            .coerceAtMost(geometry.lengthMeters)
+        val point = geometry.pointAt(along)
+        val segment = geometry.cumulativeMeters.indexOfFirst { it > along }.let { if (it <= 0) 0 else it - 1 }
+        lastSegment = segment
+        val next = nextManeuverIndex(along)
+        val remaining = (geometry.lengthMeters - along).coerceAtLeast(0.0)
+        return lastProgress.copy(
+            position = point,
+            shapeIndex = segment,
+            nextManeuverIndex = next,
+            distanceToNextManeuverMeters =
+            (maneuverDistances.getOrElse(next) { geometry.lengthMeters } - along).coerceAtLeast(0.0),
+            remainingDistanceMeters = remaining,
+            remainingSeconds = remainingSeconds(along, next),
+            isOffRoute = false,
+            hasArrived = remaining < ARRIVAL_METERS,
+            distanceAlongMeters = along,
+            isEstimated = true,
         )
     }
 

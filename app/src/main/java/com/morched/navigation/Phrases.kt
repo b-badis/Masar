@@ -1,5 +1,6 @@
 package com.morched.navigation
 
+import com.morched.data.notes.RoadNoteType
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -13,6 +14,7 @@ interface Phrases {
     fun rerouting(): String
     fun arrived(): String
     fun overSpeed(limitKmh: Int): String
+    fun noteAhead(type: RoadNoteType): String
 }
 
 object InstructionLanguage {
@@ -56,6 +58,14 @@ object FrenchPhrases : Phrases {
     override fun rerouting() = "Nouvel itinéraire."
     override fun arrived() = "Vous êtes arrivé."
     override fun overSpeed(limitKmh: Int) = "Attention, limitation à $limitKmh."
+    override fun noteAhead(type: RoadNoteType) = "Attention, " + when (type) {
+        RoadNoteType.ACCIDENT -> "accident signalé."
+        RoadNoteType.WORKS -> "travaux signalés."
+        RoadNoteType.DANGER -> "danger signalé."
+        RoadNoteType.POLICE -> "contrôle signalé."
+        RoadNoteType.TRAFFIC_JAM -> "bouchon signalé."
+        RoadNoteType.ROAD_CLOSED -> "route fermée signalée."
+    }
 }
 
 object EnglishPhrases : Phrases {
@@ -75,4 +85,12 @@ object EnglishPhrases : Phrases {
     override fun rerouting() = "New route."
     override fun arrived() = "You have arrived."
     override fun overSpeed(limitKmh: Int) = "Caution, speed limit $limitKmh."
+    override fun noteAhead(type: RoadNoteType) = "Caution, " + when (type) {
+        RoadNoteType.ACCIDENT -> "accident reported."
+        RoadNoteType.WORKS -> "road works reported."
+        RoadNoteType.DANGER -> "hazard reported."
+        RoadNoteType.POLICE -> "police reported."
+        RoadNoteType.TRAFFIC_JAM -> "traffic jam reported."
+        RoadNoteType.ROAD_CLOSED -> "road closed reported."
+    }
 }

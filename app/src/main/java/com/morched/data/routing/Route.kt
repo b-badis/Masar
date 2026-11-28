@@ -2,10 +2,13 @@ package com.morched.data.routing
 
 import com.morched.core.geo.RouteGeometry
 
+enum class TravelMode { CAR, WALK }
+
 data class RouteOptions(
     val avoidTolls: Boolean = false,
     val avoidHighways: Boolean = false,
     val avoidFerries: Boolean = false,
+    val mode: TravelMode = TravelMode.CAR,
 )
 
 enum class ManeuverType {
