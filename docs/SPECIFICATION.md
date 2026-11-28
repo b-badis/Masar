@@ -204,11 +204,20 @@ app/
 Le guidage tourne dans un **service de premier plan** (`ForegroundService` de type `location`)
 avec une notification persistante, pour continuer écran éteint ou application en arrière-plan.
 
-### 7.3 Serveur (backend Morched)
-- **API** : Kotlin (Ktor) ou Node.js, REST + WebSocket.
-- **Base** : PostgreSQL + **PostGIS** pour les signalements géolocalisés.
-- **Temps réel** : Redis (pub/sub par tuile géographique) pour diffuser les signalements aux conducteurs proches.
-- **Hébergement** : un serveur Valhalla avec les données OSM France (mise à jour hebdomadaire), un serveur API.
+### 7.3 Serveur : architecture minimale (application gratuite, France + Tunisie)
+L'application étant gratuite, on limite au maximum les serveurs à gérer et les coûts.
+
+| Brique | Serveur nécessaire ? | Solution retenue |
+|---|---|---|
+| Signalements, comptes, favoris synchronisés | **Oui** (données partagées entre utilisateurs) | **Supabase** : PostgreSQL + PostGIS, authentification et temps réel inclus, offre gratuite au départ |
+| Calcul d'itinéraire | Oui, ou sur le téléphone | **Valhalla** sur un petit serveur loué (données OSM France + Tunisie, mise à jour hebdomadaire) |
+| Tuiles de carte | Non (service externe) | **OpenFreeMap** (gratuit, sans clé), ou fichier PMTiles sur un stockage CDN |
+| Recherche d'adresses | Oui, ou service externe | **Photon** sur le même serveur que Valhalla |
+| Coût des péages | Non | Tables tarifaires intégrées à l'application (réseaux français et Tunisie Autoroutes), mises à jour par Supabase |
+| Voix, position, mode tunnel | Non | Sur le téléphone |
+
+Évolution prévue : si le nombre d'utilisateurs augmente, passage de Supabase gratuit à l'offre payante,
+puis éventuellement à une API maison (Ktor) avec Redis pour la diffusion par zone géographique.
 
 ### 7.4 Modèle de données principal (signalement)
 | Champ | Type | Description |
@@ -293,9 +302,18 @@ Le décret n° 2012-3 interdit de signaler la position précise des radars. Morc
 
 ---
 
-## 12. Questions ouvertes
+## 12. Décisions et questions ouvertes
 
-1. Quels pays au lancement : France seule, ou France + Maghreb ?
-2. Modèle économique : gratuit avec publicité discrète, abonnement premium, ou entièrement gratuit ?
-3. Carte et routage : auto-hébergés (gratuits mais à maintenir) ou Mapbox (payant mais rapide à intégrer) ?
-4. Faut-il une version iOS à terme ? Si oui, envisager Kotlin Multiplatform pour partager la logique.
+### Décisions prises
+- **Pays au lancement : France et Tunisie.**
+- **Modèle économique : application entièrement gratuite.** D'où une architecture serveur minimale (§7.3).
+
+### Points propres à la Tunisie
+- Données OSM moins complètes (limitations de vitesse, noms de rues) : le panneau de vitesse sera souvent masqué au début ; les corrections des utilisateurs sont d'autant plus utiles.
+- Péages : réseau Tunisie Autoroutes non couvert par les API classiques, tarifs à saisir dans une table interne (réseau petit, donc faisable).
+- Cadre légal sur le signalement des radars et contrôles : à vérifier avec un juriste tunisien ; la configuration par pays (§9.2) permet d'adapter le comportement.
+- Interface en arabe (RTL) et en français dès le lancement.
+
+### Questions ouvertes
+1. Carte et routage : auto-hébergés (gratuits mais à maintenir) ou Mapbox (payant mais rapide à intégrer) ? *Proposition : auto-hébergé (§7.3).*
+2. Faut-il une version iOS à terme ? Si oui, envisager Kotlin Multiplatform pour partager la logique.
