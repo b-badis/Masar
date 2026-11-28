@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Morched</string>
+    <string name="app_name">Masar</string>
 
     <!-- Accueil -->
     <string name="search_hint">Où allez-vous ?</string>
@@ -10,7 +10,7 @@
     <string name="map_description">Carte</string>
     <string name="map_attribution">© OpenFreeMap © OpenMapTiles © contributeurs OpenStreetMap</string>
     <string name="recenter">Recentrer</string>
-    <string name="location_permission_rationale">Pour vous guider, Morched a besoin de votre position. Elle reste sur votre téléphone.</string>
+    <string name="location_permission_rationale">Pour vous guider, Masar a besoin de votre position. Elle reste sur votre téléphone.</string>
     <string name="location_permission_grant">Autoriser la localisation</string>
 
     <!-- Recherche -->
@@ -130,7 +130,7 @@
     <string name="navigation_mosque_before">Mosquée avant %1$s</string>
     <string name="navigation_along_route">Sur la route</string>
     <string name="navigation_report">Signaler</string>
-    <string name="share_arrival">J\'arrive à %1$s vers %2$s (Morched)</string>
+    <string name="share_arrival">J\'arrive à %1$s vers %2$s (Masar)</string>
     <string name="navigation_tap_to_share">Toucher pour partager</string>
     <string name="cancel">Annuler</string>
     <string name="note_still_there">%1$s : toujours là ?</string>

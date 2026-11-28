@@ -1,0 +1,52 @@
+package com.masar
+
+import android.app.Application
+import android.os.StrictMode
+import com.masar.core.crash.CrashLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.maplibre.android.MapLibre
+
+@Suppress("LateinitUsage") // Initialisé dans onCreate, avant tout accès.
+class MasarApplication : Application() {
+
+    lateinit var container: AppContainer
+        private set
+
+    /** Portée liée à la vie de l'application (et non GlobalScope) pour les tâches de démarrage. */
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override fun onCreate() {
+        super.onCreate()
+        if (BuildConfig.DEBUG) enableStrictMode()
+        CrashLog.install(this)
+        MapLibre.getInstance(this)
+        container = AppContainer(this)
+        applicationScope.launch {
+            container.preferences.load()
+            container.notes.load()
+        }
+    }
+
+    private fun enableStrictMode() {
+        // Disque lent sur le fil principal : signalé dans les logs.
+        // Réseau sur le fil principal : toujours une erreur, l'appli de debug plante volontairement.
+        StrictMode.setThreadPolicy(
+            StrictMode.ThreadPolicy.Builder()
+                .detectAll()
+                .penaltyLog()
+                .penaltyDeathOnNetwork()
+                .build(),
+        )
+        StrictMode.setVmPolicy(
+            StrictMode.VmPolicy.Builder()
+                .detectLeakedClosableObjects()
+                .detectLeakedRegistrationObjects()
+                .detectActivityLeaks()
+                .penaltyLog()
+                .build(),
+        )
+    }
+}

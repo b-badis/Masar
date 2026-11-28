@@ -1,0 +1,355 @@
+package com.masar.ui.app
+
+import android.Manifest
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.os.Build
+import android.provider.ContactsContract
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.masar.R
+import com.masar.core.crash.CrashLog
+import com.masar.core.geo.GeoPoint
+import com.masar.data.external.ExternalDestinationParser
+import com.masar.data.places.PoiCategory
+import com.masar.navigation.NavigationState
+import com.masar.ui.home.HomeActions
+import com.masar.ui.home.HomeCards
+import com.masar.ui.home.HomeScreen
+import com.masar.ui.map.MapCamera
+import com.masar.ui.map.MasarMap
+import com.masar.ui.navigation.NavigationActions
+import com.masar.ui.navigation.NavigationScreen
+import com.masar.ui.places.PlacesScreen
+import com.masar.ui.places.label
+import com.masar.ui.prayer.PrayerScreen
+import com.masar.ui.preview.PreviewPanelHeight
+import com.masar.ui.preview.PreviewScreen
+import com.masar.ui.search.SearchScreen
+import com.masar.ui.settings.SettingsScreen
+import java.time.Duration
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/** Vue initiale couvrant la France et la Tunisie, avant le premier signal GPS. */
+private val INITIAL_CENTER = GeoPoint(latitude = 42.0, longitude = 6.0)
+private const val INITIAL_ZOOM = 3.8
+private const val MINUTES_PER_HOUR = 60
+
+/**
+ * Racine de l'interface : une seule carte pour toute l'appli (pas de recréation coûteuse entre écrans),
+ * les écrans se superposent à elle.
+ */
+@Composable
+fun MasarApp(viewModel: MainViewModel) {
+    val context = LocalContext.current
+    val screen by viewModel.screen.collectAsStateWithLifecycle()
+    val hasPermission by viewModel.locationPermission.collectAsStateWithLifecycle()
+    val userLocation by viewModel.userLocation.collectAsStateWithLifecycle()
+    val navigation by viewModel.navigationState.collectAsStateWithLifecycle()
+    val search by viewModel.search.collectAsStateWithLifecycle()
+    val history by viewModel.history.collectAsStateWithLifecycle()
+    val options by viewModel.routeOptions.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val parkedCar by viewModel.parkedCar.collectAsStateWithLifecycle()
+    val prayer by viewModel.prayer.collectAsStateWithLifecycle()
+    val appointment by viewModel.appointment.collectAsStateWithLifecycle()
+    val voiceEnabled by viewModel.voiceEnabled.collectAsStateWithLifecycle()
+    val notes by viewModel.notes.collectAsStateWithLifecycle()
+
+    var following by rememberSaveable { mutableStateOf(true) }
+    var askedPermission by rememberSaveable { mutableStateOf(false) }
+    var clipboardAddress by remember { mutableStateOf<String?>(null) }
+    var dismissedClipboard by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        viewModel.onLocationPermissionResult(it[Manifest.permission.ACCESS_FINE_LOCATION] == true)
+    }
+    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.updateSettings { it.copy(calendarEnabled = granted) }
+    }
+    val contactLauncher = rememberLauncherForActivityResult(PickPostalAddress()) { uri ->
+        uri?.let(viewModel::onContactPicked)
+    }
+    val requestLocation = {
+        locationLauncher.launch(
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasPermission && !askedPermission) {
+            askedPermission = true
+            requestLocation()
+        }
+    }
+    // Au retour dans l'appli : rendez-vous à jour et adresse éventuellement copiée (FEATURES M4, M6).
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshAppointment()
+        clipboardAddress = if (settings.clipboardEnabled) readClipboardAddress(context) else null
+    }
+    // Revient en mode « suivi » à chaque changement d'écran.
+    LaunchedEffect(screen::class) { following = true }
+
+    BackHandler(enabled = screen !is Screen.Home && screen !is Screen.Navigation) { viewModel.back() }
+
+    val isNavigating = screen is Screen.Navigation
+    val activeNavigation = navigation as? NavigationState.Active
+    val preview = screen as? Screen.Preview
+
+    val mapLocation: Location? = if (isNavigating && activeNavigation?.progress != null) {
+        val progress = activeNavigation.progress
+        remember(progress) {
+            Location("masar").apply {
+                latitude = progress.position.latitude
+                longitude = progress.position.longitude
+                progress.bearingDegrees?.let { bearing = it }
+            }
+        }
+    } else {
+        userLocation
+    }
+
+    val camera = when {
+        !following -> MapCamera.Free
+        isNavigating -> MapCamera.Navigation
+        preview != null && preview.routes.isNotEmpty() -> MapCamera.FitRoutes
+        userLocation != null -> MapCamera.FollowUser
+        else -> MapCamera.Fixed(INITIAL_CENTER, INITIAL_ZOOM)
+    }
+    val routes = when {
+        isNavigating -> listOfNotNull(activeNavigation?.route?.geometry)
+        preview != null -> preview.routes.map { it.geometry }
+        else -> emptyList()
+    }
+    val destination = when {
+        isNavigating -> activeNavigation?.destination?.location
+        preview != null -> preview.destination.location
+        else -> null
+    }
+    val mapDescription = stringResource(R.string.map_description)
+    val share = { text: String -> shareText(context, text) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        MasarMap(
+            camera = camera,
+            userLocation = mapLocation,
+            routes = routes,
+            selectedRoute = if (isNavigating) 0 else preview?.selected ?: 0,
+            destination = destination,
+            contentPadding = PaddingValues(
+                start = 48.dp,
+                end = 48.dp,
+                top = 120.dp,
+                bottom = if (preview != null) PreviewPanelHeight + 24.dp else 48.dp,
+            ),
+            onUserMovedMap = { following = false },
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics { contentDescription = mapDescription },
+        )
+
+        when (val current = screen) {
+            Screen.Home -> HomeScreen(
+                hasLocationPermission = hasPermission,
+                showRecenter = !following,
+                cards = HomeCards(
+                    nextPrayerLabel = prayer?.next?.let { next ->
+                        stringResource(
+                            R.string.home_next_prayer,
+                            stringResource(next.prayer.label()),
+                            next.time.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+                            untilText(next.time),
+                        )
+                    },
+                    appointmentLabel = appointment?.let {
+                        stringResource(
+                            R.string.home_appointment,
+                            it.title,
+                            android.text.format.DateFormat.getTimeFormat(
+                                context,
+                            ).format(java.util.Date(it.beginMillis)),
+                        )
+                    },
+                    hasParkedCar = parkedCar != null,
+                    clipboardAddress = clipboardAddress?.takeIf { it != dismissedClipboard },
+                ),
+                actions = HomeActions(
+                    onPrayer = viewModel::openPrayer,
+                    onAppointment = { appointment?.let(viewModel::goToAppointment) },
+                    onCar = viewModel::goToCar,
+                    onForgetCar = viewModel::forgetCar,
+                    onClipboardGo = {
+                        clipboardAddress?.let {
+                            dismissedClipboard = it
+                            viewModel.goToQuery(it)
+                        }
+                    },
+                    onClipboardDismiss = { dismissedClipboard = clipboardAddress },
+                    onAroundMe = { viewModel.openPlaces(PlacesMode.AROUND_ME, PoiCategory.FUEL) },
+                    onEmergency = viewModel::emergency,
+                    onSettings = viewModel::openSettings,
+                ),
+                onSearchClick = { viewModel.openSearch() },
+                onHomeClick = { viewModel.onShortcut(SearchTarget.HOME) },
+                onWorkClick = { viewModel.onShortcut(SearchTarget.WORK) },
+                onHomeLongClick = { viewModel.openSearch(SearchTarget.HOME) },
+                onWorkLongClick = { viewModel.openSearch(SearchTarget.WORK) },
+                onRecenter = { following = true },
+                onRequestPermission = requestLocation,
+            )
+            is Screen.Search -> SearchScreen(
+                target = current.target,
+                state = search,
+                history = history,
+                userLocation = userLocation,
+                onQueryChange = viewModel::onQueryChange,
+                onPlaceSelected = viewModel::onPlaceSelected,
+                onRemoveHistory = viewModel::removeFromHistory,
+                onBack = { viewModel.back() },
+                onCategory = { viewModel.openPlaces(PlacesMode.AROUND_ME, it) },
+                onPickContact = { contactLauncher.launch(Unit) },
+            )
+            is Screen.Preview -> PreviewScreen(
+                state = current,
+                options = options,
+                onSelectRoute = viewModel::selectRoute,
+                onOptionsChange = viewModel::setRouteOptions,
+                onStart = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    viewModel.startNavigation()
+                },
+                onRetry = viewModel::retryRoutes,
+                onBack = { viewModel.back() },
+                onInteraction = viewModel::cancelCountdown,
+                onParking = { viewModel.openPlaces(PlacesMode.AROUND_DESTINATION, PoiCategory.PARKING) },
+            )
+            Screen.Navigation -> NavigationScreen(
+                state = navigation,
+                showRecenter = !following,
+                nextPrayer = prayer?.next,
+                actions = NavigationActions(
+                    onRecenter = { following = true },
+                    onToggleVoice = viewModel::toggleVoice,
+                    onStop = viewModel::stopNavigation,
+                    onFinish = viewModel::finishArrival,
+                    onReport = viewModel::report,
+                    onUndoReport = viewModel::undoReport,
+                    onNoteAnswer = viewModel::answerNotePrompt,
+                    onAlongRoute = { viewModel.openPlaces(PlacesMode.ALONG_ROUTE, PoiCategory.FUEL) },
+                    onMosqueBeforePrayer = { viewModel.openPlaces(PlacesMode.ALONG_ROUTE, PoiCategory.MOSQUE, it) },
+                    onShareArrival = share,
+                ),
+            )
+            is Screen.Places -> PlacesScreen(
+                state = current,
+                onCategory = viewModel::changePlacesCategory,
+                onParkingSort = viewModel::setParkingSort,
+                onToggleOpenOnly = viewModel::toggleOpenOnly,
+                onSelect = { viewModel.onPoiSelected(it.poi) },
+                onRetry = viewModel::retryPlaces,
+                onBack = { viewModel.back() },
+            )
+            Screen.Settings -> SettingsScreen(
+                settings = settings,
+                voiceEnabled = voiceEnabled,
+                notesCount = notes.size,
+                crashLog = { CrashLog.read(context) },
+                onToggleVoice = viewModel::toggleVoice,
+                onUpdate = viewModel::updateSettings,
+                onEnableCalendar = { calendarLauncher.launch(Manifest.permission.READ_CALENDAR) },
+                onClearNotes = viewModel::clearNotes,
+                onExport = { share(viewModel.exportData()) },
+                onClearAll = viewModel::clearAllData,
+                onShareCrashLog = share,
+                onBack = { viewModel.back() },
+            )
+            Screen.Prayer -> PrayerScreen(
+                state = prayer,
+                userLocation = userLocation,
+                onNearbyMosques = { viewModel.openPlaces(PlacesMode.AROUND_ME, PoiCategory.MOSQUE) },
+                onBack = { viewModel.back() },
+            )
+        }
+
+        if (screen is Screen.Home) {
+            Text(
+                text = stringResource(R.string.map_attribution),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .safeDrawingPadding()
+                    .padding(top = 140.dp, end = 12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun untilText(time: ZonedDateTime): String {
+    val minutes = Duration.between(ZonedDateTime.now(time.zone), time).toMinutes().coerceAtLeast(0)
+    return if (minutes >= MINUTES_PER_HOUR) {
+        stringResource(R.string.in_hours_minutes, minutes / MINUTES_PER_HOUR, minutes % MINUTES_PER_HOUR)
+    } else {
+        stringResource(R.string.in_minutes, minutes)
+    }
+}
+
+/** Lit le presse-papiers (appli au premier plan uniquement) et garde le texte s'il ressemble à une adresse. */
+private fun readClipboardAddress(context: Context): String? {
+    val clipboard = ContextCompat.getSystemService(context, ClipboardManager::class.java) ?: return null
+    val text = runCatching { clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString() }.getOrNull()
+        ?: return null
+    return text.takeIf { ExternalDestinationParser.looksLikeAddress(it) }?.lines()?.joinToString(" ")?.trim()
+}
+
+private fun shareText(context: Context, text: String) {
+    val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+/** Sélecteur de contacts limité aux adresses postales : aucune permission « Contacts » nécessaire. */
+private class PickPostalAddress : androidx.activity.result.contract.ActivityResultContract<Unit, android.net.Uri?>() {
+    override fun createIntent(context: Context, input: Unit) =
+        Intent(Intent.ACTION_PICK).setType(ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_TYPE)
+
+    override fun parseResult(resultCode: Int, intent: Intent?): android.net.Uri? =
+        intent?.data.takeIf { resultCode == android.app.Activity.RESULT_OK }
+}

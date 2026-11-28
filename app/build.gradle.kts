@@ -12,14 +12,14 @@ plugins {
 
 // Signature de la version publiée : fournie par la CI (secrets GitHub) ou par l'environnement local.
 // Sans clé, la version "release" est signée avec la clé de développement (suffisant pour un usage personnel).
-val releaseKeystorePath: String? = System.getenv("MORCHED_KEYSTORE_PATH")
+val releaseKeystorePath: String? = System.getenv("MASAR_KEYSTORE_PATH")
 
 android {
-    namespace = "com.morched"
+    namespace = "com.masar"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.morched"
+        applicationId = "com.masar"
         minSdk = 26
         targetSdk = 36
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
@@ -38,15 +38,15 @@ android {
         getByName("debug") {
             storeFile = rootProject.file("config/signing/dev.keystore")
             storePassword = "android"
-            keyAlias = "morched-dev"
+            keyAlias = "masar-dev"
             keyPassword = "android"
         }
         if (releaseKeystorePath != null) {
             create("release") {
                 storeFile = file(releaseKeystorePath)
-                storePassword = System.getenv("MORCHED_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("MORCHED_KEY_ALIAS")
-                keyPassword = System.getenv("MORCHED_KEY_PASSWORD")
+                storePassword = System.getenv("MASAR_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MASAR_KEY_ALIAS")
+                keyPassword = System.getenv("MASAR_KEY_PASSWORD")
             }
         }
     }
@@ -61,10 +61,10 @@ android {
     }
 
     // Un APK par architecture : le téléphone ne télécharge que le code natif qui le concerne.
-    // Désactivé pour l'App Bundle (-Pmorched.abiSplits=false) : le Play Store fait ce découpage lui-même.
+    // Désactivé pour l'App Bundle (-Pmasar.abiSplits=false) : le Play Store fait ce découpage lui-même.
     splits {
         abi {
-            isEnable = providers.gradleProperty("morched.abiSplits").orNull != "false"
+            isEnable = providers.gradleProperty("masar.abiSplits").orNull != "false"
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = false

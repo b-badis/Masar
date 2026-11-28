@@ -1,4 +1,4 @@
-# Morched — Exigences de qualité : légère, stable, sans fuite mémoire
+# Masar — Exigences de qualité : légère, stable, sans fuite mémoire
 
 Ce document complète la [spécification](SPECIFICATION.md) (§8). Ses règles s'appliquent à **chaque ligne de code**
 et sont **vérifiées automatiquement** : une modification qui ne les respecte pas n'est pas fusionnée.

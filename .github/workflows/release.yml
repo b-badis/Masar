@@ -24,25 +24,25 @@ jobs:
 
       - name: Préparer la clé de signature
         env:
-          KEYSTORE_BASE64: ${{ secrets.MORCHED_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.MASAR_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/morched.jks"
-            echo "MORCHED_KEYSTORE_PATH=$RUNNER_TEMP/morched.jks" >> "$GITHUB_ENV"
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/masar.jks"
+            echo "MASAR_KEYSTORE_PATH=$RUNNER_TEMP/masar.jks" >> "$GITHUB_ENV"
           else
-            echo "::warning::Secret MORCHED_KEYSTORE_BASE64 absent : la version est signée avec une clé de debug (usage personnel uniquement)."
+            echo "::warning::Secret MASAR_KEYSTORE_BASE64 absent : la version est signée avec une clé de debug (usage personnel uniquement)."
           fi
 
       - name: Vérifier et compiler
         env:
           VERSION_NAME: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0-manual' }}
           VERSION_CODE: ${{ github.run_number }}
-          MORCHED_KEYSTORE_PASSWORD: ${{ secrets.MORCHED_KEYSTORE_PASSWORD }}
-          MORCHED_KEY_ALIAS: ${{ secrets.MORCHED_KEY_ALIAS }}
-          MORCHED_KEY_PASSWORD: ${{ secrets.MORCHED_KEY_PASSWORD }}
+          MASAR_KEYSTORE_PASSWORD: ${{ secrets.MASAR_KEYSTORE_PASSWORD }}
+          MASAR_KEY_ALIAS: ${{ secrets.MASAR_KEY_ALIAS }}
+          MASAR_KEY_PASSWORD: ${{ secrets.MASAR_KEY_PASSWORD }}
         run: |
           ./gradlew ktlintCheck detekt lintDebug testDebugUnitTest assembleRelease
-          ./gradlew bundleRelease -Pmorched.abiSplits=false
+          ./gradlew bundleRelease -Pmasar.abiSplits=false
 
       - name: Vérifier la taille de l'APK
         run: ./scripts/check-apk-size.sh
@@ -60,7 +60,7 @@ jobs:
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
-          name: morched-release
+          name: masar-release
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab

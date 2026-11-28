@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Morched"
+rootProject.name = "Masar"
 include(":app")

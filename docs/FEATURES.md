@@ -1,4 +1,4 @@
-# Morched — Catalogue des fonctionnalités
+# Masar — Catalogue des fonctionnalités
 
 Chaque fonctionnalité a un identifiant, une priorité et des critères d'acceptation vérifiables.
 Contexte et principes d'ergonomie : voir [SPECIFICATION.md](SPECIFICATION.md).
@@ -69,8 +69,8 @@ sont adaptées pour fonctionner seul, sur le téléphone, avec des services grat
 | L2 | Bornes de recharge (parkings : voir O1) | C |
 | L3 | Widget d'écran d'accueil (« Maison : 18 min ») | C |
 | M1 | Recherche multi-sources (adresses, commerces, entreprises) | M |
-| M2 | « Partager vers Morched » depuis n'importe quelle appli | M |
-| M3 | Ouvrir les liens d'adresse et de carte avec Morched | M |
+| M2 | « Partager vers Masar » depuis n'importe quelle appli | M |
+| M3 | Ouvrir les liens d'adresse et de carte avec Masar | M |
 | M4 | Rendez-vous de l'agenda (Doctolib, etc.) | S |
 | M5 | Adresses des contacts | S |
 | M6 | Adresse copiée détectée | S |
@@ -351,18 +351,18 @@ Une seule barre de recherche, qui interroge en parallèle plusieurs sources grat
 - [ ] Chaque résultat indique son type par une icône (adresse, commerce, entreprise, contact, rendez-vous).
 - [ ] Recherche « par catégorie près de… » : « pharmacie près de la gare ».
 
-### M2 — « Partager vers Morched » · **M**
-- [ ] Morched apparaît dans le menu « Partager » d'Android.
+### M2 — « Partager vers Masar » · **M**
+- [ ] Masar apparaît dans le menu « Partager » d'Android.
 - [ ] Le texte partagé (fiche Doctolib, SMS, e-mail, page web, fiche Google Maps) est analysé pour en extraire l'adresse ou les coordonnées, puis l'aperçu d'itinéraire s'ouvre directement.
 - [ ] Si plusieurs adresses sont trouvées, on propose de choisir.
 
-### M3 — Ouvrir les liens d'adresse avec Morched · **M**
-- [ ] Morched se déclare comme application de navigation pour les liens `geo:`, `google.navigation:` et les liens Google Maps / OpenStreetMap.
-- [ ] Ainsi, toucher l'adresse d'un rendez-vous dans Doctolib, d'un contact ou d'un site web propose « Ouvrir avec Morched ».
+### M3 — Ouvrir les liens d'adresse avec Masar · **M**
+- [ ] Masar se déclare comme application de navigation pour les liens `geo:`, `google.navigation:` et les liens Google Maps / OpenStreetMap.
+- [ ] Ainsi, toucher l'adresse d'un rendez-vous dans Doctolib, d'un contact ou d'un site web propose « Ouvrir avec Masar ».
 
 ### M4 — Rendez-vous de l'agenda · **S**
 Doctolib (comme beaucoup d'applis) peut ajouter les rendez-vous à l'agenda du téléphone, avec l'adresse
-dans le champ « lieu ». Morched lit l'agenda (permission demandée à l'activation de la fonction) :
+dans le champ « lieu ». Masar lit l'agenda (permission demandée à l'activation de la fonction) :
 - [ ] L'accueil affiche « Prochain rendez-vous : Dr Martin, 14:30 — Partir à 14:05 » ; un tap lance le guidage.
 - [ ] Notification « Il est temps de partir » selon le temps de trajet estimé (marge réglable).
 - [ ] Seuls les événements avec un lieu sont pris en compte ; aucune donnée ne quitte le téléphone.

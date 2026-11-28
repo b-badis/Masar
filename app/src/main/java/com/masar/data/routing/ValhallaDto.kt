@@ -1,0 +1,99 @@
+package com.masar.data.routing
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+
+@Serializable
+internal data class ValhallaRouteRequest(
+    val locations: List<ValhallaLocation>,
+    val costing: String = "auto",
+    @SerialName("costing_options") val costingOptions: Map<String, ValhallaAutoOptions> = emptyMap(),
+    val alternates: Int,
+    val language: String,
+    val units: String = "kilometers",
+)
+
+@Serializable
+internal data class ValhallaLocation(
+    val lat: Double,
+    val lon: Double,
+    val heading: Int? = null,
+    @SerialName("heading_tolerance") val headingTolerance: Int? = null,
+    /** « break » : arrêt avec annonce d'arrivée ; « via » : passage sans arrêt. */
+    val type: String? = null,
+)
+
+@Serializable
+internal data class ValhallaAutoOptions(
+    @SerialName("use_tolls") val useTolls: Double,
+    @SerialName("use_highways") val useHighways: Double,
+    @SerialName("use_ferry") val useFerry: Double,
+)
+
+@Serializable
+internal data class ValhallaRouteResponse(
+    val trip: ValhallaTrip? = null,
+    val alternates: List<ValhallaAlternate> = emptyList(),
+    @SerialName("error_code") val errorCode: Int? = null,
+    val error: String? = null,
+)
+
+@Serializable
+internal data class ValhallaAlternate(val trip: ValhallaTrip? = null)
+
+@Serializable
+internal data class ValhallaTrip(
+    val legs: List<ValhallaLeg> = emptyList(),
+    val summary: ValhallaSummary = ValhallaSummary(),
+)
+
+@Serializable
+internal data class ValhallaLeg(val maneuvers: List<ValhallaManeuver> = emptyList(), val shape: String = "")
+
+@Serializable
+internal data class ValhallaSummary(
+    val time: Double = 0.0,
+    val length: Double = 0.0,
+    @SerialName("has_toll") val hasToll: Boolean = false,
+    @SerialName("has_highway") val hasHighway: Boolean = false,
+    @SerialName("has_ferry") val hasFerry: Boolean = false,
+)
+
+@Serializable
+internal data class ValhallaManeuver(
+    val type: Int = 0,
+    val instruction: String = "",
+    @SerialName("verbal_transition_alert_instruction") val verbalAlert: String? = null,
+    @SerialName("verbal_pre_transition_instruction") val verbalPre: String? = null,
+    @SerialName("street_names") val streetNames: List<String> = emptyList(),
+    val time: Double = 0.0,
+    val length: Double = 0.0,
+    @SerialName("begin_shape_index") val beginShapeIndex: Int = 0,
+    @SerialName("roundabout_exit_count") val roundaboutExitCount: Int? = null,
+)
+
+@Serializable
+internal data class ValhallaTraceRequest(
+    @SerialName("encoded_polyline") val encodedPolyline: String,
+    @SerialName("shape_match") val shapeMatch: String = "edge_walk",
+    val costing: String = "auto",
+    val filters: ValhallaTraceFilters = ValhallaTraceFilters(),
+)
+
+@Serializable
+internal data class ValhallaTraceFilters(
+    val attributes: List<String> = listOf("edge.speed_limit", "edge.begin_shape_index", "edge.end_shape_index"),
+    val action: String = "include",
+)
+
+@Serializable
+internal data class ValhallaTraceResponse(val edges: List<ValhallaEdge> = emptyList())
+
+@Serializable
+internal data class ValhallaEdge(
+    /** Nombre (km/h), ou texte comme « unlimited » : d'où le type générique. */
+    @SerialName("speed_limit") val speedLimit: JsonElement? = null,
+    @SerialName("begin_shape_index") val beginShapeIndex: Int? = null,
+    @SerialName("end_shape_index") val endShapeIndex: Int? = null,
+)

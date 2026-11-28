@@ -1,4 +1,4 @@
-# Règles Detekt propres à Morched (s'ajoutent à la configuration par défaut).
+# Règles Detekt propres à Masar (s'ajoutent à la configuration par défaut).
 # Voir docs/QUALITE.md §3 et §4.
 
 naming:

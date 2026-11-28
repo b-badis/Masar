@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">Masar</string>
     <string name="search_hint">Where to?</string>
     <string name="shortcut_home">Home</string>
     <string name="shortcut_work">Work</string>
@@ -7,7 +8,7 @@
     <string name="map_description">Map</string>
     <string name="map_attribution">© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors</string>
     <string name="recenter">Re-center</string>
-    <string name="location_permission_rationale">To guide you, Morched needs your location. It stays on your phone.</string>
+    <string name="location_permission_rationale">To guide you, Masar needs your location. It stays on your phone.</string>
     <string name="location_permission_grant">Allow location</string>
 
     <string name="search_field_hint">Address, place, business…</string>
@@ -122,7 +123,7 @@
     <string name="navigation_mosque_before">Mosque before %1$s</string>
     <string name="navigation_along_route">Along route</string>
     <string name="navigation_report">Report</string>
-    <string name="share_arrival">Arriving at %1$s around %2$s (Morched)</string>
+    <string name="share_arrival">Arriving at %1$s around %2$s (Masar)</string>
     <string name="navigation_tap_to_share">Tap to share</string>
     <string name="cancel">Cancel</string>
     <string name="note_still_there">%1$s: still there?</string>

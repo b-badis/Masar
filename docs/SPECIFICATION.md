@@ -1,6 +1,6 @@
-# Morched — Spécification de l'application Android
+# Masar — Spécification de l'application Android
 
-> **Morched** (مرشد, « le guide ») est une application de navigation GPS communautaire pour Android.
+> **Masar** (مسار, « l'itinéraire, le trajet ») est une application de navigation GPS communautaire pour Android.
 > Elle aide le conducteur à aller d'un point A à un point B par le meilleur chemin, en l'avertissant des
 > dangers, des travaux, des limitations de vitesse et des péages, y compris dans les tunnels.
 
@@ -24,7 +24,7 @@ Les applications de navigation existantes sont puissantes mais chargées : trop 
 notifications, des menus profonds. Au volant, chaque seconde passée à regarder l'écran est dangereuse.
 
 ### 1.2 La promesse
-**« Une main, un coup d'œil, un tap. »** Morched doit pouvoir être utilisée sans apprentissage :
+**« Une main, un coup d'œil, un tap. »** Masar doit pouvoir être utilisée sans apprentissage :
 
 - lancer un itinéraire en **2 taps maximum** depuis l'ouverture de l'application ;
 - signaler un incident en **2 taps maximum** pendant la conduite ;
@@ -89,7 +89,7 @@ Les fonctionnalités sont regroupées en 15 modules. Les priorités suivent la m
 | J. Compte et réglages | Profil véhicule, voix, unités, confidentialité | M (local) / S (compte) |
 | K. Android Auto | Projection sur l'écran de la voiture | S |
 | L. Hors ligne | Cartes téléchargées par région | C |
-| M. Saisie simplifiée | Partager vers Morched, liens d'adresse, agenda (Doctolib), contacts | M / S |
+| M. Saisie simplifiée | Partager vers Masar, liens d'adresse, agenda (Doctolib), contacts | M / S |
 | N. Outils personnels | Voiture garée, lieux personnels, carnet de trajets, carburant | S / C |
 | O. Lieux sur la route | Parkings (distance / prix), stations, grandes surfaces, boulangeries, pharmacies, hôpitaux, mosquées et horaires de prière | M / S |
 
@@ -101,7 +101,7 @@ Détails dans [FEATURES.md](FEATURES.md).
 
 ### 5.1 Premier lancement (onboarding en 3 écrans maximum)
 1. **Bienvenue** : une phrase, une illustration, bouton « Commencer ».
-2. **Localisation** : explication courte (« Pour vous guider, Morched a besoin de votre position ») puis demande de permission système. Si refus : l'application reste utilisable en recherche, avec un bandeau d'explication.
+2. **Localisation** : explication courte (« Pour vous guider, Masar a besoin de votre position ») puis demande de permission système. Si refus : l'application reste utilisable en recherche, avec un bandeau d'explication.
 3. **Maison et Travail** (facultatif, bouton « Plus tard » bien visible).
 
 Pas de création de compte obligatoire. Le compte n'est proposé qu'au moment d'une action qui en a besoin (ex. : premier signalement confirmé, synchronisation).
@@ -122,7 +122,7 @@ Ouverture ──► Carte centrée sur ma position
 Bouton « Signaler » (orange, bas à droite) ──► grille de 6 grandes icônes ──► tap ──► envoyé
                                                                           (bandeau « Annuler » 5 s)
 ```
-- Commande vocale équivalente : « Ok Morched, signaler un accident ».
+- Commande vocale équivalente : « Ok Masar, signaler un accident ».
 - La position et le sens de circulation sont enregistrés **au moment du premier tap**, pas au moment de l'envoi.
 
 ### 5.4 Confirmer un incident signalé par d'autres
@@ -198,7 +198,7 @@ app/
  ├─ ui/            Écrans Compose, ViewModels (état unique par écran, StateFlow)
  ├─ domain/        Cas d'usage : CalculerItinéraire, Signaler, SuivreTrajet…
  ├─ data/          Dépôts : Routage, Recherche, Signalements, Préférences
- │   ├─ remote/    API Valhalla, API Morched, WebSocket
+ │   ├─ remote/    API Valhalla, API Masar, WebSocket
  │   └─ local/     Room, DataStore
  ├─ navigation/    Moteur de guidage : suivi sur l'itinéraire, recalcul, annonces
  ├─ positioning/   Fusion GPS + capteurs, filtre de Kalman, mode tunnel
@@ -276,7 +276,7 @@ puis éventuellement à une API maison (Ktor) avec Redis pour la diffusion par z
 - Consentement explicite et séparé pour le partage des données de trafic.
 
 ### 9.2 Avertisseurs de radars (France)
-Le décret n° 2012-3 interdit de signaler la position précise des radars. Morched applique donc :
+Le décret n° 2012-3 interdit de signaler la position précise des radars. Masar applique donc :
 - **aucune position exacte de radar** n'est affichée ni annoncée ;
 - seules des **« zones de danger »** sont signalées (tronçon de 300 m en ville à 4 km sur autoroute, sans préciser l'emplacement à l'intérieur de la zone) ;
 - les signalements « Police » sont **désactivés automatiquement** sur les routes et pendant les périodes faisant l'objet d'un arrêté préfectoral d'interdiction (loi d'orientation des mobilités, article L130-11 du Code de la route) ;

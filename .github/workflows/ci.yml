@@ -58,7 +58,7 @@ jobs:
       - name: Compiler debug et release
         run: |
           ./gradlew assembleDebug assembleRelease
-          ./gradlew bundleRelease -Pmorched.abiSplits=false
+          ./gradlew bundleRelease -Pmasar.abiSplits=false
         env:
           VERSION_CODE: ${{ github.run_number }}
       - name: Vérifier la taille de l'APK
@@ -66,13 +66,13 @@ jobs:
       - name: APK de debug
         uses: actions/upload-artifact@v4
         with:
-          name: morched-debug-apk
+          name: masar-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 14
       - name: APK release (pour la version de test)
         uses: actions/upload-artifact@v4
         with:
-          name: morched-release-apk
+          name: masar-release-apk
           path: app/build/outputs/apk/release/*.apk
           retention-days: 14
 
@@ -123,13 +123,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: morched-release-apk
+          name: masar-release-apk
           path: apk
       - name: Renommer les APK
         run: |
-          cp apk/app-arm64-v8a-release.apk Morched-telephone-arm64.apk
-          cp apk/app-armeabi-v7a-release.apk Morched-ancien-telephone-armv7.apk
-          cp apk/app-x86_64-release.apk Morched-emulateur-x86_64.apk
+          cp apk/app-arm64-v8a-release.apk Masar-telephone-arm64.apk
+          cp apk/app-armeabi-v7a-release.apk Masar-ancien-telephone-armv7.apk
+          cp apk/app-x86_64-release.apk Masar-emulateur-x86_64.apk
       - name: Déplacer l'étiquette « dev » sur ce commit
         run: |
           git tag -f dev
@@ -144,11 +144,11 @@ jobs:
           body: |
             Version de test construite automatiquement à partir du commit ${{ github.sha }}.
 
-            **Sur un téléphone récent, installez `Morched-telephone-arm64.apk`.**
+            **Sur un téléphone récent, installez `Masar-telephone-arm64.apk`.**
             (`armv7` : téléphones de plus de 8 ans environ ; `x86_64` : émulateur.)
 
             Les nouvelles versions s'installent par-dessus la précédente, sans perdre vos données.
           files: |
-            Morched-telephone-arm64.apk
-            Morched-ancien-telephone-armv7.apk
-            Morched-emulateur-x86_64.apk
+            Masar-telephone-arm64.apk
+            Masar-ancien-telephone-armv7.apk
+            Masar-emulateur-x86_64.apk

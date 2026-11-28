@@ -1,6 +1,6 @@
-<p align="center"><img src="branding/play-store-icon-512.png" width="128" alt="Icône Morched"></p>
+<p align="center"><img src="branding/play-store-icon-512.png" width="128" alt="Icône Masar"></p>
 
-# Morched
+# Masar
 
 Application Android de navigation GPS (France et Tunisie) : itinéraires, guidage vocal, limitations de
 vitesse, péages, parkings, lieux sur la route, mosquées et horaires de prière, navigation dans les tunnels.
@@ -27,8 +27,8 @@ vitesse, péages, parkings, lieux sur la route, mosquées et horaires de prière
 | H1 Tunnels : position estimée le long du trajet quand le GPS est perdu | ✅ |
 | J1 / J3 Réglages, export et effacement des données, journal des erreurs | ✅ |
 | J4 Partage de l'heure d'arrivée (toucher l'heure pendant le guidage) | ✅ |
-| M2 « Partager vers Morched » (Doctolib, SMS, e-mail…) | ✅ |
-| M3 « Ouvrir avec Morched » (liens geo:, Google Maps, OpenStreetMap) | ✅ |
+| M2 « Partager vers Masar » (Doctolib, SMS, e-mail…) | ✅ |
+| M3 « Ouvrir avec Masar » (liens geo:, Google Maps, OpenStreetMap) | ✅ |
 | M4 Prochain rendez-vous de l'agenda (facultatif) | ✅ |
 | M5 Adresse d'un contact (sans permission Contacts) | ✅ |
 | M6 Adresse copiée détectée | ✅ |
@@ -63,7 +63,7 @@ Prérequis : JDK 17 ou plus, Android SDK (platform 36).
 | [`dependabot.yml`](.github/dependabot.yml) | Chaque semaine | Mises à jour des dépendances Gradle et des actions GitHub |
 
 **Télécharger l'application** : page [Releases → « Version de test »](https://github.com/b-badis/Morched/releases/tag/dev),
-fichier `Morched-telephone-arm64.apk`. Elle est mise à jour automatiquement à chaque modification validée par la CI.
+fichier `Masar-telephone-arm64.apk`. Elle est mise à jour automatiquement à chaque modification validée par la CI.
 
 ### Publier une version
 ```bash
@@ -78,12 +78,12 @@ versionnée pour que chaque version de test s'installe par-dessus la précédent
 pas à une diffusion publique. Pour une clé définitive (à faire avant toute publication) :
 
 ```bash
-keytool -genkeypair -v -keystore morched.jks -alias morched -keyalg RSA -keysize 4096 -validity 10000
-base64 -w0 morched.jks   # à copier dans le secret MORCHED_KEYSTORE_BASE64
+keytool -genkeypair -v -keystore masar.jks -alias masar -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 masar.jks   # à copier dans le secret MASAR_KEYSTORE_BASE64
 ```
-Puis, dans **Settings → Secrets and variables → Actions** du dépôt : `MORCHED_KEYSTORE_BASE64`,
-`MORCHED_KEYSTORE_PASSWORD`, `MORCHED_KEY_ALIAS` (`morched`), `MORCHED_KEY_PASSWORD`.
-Conserver `morched.jks` en lieu sûr : il ne doit jamais être ajouté au dépôt.
+Puis, dans **Settings → Secrets and variables → Actions** du dépôt : `MASAR_KEYSTORE_BASE64`,
+`MASAR_KEYSTORE_PASSWORD`, `MASAR_KEY_ALIAS` (`masar`), `MASAR_KEY_PASSWORD`.
+Conserver `masar.jks` en lieu sûr : il ne doit jamais être ajouté au dépôt.
 
 ## Icône
 Source : [`branding/icon-source.jpg`](branding/icon-source.jpg). Icône adaptative Android (avec version

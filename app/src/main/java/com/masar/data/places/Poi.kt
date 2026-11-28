@@ -1,0 +1,45 @@
+package com.masar.data.places
+
+import com.masar.core.geo.GeoPoint
+
+/** Catégories de lieux (docs/FEATURES.md, O1 à O5). Le filtre est exprimé en requête Overpass. */
+enum class PoiCategory(val overpassFilters: List<String>) {
+    FUEL(listOf("[amenity=fuel]")),
+    PARKING(listOf("[amenity=parking]")),
+    SUPERMARKET(listOf("[shop=supermarket]")),
+    BAKERY(listOf("[shop=bakery]")),
+    PHARMACY(listOf("[amenity=pharmacy]")),
+    HOSPITAL(listOf("[amenity=hospital]")),
+    MOSQUE(listOf("[amenity=place_of_worship][religion=muslim]")),
+    REST_AREA(listOf("[highway=rest_area]", "[highway=services]")),
+    FOOD(listOf("[amenity~\"^(cafe|restaurant|fast_food)$\"]")),
+    ATM(listOf("[amenity=atm]")),
+    CHARGING(listOf("[amenity=charging_station]")),
+    TOILETS(listOf("[amenity=toilets]")),
+}
+
+data class Poi(
+    val id: Long,
+    val category: PoiCategory,
+    val name: String?,
+    val location: GeoPoint,
+    val tags: Map<String, String>,
+) {
+    val brand: String? get() = tags["brand"] ?: tags["operator"]
+    val openingHours: String? get() = tags["opening_hours"]
+
+    /** Hôpital avec service d'urgences (O4). */
+    val hasEmergency: Boolean get() = tags["emergency"] == "yes"
+
+    val isFree: Boolean? get() = when (tags["fee"]) {
+        "no" -> true
+        "yes" -> false
+        else -> null
+    }
+
+    val capacity: Int? get() = tags["capacity"]?.toIntOrNull()
+    val maxHeight: String? get() = tags["maxheight"]
+    val parkingType: String? get() = tags["parking"]
+    val hasWheelchairAccess: Boolean get() = tags["wheelchair"] == "yes" ||
+        tags["capacity:disabled"]?.let { it != "0" && it != "no" } == true
+}

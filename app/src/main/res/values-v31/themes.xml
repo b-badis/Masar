@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Morched" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/morched_navy</item>
-        <item name="android:windowSplashScreenBackground">@color/morched_navy</item>
+    <style name="Theme.Masar" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/masar_navy</item>
+        <item name="android:windowSplashScreenBackground">@color/masar_navy</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
     </style>
 </resources>
