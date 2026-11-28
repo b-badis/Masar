@@ -5,7 +5,7 @@
 Application Android de navigation GPS (France et Tunisie) : itinéraires, guidage vocal, limitations de
 vitesse, péages, parkings, lieux sur la route, mosquées et horaires de prière, navigation dans les tunnels.
 
-[![CI](https://github.com/b-badis/Morched/actions/workflows/ci.yml/badge.svg)](https://github.com/b-badis/Morched/actions/workflows/ci.yml)
+[![CI](https://github.com/b-badis/Masar/actions/workflows/ci.yml/badge.svg)](https://github.com/b-badis/Masar/actions/workflows/ci.yml)
 
 ## Documentation
 - [Spécification](docs/SPECIFICATION.md) : vision, ergonomie, parcours, écrans, architecture, cadre légal, feuille de route.
@@ -62,7 +62,7 @@ Prérequis : JDK 17 ou plus, Android SDK (platform 36).
 | [`release.yml`](.github/workflows/release.yml) | Tag `v*` (ex. `v0.1.0`) | Vérifications, APK signés par architecture + App Bundle, publication dans GitHub Releases |
 | [`dependabot.yml`](.github/dependabot.yml) | Chaque semaine | Mises à jour des dépendances Gradle et des actions GitHub |
 
-**Télécharger l'application** : page [Releases → « Version de test »](https://github.com/b-badis/Morched/releases/tag/dev),
+**Télécharger l'application** : page [Releases → « Version de test »](https://github.com/b-badis/Masar/releases/tag/dev),
 fichier `Masar-telephone-arm64.apk`. Elle est mise à jour automatiquement à chaque modification validée par la CI.
 
 ### Publier une version
