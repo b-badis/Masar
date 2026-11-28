@@ -127,10 +127,8 @@
     <string name="navigation_estimated_position">Position estimée</string>
     <string name="navigation_via">Étape : %1$s</string>
     <string name="navigation_mosque_before">Mosquée avant %1$s</string>
-    <string name="navigation_along_route">Sur la route</string>
     <string name="navigation_report">Signaler</string>
     <string name="share_arrival">J\'arrive à %1$s vers %2$s (Masar)</string>
-    <string name="navigation_tap_to_share">Toucher pour partager</string>
     <string name="cancel">Annuler</string>
     <string name="note_still_there">%1$s : toujours là ?</string>
     <string name="yes">Oui</string>
@@ -168,4 +166,11 @@
     <string name="location_waiting">Recherche de votre position… Sortez à l\'extérieur si le signal tarde.</string>
     <string name="location_settings">Réglages GPS</string>
     <string name="my_location">Ma position</string>
+    <string name="error_places_service">Le service des lieux (OpenStreetMap) est surchargé (code %1$d). Réessayez dans un instant.</string>
+    <string name="navigation_then">Puis</string>
+    <string name="navigation_more">Plus d\'options</string>
+    <string name="navigation_report_title">Que se passe-t-il ?</string>
+    <string name="navigation_along_route_long">Ajouter un arrêt sur la route</string>
+    <string name="navigation_share_arrival">Partager mon heure d\'arrivée</string>
+    <string name="places_none">Aucun lieu de ce type à proximité.</string>
 </resources>

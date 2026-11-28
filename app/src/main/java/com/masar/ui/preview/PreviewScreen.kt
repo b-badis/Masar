@@ -1,34 +1,48 @@
 package com.masar.ui.preview
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.DirectionsBoat
+import androidx.compose.material.icons.rounded.LocalParking
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Toll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.masar.R
@@ -37,12 +51,15 @@ import com.masar.data.routing.Route
 import com.masar.data.routing.RouteOptions
 import com.masar.data.routing.TravelMode
 import com.masar.ui.app.Screen
+import com.masar.ui.components.IconBadge
 import com.masar.ui.components.MyLocationButton
 import com.masar.ui.components.errorMessage
 import com.masar.ui.format.Formatters
 
 /** Hauteur réservée au panneau du bas : la carte cadre l'itinéraire au-dessus. */
-val PreviewPanelHeight = 340.dp
+val PreviewPanelHeight = 360.dp
+
+private const val AUTO_START_SECONDS = 10f
 
 @Composable
 fun PreviewScreen(
@@ -59,40 +76,7 @@ fun PreviewScreen(
     onMyLocation: () -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 6.dp,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(16.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-                TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.back))
-                }
-                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(
-                        state.destination.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (state.destination.address.isNotBlank()) {
-                        Text(
-                            state.destination.address,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-
+        DestinationHeader(state, onBack, Modifier.align(Alignment.TopCenter))
         MyLocationButton(
             onClick = {
                 onInteraction()
@@ -103,65 +87,36 @@ fun PreviewScreen(
                 .padding(end = 16.dp, bottom = PreviewPanelHeight + 16.dp),
         )
         Surface(
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp,
+            shadowElevation = 12.dp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .heightIn(max = PreviewPanelHeight),
         ) {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                when {
+                    state.isLoading -> LoadingBlock()
+                    state.error != null -> ErrorBlock(state.error, onRetry)
+                    else -> RoutesBlock(state, onSelectRoute, onStart)
+                }
                 if (state.mode == TravelMode.CAR) {
-                    RouteOptionsRow(options = options, onChange = {
+                    OptionsRow(options = options, onParking = onParking, onChange = {
                         onInteraction()
                         onOptionsChange(it)
                     })
                 } else {
-                    Text(stringResource(R.string.preview_walking), color = MaterialTheme.colorScheme.secondary)
-                }
-                when {
-                    state.isLoading -> Row(
+                    Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        CircularProgressIndicator()
-                        Text(stringResource(R.string.loading_routes), color = MaterialTheme.colorScheme.onSurface)
-                    }
-                    state.error != null -> ErrorBlock(state.error, onRetry)
-                    else -> {
-                        state.routes.forEachIndexed { index, route ->
-                            RouteCard(
-                                route = route,
-                                routes = state.routes,
-                                selected = index == state.selected,
-                                onClick = { onSelectRoute(index) },
-                            )
-                        }
-                        if (state.mode == TravelMode.CAR) {
-                            OutlinedButton(
-                                onClick = onParking,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            ) { Text(stringResource(R.string.preview_parking)) }
-                        }
-                        Button(
-                            onClick = onStart,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .testTag("start_navigation"),
-                        ) {
-                            Text(
-                                text = state.countdown?.let { stringResource(R.string.start_countdown, it) }
-                                    ?: stringResource(R.string.start),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
+                        Icon(
+                            Icons.AutoMirrored.Rounded.DirectionsWalk,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                        )
+                        Text(stringResource(R.string.preview_walking), color = MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
@@ -170,34 +125,118 @@ fun PreviewScreen(
 }
 
 @Composable
-private fun RouteOptionsRow(options: RouteOptions, onChange: (RouteOptions) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-            selected = options.avoidTolls,
-            onClick = { onChange(options.copy(avoidTolls = !options.avoidTolls)) },
-            label = { Text(stringResource(R.string.options_avoid_tolls)) },
-            modifier = Modifier.heightIn(min = 48.dp),
+private fun DestinationHeader(state: Screen.Preview, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 8.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(6.dp)) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+            }
+            IconBadge(Icons.Rounded.Place, size = 36.dp)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+            ) {
+                Text(
+                    state.destination.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (state.destination.address.isNotBlank()) {
+                    Text(
+                        state.destination.address,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadingBlock() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.padding(vertical = 18.dp),
+    ) {
+        CircularProgressIndicator(modifier = Modifier.size(28.dp))
+        Text(stringResource(R.string.loading_routes), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun RoutesBlock(state: Screen.Preview, onSelectRoute: (Int) -> Unit, onStart: () -> Unit) {
+    val context = LocalContext.current
+    val selected = state.routes.getOrNull(state.selected) ?: return
+    // Résumé de l'itinéraire choisi, en grand.
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            Formatters.duration(context, selected.durationSeconds),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
-        FilterChip(
-            selected = options.avoidHighways,
-            onClick = { onChange(options.copy(avoidHighways = !options.avoidHighways)) },
-            label = { Text(stringResource(R.string.options_avoid_highways)) },
-            modifier = Modifier.heightIn(min = 48.dp),
+        Text(
+            "${Formatters.distance(context, selected.distanceMeters)} · " +
+                stringResource(R.string.arrival_at, Formatters.arrivalTime(context, selected.durationSeconds)),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 4.dp),
         )
-        FilterChip(
-            selected = options.avoidFerries,
-            onClick = { onChange(options.copy(avoidFerries = !options.avoidFerries)) },
-            label = { Text(stringResource(R.string.options_avoid_ferries)) },
-            modifier = Modifier.heightIn(min = 48.dp),
+    }
+    if (state.routes.size > 1) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            state.routes.forEachIndexed { index, route ->
+                RouteCard(route, state.routes, index == state.selected) { onSelectRoute(index) }
+            }
+        }
+    } else {
+        Text(routeLabels(selected, state.routes).joinToString(" · "), color = MaterialTheme.colorScheme.secondary)
+    }
+    Button(
+        onClick = onStart,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .testTag("start_navigation"),
+    ) {
+        Icon(Icons.Rounded.Navigation, contentDescription = null)
+        Text(
+            text =
+            state.countdown?.let { stringResource(R.string.start_countdown, it) } ?: stringResource(R.string.start),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(start = 10.dp),
+        )
+    }
+    state.countdown?.let {
+        LinearProgressIndicator(
+            progress = { it / AUTO_START_SECONDS },
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
 
 @Composable
-private fun RouteCard(route: Route, routes: List<Route>, selected: Boolean, onClick: () -> Unit) {
+private fun routeLabels(route: Route, routes: List<Route>): List<String> {
     val context = LocalContext.current
     val fastest = routes.minOf { it.durationSeconds }
-    val labels = buildList {
+    return buildList {
         if (route.durationSeconds == fastest) {
             add(stringResource(R.string.route_fastest))
         } else {
@@ -208,32 +247,31 @@ private fun RouteCard(route: Route, routes: List<Route>, selected: Boolean, onCl
         if (route.hasHighways) add(stringResource(R.string.route_highway))
         if (route.hasFerries) add(stringResource(R.string.route_ferry))
     }
-    OutlinedButton(
+}
+
+@Composable
+private fun RouteCard(route: Route, routes: List<Route>, selected: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(
-            width = if (selected) 3.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-        ),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = with(MaterialTheme.colorScheme) { if (selected) secondaryContainer else surfaceVariant },
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.secondary) else null,
+        modifier = Modifier.widthIn(min = 150.dp),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    Formatters.duration(context, route.durationSeconds),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    "${Formatters.distance(context, route.distanceMeters)} · " +
-                        stringResource(R.string.arrival_at, Formatters.arrivalTime(context, route.durationSeconds)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                labels.joinToString(" · "),
+                Formatters.duration(context, route.durationSeconds),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                Formatters.distance(context, route.distanceMeters),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                routeLabels(route, routes).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.secondary,
             )
@@ -242,14 +280,63 @@ private fun RouteCard(route: Route, routes: List<Route>, selected: Boolean, onCl
 }
 
 @Composable
+private fun OptionsRow(options: RouteOptions, onParking: () -> Unit, onChange: (RouteOptions) -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+    ) {
+        OptionChip(stringResource(R.string.options_avoid_tolls), Icons.Rounded.Toll, options.avoidTolls) {
+            onChange(options.copy(avoidTolls = !options.avoidTolls))
+        }
+        OptionChip(stringResource(R.string.options_avoid_highways), Icons.Rounded.Speed, options.avoidHighways) {
+            onChange(options.copy(avoidHighways = !options.avoidHighways))
+        }
+        OptionChip(stringResource(R.string.options_avoid_ferries), Icons.Rounded.DirectionsBoat, options.avoidFerries) {
+            onChange(options.copy(avoidFerries = !options.avoidFerries))
+        }
+        AssistChip(
+            onClick = onParking,
+            label = { Text(stringResource(R.string.preview_parking)) },
+            leadingIcon = {
+                Icon(Icons.Rounded.LocalParking, contentDescription = null, modifier = Modifier.size(18.dp))
+            },
+            shape = CircleShape,
+            modifier = Modifier.heightIn(min = 48.dp),
+        )
+    }
+}
+
+@Composable
+private fun OptionChip(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+        modifier = Modifier.heightIn(min = 48.dp),
+    )
+}
+
+@Composable
 private fun ErrorBlock(error: AppError, onRetry: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = errorMessage(error),
             color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyLarge,
         )
-        Button(onClick = onRetry, modifier = Modifier.heightIn(min = 56.dp).fillMaxWidth()) {
-            Text(stringResource(R.string.retry))
+        Button(
+            onClick = onRetry,
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.heightIn(min = 56.dp).fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.retry), style = MaterialTheme.typography.titleMedium)
         }
     }
 }

@@ -21,7 +21,8 @@ import okhttp3.Request
  */
 class PlacesRepository(
     private val client: OkHttpClient,
-    private val baseUrl: HttpUrl = "https://overpass-api.de/api/interpreter".toHttpUrl(),
+    /** Serveurs Overpass publics, essayés dans l'ordre : le premier est souvent surchargé (erreurs 429 / 502 / 504). */
+    private val endpoints: List<HttpUrl> = DEFAULT_ENDPOINTS,
 ) {
     suspend fun around(category: PoiCategory, center: GeoPoint, radiusMeters: Int): Outcome<List<Poi>> =
         query(category, around = "around:$radiusMeters,${center.latitude.fmt()},${center.longitude.fmt()}")
@@ -35,29 +36,42 @@ class PlacesRepository(
 
     private suspend fun query(category: PoiCategory, around: String): Outcome<List<Poi>> {
         val body = buildString {
-            append("[out:json][timeout:20];(")
+            append("[out:json][timeout:15];(")
             category.overpassFilters.forEach { filter ->
                 append("node").append(filter).append("(").append(around).append(");")
                 append("way").append(filter).append("(").append(around).append(");")
             }
             append(");out center tags ").append(MAX_RESULTS).append(";")
         }
-        return try {
-            val response = client.execute(
-                Request.Builder().url(baseUrl).post(FormBody.Builder().add("data", body).build()).build(),
-            )
-            if (!response.isSuccessful) {
-                Outcome.Failure(AppError.Service(response.code))
-            } else {
-                Outcome.Success(parse(response.body, category))
+        var lastError: AppError = AppError.Network
+        for (endpoint in endpoints) {
+            when (val result = queryOnce(endpoint, body, category)) {
+                is Outcome.Success -> return result
+                is Outcome.Failure -> {
+                    lastError = result.error
+                    // Réponse illisible : inutile d'insister ailleurs. Surcharge ou réseau : serveur suivant.
+                    if (result.error == AppError.InvalidData) return result
+                }
             }
-        } catch (ignored: IOException) {
-            Outcome.Failure(AppError.Network)
-        } catch (ignored: SerializationException) {
-            Outcome.Failure(AppError.InvalidData)
-        } catch (ignored: IllegalArgumentException) {
-            Outcome.Failure(AppError.InvalidData)
         }
+        return Outcome.Failure(lastError)
+    }
+
+    private suspend fun queryOnce(endpoint: HttpUrl, body: String, category: PoiCategory): Outcome<List<Poi>> = try {
+        val response = client.execute(
+            Request.Builder().url(endpoint).post(FormBody.Builder().add("data", body).build()).build(),
+        )
+        if (!response.isSuccessful) {
+            Outcome.Failure(AppError.Service(response.code))
+        } else {
+            Outcome.Success(parse(response.body, category))
+        }
+    } catch (ignored: IOException) {
+        Outcome.Failure(AppError.Network)
+    } catch (ignored: SerializationException) {
+        Outcome.Failure(AppError.InvalidData)
+    } catch (ignored: IllegalArgumentException) {
+        Outcome.Failure(AppError.InvalidData)
     }
 
     internal fun parse(body: String, category: PoiCategory): List<Poi> =
@@ -90,10 +104,15 @@ class PlacesRepository(
     @Serializable
     internal data class Center(val lat: Double, val lon: Double)
 
-    private companion object {
-        const val MAX_RESULTS = 60
-        val json = Json { ignoreUnknownKeys = true }
+    companion object {
+        val DEFAULT_ENDPOINTS = listOf(
+            "https://overpass-api.de/api/interpreter".toHttpUrl(),
+            "https://overpass.kumi.systems/api/interpreter".toHttpUrl(),
+            "https://overpass.private.coffee/api/interpreter".toHttpUrl(),
+        )
+        private const val MAX_RESULTS = 60
+        private val json = Json { ignoreUnknownKeys = true }
 
-        fun Double.fmt(): String = String.format(Locale.ROOT, "%.5f", this)
+        private fun Double.fmt(): String = String.format(Locale.ROOT, "%.5f", this)
     }
 }

@@ -89,6 +89,17 @@ android {
         disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { test ->
+            val screenshots = providers.gradleProperty("masar.screenshots").orNull == "true"
+            test.systemProperty("roborazzi.test.record", "true")
+            test.systemProperty("masar.screenshots", screenshots.toString())
+            // Captures d'écran seulement sur demande (-Pmasar.screenshots=true) : la CI reste rapide.
+            if (!screenshots) test.exclude("**/ScreenshotsTest*")
+        }
+    }
+
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
@@ -125,6 +136,8 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
+    // Seules les icônes réellement utilisées restent dans l'APK final (R8).
+    implementation(libs.compose.material.icons)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.kotlinx.coroutines.android)
@@ -139,6 +152,12 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    // Captures d'écran sur la JVM (Robolectric + Roborazzi), sans émulateur : ./gradlew recordScreens
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)

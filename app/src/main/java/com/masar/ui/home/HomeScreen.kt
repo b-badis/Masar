@@ -1,11 +1,13 @@
 package com.masar.ui.home
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -13,10 +15,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.GpsOff
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LocalHospital
+import androidx.compose.material.icons.rounded.LocationSearching
+import androidx.compose.material.icons.rounded.Mosque
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,12 +40,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.masar.R
+import com.masar.ui.components.IconBadge
 import com.masar.ui.components.MyLocationButton
 
 /** Informations affichées en cartes sur l'accueil (chacune facultative). */
@@ -53,7 +70,10 @@ data class HomeActions(
     val onSettings: () -> Unit,
 )
 
-/** Accueil : barre de recherche, raccourcis, recentrage (la carte est dessinée dessous par MasarApp). */
+/**
+ * Accueil : une barre de recherche, des raccourcis, quelques cartes d'information au besoin.
+ * La carte est dessinée dessous par MasarApp ; tout ce qui sert souvent est sous le pouce.
+ */
 @Composable
 fun HomeScreen(
     hasLocationPermission: Boolean,
@@ -72,38 +92,62 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            HomeOverlay(
-                onSearchClick = onSearchClick,
-                onHomeClick = onHomeClick,
-                onWorkClick = onWorkClick,
-                onHomeLongClick = onHomeLongClick,
-                onWorkLongClick = onWorkLongClick,
-                extraChips = {
-                    if (cards.hasParkedCar) {
-                        SmallChip(
-                            stringResource(R.string.my_car),
-                            onClick = actions.onCar,
-                            onLongClick = actions.onForgetCar,
-                        )
-                    }
-                    SmallChip(stringResource(R.string.around_me), onClick = actions.onAroundMe)
-                    SmallChip(
-                        stringResource(R.string.settings_title),
-                        onClick = actions.onSettings,
-                        tag = "open_settings",
+        HomeOverlay(
+            onSearchClick = onSearchClick,
+            onHomeClick = onHomeClick,
+            onWorkClick = onWorkClick,
+            onHomeLongClick = onHomeLongClick,
+            onWorkLongClick = onWorkLongClick,
+            onSettings = actions.onSettings,
+            extraChips = {
+                if (cards.hasParkedCar) {
+                    ShortcutChip(
+                        stringResource(R.string.my_car),
+                        Icons.Rounded.DirectionsCar,
+                        onClick = actions.onCar,
+                        onLongClick = actions.onForgetCar,
                     )
-                },
-            )
-        }
+                }
+                ShortcutChip(stringResource(R.string.around_me), Icons.Rounded.Explore, onClick = actions.onAroundMe)
+            },
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        )
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
+                if (hasLocationPermission) {
+                    Surface(
+                        onClick = actions.onEmergency,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        shadowElevation = 4.dp,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.LocalHospital,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(stringResource(R.string.emergency), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                MyLocationButton(onClick = onRecenter)
+            }
             cards.clipboardAddress?.let { address ->
                 InfoCard(
+                    icon = Icons.Rounded.ContentPaste,
                     text = stringResource(R.string.clipboard_go, address),
                     action = stringResource(R.string.go),
                     onAction = actions.onClipboardGo,
@@ -111,30 +155,21 @@ fun HomeScreen(
                 )
             }
             cards.appointmentLabel?.let {
-                InfoCard(text = it, action = stringResource(R.string.go), onAction = actions.onAppointment)
+                InfoCard(Icons.Rounded.Event, it, stringResource(R.string.go), actions.onAppointment)
             }
             cards.nextPrayerLabel?.let {
-                InfoCard(text = it, action = stringResource(R.string.prayer_details), onAction = actions.onPrayer)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (hasLocationPermission) {
-                    Button(
-                        onClick = actions.onEmergency,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.heightIn(min = 56.dp),
-                    ) { Text(stringResource(R.string.emergency)) }
-                }
-                Box(modifier = Modifier.weight(1f))
-                MyLocationButton(onClick = onRecenter)
+                InfoCard(Icons.Rounded.Mosque, it, stringResource(R.string.prayer_details), actions.onPrayer)
             }
             when {
                 !hasLocationPermission -> PermissionBanner(onRequestPermission = onRequestPermission)
                 !locationEnabled -> InfoCard(
+                    icon = Icons.Rounded.GpsOff,
                     text = stringResource(R.string.location_disabled),
                     action = stringResource(R.string.location_enable),
                     onAction = onOpenLocationSettings,
                 )
                 waitingForFix -> InfoCard(
+                    icon = Icons.Rounded.LocationSearching,
                     text = stringResource(R.string.location_waiting),
                     action = stringResource(R.string.location_settings),
                     onAction = onOpenLocationSettings,
@@ -145,21 +180,32 @@ fun HomeScreen(
 }
 
 @Composable
-private fun InfoCard(text: String, action: String, onAction: () -> Unit, onDismiss: (() -> Unit)? = null) {
+private fun InfoCard(
+    icon: ImageVector,
+    text: String,
+    action: String,
+    onAction: () -> Unit,
+    onDismiss: (() -> Unit)? = null,
+) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 6.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        ) {
+            IconBadge(icon, size = 40.dp)
             Text(
                 text,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+                modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
             if (onDismiss != null) {
@@ -172,19 +218,22 @@ private fun InfoCard(text: String, action: String, onAction: () -> Unit, onDismi
 @Composable
 private fun PermissionBanner(onRequestPermission: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 6.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = stringResource(R.string.location_permission_rationale),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconBadge(Icons.Rounded.LocationSearching)
+                Text(
+                    text = stringResource(R.string.location_permission_rationale),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             Button(onClick = onRequestPermission, modifier = Modifier.heightIn(min = 56.dp).fillMaxWidth()) {
-                Text(stringResource(R.string.location_permission_grant))
+                Text(stringResource(R.string.location_permission_grant), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -199,74 +248,89 @@ fun HomeOverlay(
     modifier: Modifier = Modifier,
     onHomeLongClick: () -> Unit = {},
     onWorkLongClick: () -> Unit = {},
+    onSettings: (() -> Unit)? = null,
     extraChips: @Composable () -> Unit = {},
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SearchBar(onClick = onSearchClick)
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SearchBar(onClick = onSearchClick, onSettings = onSettings)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
-            ShortcutChip(stringResource(R.string.shortcut_home), onClick = onHomeClick, onLongClick = onHomeLongClick)
-            ShortcutChip(stringResource(R.string.shortcut_work), onClick = onWorkClick, onLongClick = onWorkLongClick)
+            ShortcutChip(stringResource(R.string.shortcut_home), Icons.Rounded.Home, onHomeClick, onHomeLongClick)
+            ShortcutChip(stringResource(R.string.shortcut_work), Icons.Rounded.Work, onWorkClick, onWorkLongClick)
             extraChips()
         }
     }
 }
 
 @Composable
-private fun SmallChip(label: String, onClick: () -> Unit, onLongClick: () -> Unit = {}, tag: String? = null) =
-    ShortcutChip(label, onClick, onLongClick, tag)
-
-@Composable
-private fun SearchBar(onClick: () -> Unit) {
+private fun SearchBar(onClick: () -> Unit, onSettings: (() -> Unit)?) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(30.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 6.dp,
+        shadowElevation = 8.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 60.dp)
             .testTag("search_bar"),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_search),
+                Icons.Rounded.Search,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(26.dp),
             )
             Text(
                 text = stringResource(R.string.search_hint),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 12.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp),
             )
+            if (onSettings != null) {
+                IconButton(onClick = onSettings, modifier = Modifier.size(48.dp).testTag("open_settings")) {
+                    Icon(
+                        Icons.Rounded.Settings,
+                        contentDescription = stringResource(R.string.settings_title),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
 
-/** Raccourci Maison / Travail : tap = y aller, appui long = changer l'adresse (FEATURES A4). */
+/** Raccourci (Maison, Travail…) : tap = y aller, appui long = changer l'adresse (FEATURES A4). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ShortcutChip(label: String, onClick: () -> Unit, onLongClick: () -> Unit, tag: String? = null) {
+private fun ShortcutChip(label: String, icon: ImageVector, onClick: () -> Unit, onLongClick: () -> Unit = {}) {
     val editLabel = stringResource(R.string.edit_shortcut)
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 4.dp,
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = editLabel),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(20.dp),
+            )
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
         }
     }

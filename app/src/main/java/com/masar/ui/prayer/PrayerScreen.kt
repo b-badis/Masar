@@ -23,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +44,7 @@ import androidx.core.content.ContextCompat
 import com.masar.R
 import com.masar.data.prayer.Prayer
 import com.masar.ui.app.PrayerUiState
+import com.masar.ui.components.ScreenHeader
 import com.masar.ui.places.label
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -68,16 +68,7 @@ fun PrayerScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.back))
-            }
-            Text(
-                stringResource(R.string.prayer_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
+        ScreenHeader(title = stringResource(R.string.prayer_title), onBack = onBack)
         if (state == null) {
             Text(stringResource(R.string.error_no_location), color = MaterialTheme.colorScheme.onBackground)
             return@Column

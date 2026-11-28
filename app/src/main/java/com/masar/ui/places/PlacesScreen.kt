@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,11 +18,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +38,10 @@ import com.masar.data.places.PoiCategory
 import com.masar.data.places.RankedPoi
 import com.masar.ui.app.PlacesMode
 import com.masar.ui.app.Screen
+import com.masar.ui.components.IconBadge
+import com.masar.ui.components.ScreenHeader
 import com.masar.ui.components.errorMessage
+import com.masar.ui.components.icon
 import com.masar.ui.format.Formatters
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -65,22 +68,16 @@ fun PlacesScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.back))
-            }
-            Text(
-                stringResource(
-                    when (state.mode) {
-                        PlacesMode.ALONG_ROUTE -> R.string.places_along_route
-                        PlacesMode.AROUND_ME -> R.string.places_around_me
-                        PlacesMode.AROUND_DESTINATION -> R.string.places_around_destination
-                    },
-                ),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
+        ScreenHeader(
+            title = stringResource(
+                when (state.mode) {
+                    PlacesMode.ALONG_ROUTE -> R.string.places_along_route
+                    PlacesMode.AROUND_ME -> R.string.places_around_me
+                    PlacesMode.AROUND_DESTINATION -> R.string.places_around_destination
+                },
+            ),
+            onBack = onBack,
+        )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -89,7 +86,9 @@ fun PlacesScreen(
                 FilterChip(
                     selected = category == state.category,
                     onClick = { onCategory(category) },
-                    label = { Text("${category.symbol()} ${stringResource(category.label())}") },
+                    label = { Text(stringResource(category.label())) },
+                    leadingIcon = { Icon(category.icon(), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    shape = CircleShape,
                     modifier = Modifier.heightIn(min = 48.dp),
                 )
             }
@@ -134,15 +133,21 @@ fun PlacesScreen(
         when {
             state.isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
             state.error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(errorMessage(state.error), color = MaterialTheme.colorScheme.error)
+                Text(errorMessage(state.error, places = true), color = MaterialTheme.colorScheme.error)
                 Button(onClick = onRetry, modifier = Modifier.heightIn(min = 56.dp)) {
                     Text(stringResource(R.string.retry))
                 }
             }
-            visible.isEmpty() -> Text(
-                stringResource(R.string.search_no_results),
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+            visible.isEmpty() -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 32.dp),
+            ) {
+                IconBadge(state.category.icon(), size = 64.dp)
+                Text(stringResource(R.string.places_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             else -> LazyColumn(modifier = Modifier.testTag("places_results")) {
                 items(visible, key = { it.poi.id }) { ranked ->
                     PoiRow(ranked, state.mode, onClick = { onSelect(ranked) })
@@ -194,12 +199,7 @@ private fun PoiRow(ranked: RankedPoi, mode: PlacesMode, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(40.dp)
-                .background(MaterialTheme.colorScheme.secondary, CircleShape),
-        ) { Text(poi.category.symbol(), color = MaterialTheme.colorScheme.onSecondary) }
+        IconBadge(poi.category.icon())
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 poi.name ?: poi.brand ?: stringResource(poi.category.label()),
@@ -217,7 +217,9 @@ private fun PoiRow(ranked: RankedPoi, mode: PlacesMode, onClick: () -> Unit) {
             )
         }
         if (mode == PlacesMode.ALONG_ROUTE) {
-            Text(stringResource(R.string.places_add_stop), color = MaterialTheme.colorScheme.primary)
+            FilledTonalButton(onClick = onClick, modifier = Modifier.heightIn(min = 44.dp)) {
+                Text(stringResource(R.string.places_add_stop))
+            }
         }
     }
 }

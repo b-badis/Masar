@@ -185,6 +185,7 @@ fun MasarApp(viewModel: MainViewModel) {
             ),
             onUserMovedMap = { following = false },
             recenterRequest = recenterRequest,
+            navigationMode = isNavigating,
             modifier = Modifier
                 .fillMaxSize()
                 .semantics { contentDescription = mapDescription },

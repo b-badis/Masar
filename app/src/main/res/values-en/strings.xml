@@ -120,10 +120,8 @@
     <string name="navigation_estimated_position">Estimated position</string>
     <string name="navigation_via">Stop: %1$s</string>
     <string name="navigation_mosque_before">Mosque before %1$s</string>
-    <string name="navigation_along_route">Along route</string>
     <string name="navigation_report">Report</string>
     <string name="share_arrival">Arriving at %1$s around %2$s (Masar)</string>
-    <string name="navigation_tap_to_share">Tap to share</string>
     <string name="cancel">Cancel</string>
     <string name="note_still_there">%1$s: still there?</string>
     <string name="yes">Yes</string>
@@ -161,4 +159,11 @@
     <string name="location_waiting">Finding your location… Go outside if it takes a while.</string>
     <string name="location_settings">Location settings</string>
     <string name="my_location">My location</string>
+    <string name="error_places_service">The places service (OpenStreetMap) is busy (code %1$d). Please try again shortly.</string>
+    <string name="navigation_then">Then</string>
+    <string name="navigation_more">More options</string>
+    <string name="navigation_report_title">What\'s happening?</string>
+    <string name="navigation_along_route_long">Add a stop along the route</string>
+    <string name="navigation_share_arrival">Share my arrival time</string>
+    <string name="places_none">No place of this kind nearby.</string>
 </resources>

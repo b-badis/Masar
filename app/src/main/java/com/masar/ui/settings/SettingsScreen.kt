@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,11 +12,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mosque
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -34,8 +47,10 @@ import com.masar.R
 import com.masar.data.prayer.AsrMadhab
 import com.masar.data.prayer.PrayerMethod
 import com.masar.data.prefs.AppSettings
+import com.masar.ui.components.IconBadge
+import com.masar.ui.components.ScreenHeader
 
-/** Réglages sur un seul écran, sans sous-menus (FEATURES J1, J3). */
+/** Réglages sur un seul écran, en quelques cartes, sans sous-menus (FEATURES J1, J3). */
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
@@ -61,103 +76,133 @@ fun SettingsScreen(
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.back))
+        ScreenHeader(title = stringResource(R.string.settings_title), onBack = onBack)
+
+        Section {
+            SwitchRow(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.settings_voice), voiceEnabled) {
+                onToggleVoice()
             }
-            Text(
-                stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
-
-        SwitchRow(stringResource(R.string.settings_voice), voiceEnabled, onCheckedChange = { onToggleVoice() })
-
-        Text(stringResource(R.string.settings_speed_tolerance), color = MaterialTheme.colorScheme.onBackground)
-        ChoiceRow(listOf(0, 5, 10), settings.speedToleranceKmh, label = { "+$it km/h" }) { v ->
-            onUpdate { it.copy(speedToleranceKmh = v) }
-        }
-        HorizontalDivider()
-
-        SwitchRow(stringResource(R.string.settings_prayer), settings.prayerEnabled) { v ->
-            onUpdate { it.copy(prayerEnabled = v) }
-        }
-        if (settings.prayerEnabled) {
-            Text(stringResource(R.string.settings_prayer_method), color = MaterialTheme.colorScheme.onBackground)
-            ChoiceRow(PrayerMethod.entries, settings.prayerMethod, label = { stringResource(it.label()) }) { v ->
-                onUpdate { it.copy(prayerMethod = v) }
-            }
-            Text(stringResource(R.string.settings_asr), color = MaterialTheme.colorScheme.onBackground)
-            ChoiceRow(AsrMadhab.entries, settings.asrMadhab, label = { stringResource(it.label()) }) { v ->
-                onUpdate { it.copy(asrMadhab = v) }
+            Label(Icons.Rounded.Speed, stringResource(R.string.settings_speed_tolerance))
+            ChoiceRow(listOf(0, 5, 10), settings.speedToleranceKmh, label = { "+$it km/h" }) { v ->
+                onUpdate { it.copy(speedToleranceKmh = v) }
             }
         }
-        HorizontalDivider()
 
-        SwitchRow(stringResource(R.string.settings_calendar), settings.calendarEnabled) { enabled ->
-            if (enabled) onEnableCalendar() else onUpdate { it.copy(calendarEnabled = false) }
-        }
-        SwitchRow(stringResource(R.string.settings_clipboard), settings.clipboardEnabled) { v ->
-            onUpdate { it.copy(clipboardEnabled = v) }
-        }
-        HorizontalDivider()
-
-        Text(stringResource(R.string.settings_my_data), style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(onClick = onClearNotes, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.settings_clear_notes, notesCount))
-        }
-        OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.settings_export))
-        }
-        OutlinedButton(
-            onClick = {
-                if (confirmClearAll) {
-                    onClearAll()
-                    confirmClearAll = false
-                } else {
-                    confirmClearAll = true
+        Section {
+            SwitchRow(Icons.Rounded.Mosque, stringResource(R.string.settings_prayer), settings.prayerEnabled) { v ->
+                onUpdate { it.copy(prayerEnabled = v) }
+            }
+            if (settings.prayerEnabled) {
+                Text(stringResource(R.string.settings_prayer_method), style = MaterialTheme.typography.labelLarge)
+                ChoiceRow(PrayerMethod.entries, settings.prayerMethod, label = { stringResource(it.label()) }) { v ->
+                    onUpdate { it.copy(prayerMethod = v) }
                 }
-            },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        ) {
+                Text(stringResource(R.string.settings_asr), style = MaterialTheme.typography.labelLarge)
+                ChoiceRow(AsrMadhab.entries, settings.asrMadhab, label = { stringResource(it.label()) }) { v ->
+                    onUpdate { it.copy(asrMadhab = v) }
+                }
+            }
+        }
+
+        Section {
+            SwitchRow(
+                Icons.Rounded.Event,
+                stringResource(R.string.settings_calendar),
+                settings.calendarEnabled,
+            ) { enabled ->
+                if (enabled) onEnableCalendar() else onUpdate { it.copy(calendarEnabled = false) }
+            }
+            SwitchRow(
+                Icons.Rounded.ContentPaste,
+                stringResource(R.string.settings_clipboard),
+                settings.clipboardEnabled,
+            ) { v ->
+                onUpdate { it.copy(clipboardEnabled = v) }
+            }
+        }
+
+        Section {
+            Label(Icons.Rounded.Lock, stringResource(R.string.settings_my_data))
+            OutlinedButton(onClick = onClearNotes, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.settings_clear_notes, notesCount))
+            }
+            OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.settings_export))
+            }
+            OutlinedButton(
+                onClick = {
+                    if (confirmClearAll) {
+                        onClearAll()
+                        confirmClearAll = false
+                    } else {
+                        confirmClearAll = true
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(
+                    stringResource(
+                        if (confirmClearAll) R.string.settings_clear_all_confirm else R.string.settings_clear_all,
+                    ),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+
+        Section {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Label(Icons.Rounded.BugReport, stringResource(R.string.settings_crash_log), Modifier.weight(1f))
+                TextButton(onClick = { showCrashLog = !showCrashLog }) { Text(if (showCrashLog) "▲" else "▼") }
+            }
+            if (showCrashLog) {
+                val log = crashLog().ifEmpty { stringResource(R.string.settings_crash_log_empty) }
+                Text(log, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { onShareCrashLog(log) }) { Text(stringResource(R.string.share)) }
+            }
             Text(
-                stringResource(
-                    if (confirmClearAll) R.string.settings_clear_all_confirm else R.string.settings_clear_all,
-                ),
-                color = MaterialTheme.colorScheme.error,
+                stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                stringResource(R.string.settings_about),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        HorizontalDivider()
-
-        TextButton(onClick = { showCrashLog = !showCrashLog }) { Text(stringResource(R.string.settings_crash_log)) }
-        if (showCrashLog) {
-            val log = crashLog().ifEmpty { stringResource(R.string.settings_crash_log_empty) }
-            Text(log, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = { onShareCrashLog(log) }) { Text(stringResource(R.string.share)) }
-        }
-        Text(
-            stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            stringResource(R.string.settings_about),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-        )
     }
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun Section(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
+@Composable
+private fun Label(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier,
     ) {
-        Text(label, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+        IconBadge(icon, size = 40.dp)
+        Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun SwitchRow(icon: ImageVector, label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Label(icon, label, Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
@@ -173,6 +218,11 @@ private fun <T> ChoiceRow(options: List<T>, selected: T, label: @Composable (T) 
                 selected = option == selected,
                 onClick = { onSelect(option) },
                 label = { Text(label(option)) },
+                shape = CircleShape,
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
                 modifier = Modifier.heightIn(min = 48.dp),
             )
         }

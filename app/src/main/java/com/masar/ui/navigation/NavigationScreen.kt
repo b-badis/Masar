@@ -5,16 +5,34 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Mosque
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -28,27 +46,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.masar.R
 import com.masar.data.notes.RoadNoteType
 import com.masar.data.prayer.NextPrayer
+import com.masar.data.routing.Maneuver
 import com.masar.navigation.NavigationState
+import com.masar.ui.components.IconBadge
 import com.masar.ui.components.ManeuverIcon
 import com.masar.ui.components.MyLocationButton
-import com.masar.ui.components.RoundaboutExitBadge
 import com.masar.ui.components.SpeedPanel
+import com.masar.ui.components.color
+import com.masar.ui.components.icon
 import com.masar.ui.format.Formatters
 import com.masar.ui.places.label
-import com.masar.ui.places.symbol
-import com.masar.ui.theme.MasarNavy
+import com.masar.ui.theme.GuidanceColors
+import com.masar.ui.theme.GuidanceDistanceStyle
+import com.masar.ui.theme.GuidanceStreetStyle
 
-/** Écran de guidage (FEATURES C1, D1, D2) : lisible d'un coup d'œil, actions dans le bas de l'écran. */
+/**
+ * Écran de guidage (FEATURES C1, D1, D2, F1) : un grand bandeau de manœuvre lisible d'un coup d'œil,
+ * l'annonce de la manœuvre suivante, et très peu de boutons sur la carte.
+ */
 @Composable
 fun NavigationScreen(
     state: NavigationState,
@@ -82,69 +107,44 @@ data class NavigationActions(
 @Composable
 private fun ActiveGuidance(state: NavigationState.Active, nextPrayer: NextPrayer?, actions: NavigationActions) {
     val context = LocalContext.current
-    var showReportSheet by rememberSaveable { mutableStateOf(false) }
+    var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
     val progress = state.progress
-    val maneuver = progress?.let { state.route.maneuvers.getOrNull(it.nextManeuverIndex) }
-        ?: state.route.maneuvers.firstOrNull()
+    val maneuvers = state.route.maneuvers
+    val nextIndex = progress?.nextManeuverIndex ?: 1.coerceAtMost(maneuvers.size - 1)
+    val maneuver = maneuvers.getOrNull(nextIndex) ?: maneuvers.firstOrNull()
+    val thenManeuver = maneuvers.getOrNull(nextIndex + 1)?.takeIf { then ->
+        val cumulative = state.route.geometry.cumulativeMeters
+        val gap = cumulative[then.beginShapeIndex] - cumulative[maneuvers[nextIndex].beginShapeIndex]
+        gap in 0.0..THEN_MAX_GAP_METERS
+    }
+    val remaining = progress?.remainingSeconds ?: state.route.durationSeconds
+    val distanceLeft = progress?.remainingDistanceMeters ?: state.route.distanceMeters
+    val arrival = Formatters.arrivalTime(context, remaining)
+    val shareText = stringResource(R.string.share_arrival, state.destination.name, arrival)
+    val prayerDuringTrip = nextPrayer?.takeIf {
+        it.time.toEpochSecond() - System.currentTimeMillis() / MS_PER_SECOND <= remaining + PRAYER_MARGIN_SECONDS
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Bandeau de manœuvre (fond foncé, texte ≥ 32 sp).
-        Surface(
-            color = MasarNavy,
-            shape = RoundedCornerShape(20.dp),
-            shadowElevation = 8.dp,
+        Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .padding(12.dp)
-                .testTag("maneuver_banner"),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.padding(16.dp),
-            ) {
-                if (maneuver != null) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        ManeuverIcon(maneuver.type)
-                        maneuver.roundaboutExit?.let { RoundaboutExitBadge(it) }
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (state.isRerouting) {
-                            stringResource(R.string.navigation_rerouting)
-                        } else {
-                            progress?.let { Formatters.distance(context, it.distanceToNextManeuverMeters) } ?: ""
-                        },
-                        color = Color.White,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = maneuver?.streetName ?: maneuver?.instruction.orEmpty(),
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (progress?.isEstimated == true) {
-                        Text(
-                            stringResource(R.string.navigation_estimated_position),
-                            color = Color.White.copy(alpha = 0.8f),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                    state.stop?.let {
-                        Text(
-                            stringResource(R.string.navigation_via, it.name),
-                            color = Color.White.copy(alpha = 0.8f),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+            ManeuverBanner(
+                maneuver = maneuver,
+                distanceText = progress?.let { Formatters.distance(context, it.distanceToNextManeuverMeters) },
+                isRerouting = state.isRerouting,
+                isEstimated = progress?.isEstimated == true,
+                hasThen = thenManeuver != null,
+            )
+            if (thenManeuver != null) ThenPill(thenManeuver)
+            state.stop?.let {
+                InfoChip(
+                    text = stringResource(R.string.navigation_via, it.name),
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
         }
 
@@ -152,22 +152,14 @@ private fun ActiveGuidance(state: NavigationState.Active, nextPrayer: NextPrayer
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            state.notePrompt?.let { note ->
-                NotePromptCard(note.type, actions.onNoteAnswer, Modifier.padding(horizontal = 12.dp))
+            state.notePrompt?.let {
+                NotePromptCard(it.type, actions.onNoteAnswer, Modifier.padding(horizontal = 12.dp))
             }
-            state.lastReported?.let { note ->
-                UndoBanner(note.type, actions.onUndoReport, Modifier.padding(horizontal = 12.dp))
-            }
-            val remaining = progress?.remainingSeconds ?: state.route.durationSeconds
-            val prayerDuringTrip = nextPrayer?.takeIf {
-                it.time.toEpochSecond() - System.currentTimeMillis() / MS_PER_SECOND <=
-                    remaining + PRAYER_MARGIN_SECONDS
-            }
+            state.lastReported?.let { UndoBanner(it.type, actions.onUndoReport, Modifier.padding(horizontal = 12.dp)) }
             Row(
                 verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
@@ -177,150 +169,335 @@ private fun ActiveGuidance(state: NavigationState.Active, nextPrayer: NextPrayer
                     limitKmh = state.speedLimitKmh,
                     isOverSpeed = state.isOverSpeed,
                 )
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
+                Spacer(Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     MyLocationButton(onClick = actions.onRecenter)
-                    if (prayerDuringTrip != null) {
-                        ExtendedFloatingActionButton(
-                            onClick = { actions.onMosqueBeforePrayer(prayerDuringTrip) },
-                            containerColor = MaterialTheme.colorScheme.secondary,
-                            contentColor = MaterialTheme.colorScheme.onSecondary,
-                        ) {
-                            Text(
-                                stringResource(
-                                    R.string.navigation_mosque_before,
-                                    stringResource(prayerDuringTrip.prayer.label()),
-                                ),
-                            )
-                        }
-                    }
-                    ExtendedFloatingActionButton(
-                        onClick = actions.onAlongRoute,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.testTag("along_route"),
-                    ) { Text(stringResource(R.string.navigation_along_route)) }
-                    // Bouton « Signaler » : orange, 64 dp, en bas à droite (FEATURES F1).
-                    ExtendedFloatingActionButton(
-                        onClick = { showReportSheet = true },
+                    // Bouton « Signaler » : grand, orange, sous le pouce (FEATURES F1).
+                    FloatingActionButton(
+                        onClick = { sheet = Sheet.REPORT },
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = CircleShape,
                         modifier = Modifier
-                            .heightIn(min = 64.dp)
+                            .size(68.dp)
                             .testTag("report"),
-                    ) { Text(stringResource(R.string.navigation_report), style = MaterialTheme.typography.titleMedium) }
-                }
-            }
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    val distance = progress?.remainingDistanceMeters ?: state.route.distanceMeters
-                    val arrival = Formatters.arrivalTime(context, remaining)
-                    val shareText = stringResource(R.string.share_arrival, state.destination.name, arrival)
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { actions.onShareArrival(shareText) },
                     ) {
-                        Text(
-                            arrival,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            "${Formatters.duration(context, remaining)} · ${Formatters.distance(context, distance)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            stringResource(R.string.navigation_tap_to_share),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
+                        Icon(
+                            Icons.Rounded.Warning,
+                            contentDescription = stringResource(R.string.navigation_report),
+                            modifier = Modifier.size(32.dp),
                         )
                     }
-                    OutlinedButton(onClick = actions.onToggleVoice, modifier = Modifier.heightIn(min = 56.dp)) {
-                        Text(
-                            stringResource(if (state.isMuted) R.string.navigation_unmute else R.string.navigation_mute),
-                        )
-                    }
-                    Button(
-                        onClick = actions.onStop,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier
-                            .heightIn(min = 56.dp)
-                            .testTag("stop_navigation"),
-                    ) { Text(stringResource(R.string.navigation_stop)) }
                 }
             }
+            BottomBar(
+                arrival = arrival,
+                details = "${Formatters.duration(context, remaining)} · ${Formatters.distance(context, distanceLeft)}",
+                isMuted = state.isMuted,
+                onStop = actions.onStop,
+                onToggleVoice = actions.onToggleVoice,
+                onMore = { sheet = Sheet.MORE },
+            )
         }
-        if (showReportSheet) {
-            ReportSheet(
+
+        when (sheet) {
+            Sheet.REPORT -> ReportSheet(
                 onSelect = { type ->
-                    showReportSheet = false
+                    sheet = Sheet.NONE
                     actions.onReport(type)
                 },
-                onDismiss = { showReportSheet = false },
+                onDismiss = { sheet = Sheet.NONE },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+            Sheet.MORE -> MoreSheet(
+                prayerDuringTrip = prayerDuringTrip,
+                onAlongRoute = {
+                    sheet = Sheet.NONE
+                    actions.onAlongRoute()
+                },
+                onMosque = { prayer ->
+                    sheet = Sheet.NONE
+                    actions.onMosqueBeforePrayer(prayer)
+                },
+                onShare = {
+                    sheet = Sheet.NONE
+                    actions.onShareArrival(shareText)
+                },
+                onDismiss = { sheet = Sheet.NONE },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+            Sheet.NONE -> Unit
         }
     }
 }
 
-/** Grille de 6 grandes icônes : un tap = envoyé (FEATURES F1). */
+private enum class Sheet { NONE, REPORT, MORE }
+
 @Composable
-private fun ReportSheet(onSelect: (RoadNoteType) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+private fun ManeuverBanner(
+    maneuver: Maneuver?,
+    distanceText: String?,
+    isRerouting: Boolean,
+    isEstimated: Boolean,
+    hasThen: Boolean,
+) {
     Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        shadowElevation = 12.dp,
-        modifier = modifier.fillMaxWidth(),
+        color = GuidanceColors.Banner,
+        shape = if (hasThen) {
+            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 24.dp)
+        } else {
+            RoundedCornerShape(24.dp)
+        },
+        shadowElevation = 10.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("maneuver_banner"),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                stringResource(R.string.navigation_report),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            RoadNoteType.entries.chunked(REPORT_COLUMNS).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { type ->
-                        OutlinedButton(
-                            onClick = { onSelect(type) },
-                            shape = RoundedCornerShape(16.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            if (maneuver != null) {
+                Box(contentAlignment = Alignment.Center) {
+                    ManeuverIcon(maneuver.type, size = 72.dp)
+                    maneuver.roundaboutExit?.let { exit ->
+                        Text(
+                            exit.toString(),
+                            color = GuidanceColors.Banner,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 88.dp),
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(type.symbol(), fontSize = 28.sp)
-                                Text(
-                                    stringResource(type.label()),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                                .align(Alignment.TopEnd)
+                                .background(Color.White, CircleShape)
+                                .padding(horizontal = 7.dp, vertical = 1.dp),
+                        )
                     }
                 }
             }
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-                Text(stringResource(R.string.cancel))
+            Column(modifier = Modifier.weight(1f)) {
+                if (isRerouting) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(26.dp),
+                        )
+                        Text(
+                            stringResource(R.string.navigation_rerouting),
+                            color = Color.White,
+                            style = GuidanceStreetStyle,
+                        )
+                    }
+                } else if (distanceText != null) {
+                    Text(distanceText, color = Color.White, style = GuidanceDistanceStyle)
+                }
+                Text(
+                    text = maneuver?.let { streetOrInstruction(it) }.orEmpty(),
+                    color = Color.White,
+                    style = GuidanceStreetStyle,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (isEstimated) {
+                    Text(
+                        stringResource(R.string.navigation_estimated_position),
+                        color = Color.White.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
             }
         }
+    }
+}
+
+/** Nom de la rue si connu (le plus utile au volant), sinon l'instruction complète. */
+private fun streetOrInstruction(maneuver: Maneuver): String = maneuver.streetName ?: maneuver.instruction
+
+/** « Puis ↱ » : la manœuvre qui suit de près la prochaine, comme dans Waze. */
+@Composable
+private fun ThenPill(maneuver: Maneuver) {
+    Surface(
+        color = GuidanceColors.BannerNext,
+        shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+        shadowElevation = 6.dp,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Text(
+                stringResource(R.string.navigation_then),
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            ManeuverIcon(maneuver.type, size = 28.dp)
+        }
+    }
+}
+
+@Composable
+private fun InfoChip(text: String, modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = CircleShape,
+        shadowElevation = 4.dp,
+        modifier = modifier,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun BottomBar(
+    arrival: String,
+    details: String,
+    isMuted: Boolean,
+    onStop: () -> Unit,
+    onToggleVoice: () -> Unit,
+    onMore: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shadowElevation = 12.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            FilledTonalIconButton(
+                onClick = onStop,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+                modifier = Modifier
+                    .size(56.dp)
+                    .testTag("stop_navigation"),
+            ) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.navigation_stop)) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                Text(
+                    arrival,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    details,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            FilledTonalIconButton(onClick = onToggleVoice, modifier = Modifier.size(56.dp)) {
+                Icon(
+                    if (isMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                    contentDescription = stringResource(
+                        if (isMuted) R.string.navigation_unmute else R.string.navigation_mute,
+                    ),
+                )
+            }
+            FilledTonalIconButton(onClick = onMore, modifier = Modifier.size(56.dp).testTag("navigation_more")) {
+                Icon(Icons.Rounded.MoreHoriz, contentDescription = stringResource(R.string.navigation_more))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetSurface(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shadowElevation = 16.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+    }
+}
+
+/** Grille de 6 grandes icônes colorées : un tap = enregistré (FEATURES F1). */
+@Composable
+private fun ReportSheet(onSelect: (RoadNoteType) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    SheetSurface(modifier) {
+        Text(stringResource(R.string.navigation_report_title), style = MaterialTheme.typography.titleLarge)
+        RoadNoteType.entries.chunked(REPORT_COLUMNS).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { type ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onSelect(type) }
+                            .padding(vertical = 6.dp),
+                    ) {
+                        IconBadge(type.icon(), size = 64.dp, container = type.color(), content = Color.White)
+                        Text(
+                            stringResource(type.label()),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+        TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+            Text(stringResource(R.string.cancel))
+        }
+    }
+}
+
+@Composable
+private fun MoreSheet(
+    prayerDuringTrip: NextPrayer?,
+    onAlongRoute: () -> Unit,
+    onMosque: (NextPrayer) -> Unit,
+    onShare: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SheetSurface(modifier) {
+        SheetAction(Icons.Rounded.Route, stringResource(R.string.navigation_along_route_long), onAlongRoute)
+        prayerDuringTrip?.let { prayer ->
+            SheetAction(
+                Icons.Rounded.Mosque,
+                stringResource(R.string.navigation_mosque_before, stringResource(prayer.prayer.label())),
+            ) { onMosque(prayer) }
+        }
+        SheetAction(Icons.Rounded.Share, stringResource(R.string.navigation_share_arrival), onShare)
+        TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+            Text(stringResource(R.string.cancel))
+        }
+    }
+}
+
+@Composable
+private fun SheetAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onClick),
+    ) {
+        IconBadge(icon)
+        Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -328,24 +505,26 @@ private fun ReportSheet(onSelect: (RoadNoteType) -> Unit, onDismiss: () -> Unit,
 private fun NotePromptCard(type: RoadNoteType, onAnswer: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         shadowElevation = 8.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(12.dp),
         ) {
+            IconBadge(type.icon(), container = type.color(), content = Color.White)
             Text(
                 stringResource(R.string.note_still_there, stringResource(type.label())),
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
             Button(onClick = {
                 onAnswer(true)
-            }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.yes)) }
-            OutlinedButton(onClick = { onAnswer(false) }, modifier = Modifier.heightIn(min = 56.dp)) {
+            }, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.yes)) }
+            OutlinedButton(onClick = { onAnswer(false) }, modifier = Modifier.heightIn(min = 52.dp)) {
                 Text(stringResource(R.string.note_gone))
             }
         }
@@ -355,22 +534,46 @@ private fun NotePromptCard(type: RoadNoteType, onAnswer: (Boolean) -> Unit, modi
 @Composable
 private fun UndoBanner(type: RoadNoteType, onUndo: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
-        color = MasarNavy,
-        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.inverseSurface,
+        shape = RoundedCornerShape(18.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 4.dp)) {
+            Icon(type.icon(), contentDescription = null, tint = type.color())
+            Spacer(Modifier.width(10.dp))
             Text(
                 stringResource(R.string.note_saved, stringResource(type.label())),
-                color = Color.White,
+                color = MaterialTheme.colorScheme.inverseOnSurface,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.undo), color = MaterialTheme.colorScheme.tertiary)
+                Text(stringResource(R.string.undo), color = MaterialTheme.colorScheme.inversePrimary)
             }
+        }
+    }
+}
+
+@Composable
+private fun ArrivalCard(state: NavigationState.Arrived, onFinish: () -> Unit, modifier: Modifier = Modifier) {
+    SheetSurface(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            IconBadge(
+                Icons.Rounded.CheckCircle,
+                size = 56.dp,
+                container = GuidanceColors.Positive,
+                content = Color.White,
+            )
+            Column {
+                Text(stringResource(R.string.arrived_title), style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    state.destination.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Button(onClick = onFinish, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Text(stringResource(R.string.arrived_done), style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -378,31 +581,4 @@ private fun UndoBanner(type: RoadNoteType, onUndo: () -> Unit, modifier: Modifie
 private const val REPORT_COLUMNS = 3
 private const val MS_PER_SECOND = 1000L
 private const val PRAYER_MARGIN_SECONDS = 15 * 60
-
-@Composable
-private fun ArrivalCard(state: NavigationState.Arrived, onFinish: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        shadowElevation = 8.dp,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                stringResource(R.string.arrived_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(state.destination.name, color = MaterialTheme.colorScheme.onSurface)
-            Button(onClick = onFinish, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(stringResource(R.string.arrived_done))
-            }
-        }
-    }
-}
+private const val THEN_MAX_GAP_METERS = 400.0

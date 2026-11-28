@@ -1,0 +1,250 @@
+package com.masar.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.masar.core.geo.GeoPoint
+import com.masar.core.geo.Polyline
+import com.masar.core.geo.RouteGeometry
+import com.masar.data.places.PlaceRanking
+import com.masar.data.places.Poi
+import com.masar.data.places.PoiCategory
+import com.masar.data.prefs.AppSettings
+import com.masar.data.routing.Maneuver
+import com.masar.data.routing.ManeuverType
+import com.masar.data.routing.Route
+import com.masar.data.routing.RouteOptions
+import com.masar.data.search.Place
+import com.masar.data.search.PlaceKind
+import com.masar.navigation.NavigationState
+import com.masar.navigation.RouteProgress
+import com.masar.ui.app.PlacesMode
+import com.masar.ui.app.Screen
+import com.masar.ui.app.SearchTarget
+import com.masar.ui.app.SearchUiState
+import com.masar.ui.home.HomeActions
+import com.masar.ui.home.HomeCards
+import com.masar.ui.home.HomeScreen
+import com.masar.ui.navigation.NavigationActions
+import com.masar.ui.navigation.NavigationScreen
+import com.masar.ui.places.PlacesScreen
+import com.masar.ui.preview.PreviewScreen
+import com.masar.ui.search.SearchScreen
+import com.masar.ui.settings.SettingsScreen
+import com.masar.ui.theme.MasarTheme
+import java.time.LocalDateTime
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Captures des écrans principaux (sans carte : remplacée par un fond neutre), pour relire le design
+ * sans téléphone. Lancées uniquement avec : ./gradlew testDebugUnitTest -Pmasar.screenshots=true
+ * --tests '*ScreenshotsTest*' ; images dans app/build/screenshots/.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+// Application vide : MapLibre (code natif) ne peut pas démarrer sur la JVM.
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi", application = android.app.Application::class)
+class ScreenshotsTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Before
+    fun onlyWhenRequested() = assumeTrue(System.getProperty("masar.screenshots") == "true")
+
+    private fun capture(name: String, content: @Composable () -> Unit) {
+        compose.setContent {
+            MasarTheme(darkTheme = false) {
+                Box(Modifier.fillMaxSize().background(Color(0xFFE9E4DA))) { content() }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    private val destination = Place.of(
+        "Tour Eiffel",
+        "5 Avenue Anatole France, 75007 Paris",
+        GeoPoint(48.858, 2.294),
+        PlaceKind.POI,
+    )
+
+    private val route: Route = run {
+        val points = (0..30).map { GeoPoint(48.85, 2.30 + it * 0.001) }
+        fun m(type: ManeuverType, index: Int, instruction: String, street: String?, exit: Int? = null) = Maneuver(
+            type, instruction, null, null, street, 0.0, 60.0, index, exit,
+        )
+        Route(
+            geometry = RouteGeometry(points),
+            maneuvers = listOf(
+                m(ManeuverType.DEPART, 0, "Roulez vers l'est", "Rue de Rivoli"),
+                m(ManeuverType.RIGHT, 10, "Tournez à droite sur Avenue de New York.", "Avenue de New York"),
+                m(ManeuverType.ROUNDABOUT, 13, "Au rond-point, prenez la 2e sortie.", null, exit = 2),
+                m(ManeuverType.DESTINATION, 30, "Vous êtes arrivé.", null),
+            ),
+            distanceMeters = 8400.0,
+            durationSeconds = 1260.0,
+            hasTolls = false,
+            hasHighways = true,
+            hasFerries = false,
+            encodedShape = Polyline.encode(points),
+        )
+    }
+
+    private val noop: () -> Unit = {}
+
+    @Test
+    fun home() = capture("01-accueil") {
+        HomeScreen(
+            hasLocationPermission = true,
+            locationEnabled = true,
+            waitingForFix = false,
+            onOpenLocationSettings = noop,
+            cards = HomeCards(nextPrayerLabel = "Asr à 15:42 · dans 1 h 12", hasParkedCar = true),
+            actions = HomeActions(noop, noop, noop, noop, noop, noop, noop, noop, noop),
+            onSearchClick = noop,
+            onHomeClick = noop,
+            onWorkClick = noop,
+            onHomeLongClick = noop,
+            onWorkLongClick = noop,
+            onRecenter = noop,
+            onRequestPermission = noop,
+        )
+    }
+
+    @Test
+    fun search() = capture("02-recherche") {
+        SearchScreen(
+            target = SearchTarget.DESTINATION,
+            state = SearchUiState(
+                query = "tour eif",
+                results = listOf(
+                    destination,
+                    Place.of("Tour Eiffel - Sommet", "Champ de Mars, Paris", GeoPoint(48.8584, 2.2945), PlaceKind.POI),
+                    Place.of("Rue de la Tour Eiffel", "92100 Boulogne", GeoPoint(48.83, 2.24), PlaceKind.STREET),
+                ),
+            ),
+            history = emptyList(),
+            userLocation = null,
+            onQueryChange = {},
+            onPlaceSelected = {},
+            onRemoveHistory = {},
+            onBack = noop,
+        )
+    }
+
+    @Test
+    fun preview() = capture("03-apercu") {
+        PreviewScreen(
+            state = Screen.Preview(
+                destination = destination,
+                routes = listOf(
+                    route,
+                    route.copy(durationSeconds = 1500.0, distanceMeters = 7900.0, hasHighways = false),
+                ),
+                isLoading = false,
+                countdown = 7,
+            ),
+            options = RouteOptions(avoidTolls = true),
+            onSelectRoute = {},
+            onOptionsChange = {},
+            onStart = noop,
+            onRetry = noop,
+            onBack = noop,
+            onInteraction = noop,
+        )
+    }
+
+    @Test
+    fun navigation() = capture("04-guidage") {
+        NavigationScreen(
+            state = NavigationState.Active(
+                destination = destination,
+                route = route,
+                progress = RouteProgress(
+                    position = GeoPoint(48.85, 2.305),
+                    bearingDegrees = 90f,
+                    shapeIndex = 5,
+                    nextManeuverIndex = 1,
+                    distanceToNextManeuverMeters = 350.0,
+                    remainingDistanceMeters = 6200.0,
+                    remainingSeconds = 980.0,
+                    speedKmh = 47,
+                    isOffRoute = false,
+                    hasArrived = false,
+                ),
+                speedLimitKmh = 50,
+                isOverSpeed = false,
+                isRerouting = false,
+                isMuted = false,
+                options = RouteOptions(),
+            ),
+            nextPrayer = null,
+            actions = NavigationActions(noop, noop, noop, noop, {}, noop, {}, noop, {}, {}),
+        )
+    }
+
+    @Test
+    fun places() = capture("05-lieux") {
+        val here = GeoPoint(48.85, 2.35)
+        val pois = listOf(
+            Poi(
+                1,
+                PoiCategory.PARKING,
+                "Parking Saemes Notre-Dame",
+                GeoPoint(48.852, 2.35),
+                mapOf(
+                    "fee" to "yes",
+                    "capacity" to "420",
+                ),
+            ),
+            Poi(2, PoiCategory.PARKING, "Parking de la Mairie", GeoPoint(48.855, 2.351), mapOf("fee" to "no")),
+            Poi(3, PoiCategory.PARKING, null, GeoPoint(48.857, 2.349), emptyMap()),
+        )
+        PlacesScreen(
+            state = Screen.Places(
+                mode = PlacesMode.AROUND_DESTINATION,
+                category = PoiCategory.PARKING,
+                reference = here,
+                results = PlaceRanking.around(pois, here, LocalDateTime.of(2026, 12, 2, 10, 0)),
+                isLoading = false,
+            ),
+            onCategory = {},
+            onParkingSort = {},
+            onToggleOpenOnly = noop,
+            onSelect = {},
+            onRetry = noop,
+            onBack = noop,
+        )
+    }
+
+    @Test
+    fun settings() = capture("06-reglages") {
+        SettingsScreen(
+            settings = AppSettings(),
+            voiceEnabled = true,
+            notesCount = 2,
+            crashLog = { "" },
+            onToggleVoice = noop,
+            onUpdate = {},
+            onEnableCalendar = noop,
+            onClearNotes = noop,
+            onExport = noop,
+            onClearAll = noop,
+            onShareCrashLog = {},
+            onBack = noop,
+        )
+    }
+}

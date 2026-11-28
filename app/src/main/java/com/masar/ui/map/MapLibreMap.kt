@@ -1,5 +1,8 @@
 package com.masar.ui.map
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.location.Location
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
@@ -16,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -33,6 +37,7 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -79,6 +84,8 @@ fun MasarMap(
     onUserMovedMap: () -> Unit = {},
     /** Incrémenté à chaque appui sur « Ma position » : force le recentrage, même déjà en mode suivi. */
     recenterRequest: Int = 0,
+    /** Guidage : la position est une flèche orientée dans le sens de la marche. */
+    navigationMode: Boolean = false,
     styleUrl: String = OPEN_FREE_MAP_STYLE,
 ) {
     val context = LocalContext.current
@@ -121,6 +128,7 @@ fun MasarMap(
                         }
                     }
                     map.setStyle(Style.Builder().fromUri(styleUrl)) { style ->
+                        style.addImage(ARROW_IMAGE, navigationArrow(resources.displayMetrics.density))
                         addLayers(style)
                         holder.attach(map, style)
                     }
@@ -144,8 +152,8 @@ fun MasarMap(
     LaunchedEffect(holder.ready, routes, selectedRoute, destination) {
         holder.style?.let { updateRoutes(it, routes, selectedRoute, destination) }
     }
-    LaunchedEffect(holder.ready, userLocation) {
-        holder.style?.let { updateUserLocation(it, userLocation) }
+    LaunchedEffect(holder.ready, userLocation, navigationMode) {
+        holder.style?.let { updateUserLocation(it, userLocation, navigationMode) }
     }
     LaunchedEffect(holder.ready, camera, routes, selectedRoute, paddingPx) {
         val map = holder.map ?: return@LaunchedEffect
@@ -228,6 +236,9 @@ private const val DESTINATION_SOURCE = "masar-destination"
 private const val USER_SOURCE = "masar-user"
 private const val PROPERTY_SELECTED = "selected"
 private const val PROPERTY_ACCURACY = "accuracy"
+private const val PROPERTY_BEARING = "bearing"
+private const val PROPERTY_NAVIGATION = "navigation"
+private const val ARROW_IMAGE = "masar-arrow"
 
 @Suppress("MagicNumber", "LongMethod") // Épaisseurs et couleurs du style de carte.
 private fun addLayers(style: Style) {
@@ -238,7 +249,7 @@ private fun addLayers(style: Style) {
     val selected = Expression.eq(Expression.get(PROPERTY_SELECTED), Expression.literal(true))
     style.addLayer(
         LineLayer("masar-routes-alternatives", ROUTES_SOURCE).withFilter(notSelected).withProperties(
-            PropertyFactory.lineColor("#9AA3B5"),
+            PropertyFactory.lineColor("#A9B4C8"),
             PropertyFactory.lineWidth(6f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -246,16 +257,16 @@ private fun addLayers(style: Style) {
     )
     style.addLayer(
         LineLayer("masar-routes-casing", ROUTES_SOURCE).withFilter(selected).withProperties(
-            PropertyFactory.lineColor("#8A3A1F"),
-            PropertyFactory.lineWidth(10f),
+            PropertyFactory.lineColor("#1B4F9C"),
+            PropertyFactory.lineWidth(12f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ),
     )
     style.addLayer(
         LineLayer("masar-routes-selected", ROUTES_SOURCE).withFilter(selected).withProperties(
-            PropertyFactory.lineColor("#E06A43"),
-            PropertyFactory.lineWidth(7f),
+            PropertyFactory.lineColor("#2F80ED"),
+            PropertyFactory.lineWidth(8f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ),
@@ -286,12 +297,25 @@ private fun addLayers(style: Style) {
             PropertyFactory.circleOpacity(0.15f),
         ),
     )
+    val navigating = Expression.eq(Expression.get(PROPERTY_NAVIGATION), Expression.literal(true))
+    val browsing = Expression.eq(Expression.get(PROPERTY_NAVIGATION), Expression.literal(false))
     style.addLayer(
-        CircleLayer("masar-user", USER_SOURCE).withProperties(
+        CircleLayer("masar-user", USER_SOURCE).withFilter(browsing).withProperties(
             PropertyFactory.circleRadius(9f),
             PropertyFactory.circleColor("#2F80ED"),
             PropertyFactory.circleStrokeColor("#FFFFFF"),
             PropertyFactory.circleStrokeWidth(3f),
+        ),
+    )
+    // Guidage : flèche orientée, posée à plat sur la carte inclinée.
+    style.addLayer(
+        SymbolLayer("masar-user-arrow", USER_SOURCE).withFilter(navigating).withProperties(
+            PropertyFactory.iconImage(ARROW_IMAGE),
+            PropertyFactory.iconRotate(Expression.get(PROPERTY_BEARING)),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+            PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
         ),
     )
 }
@@ -312,11 +336,13 @@ private fun updateRoutes(style: Style, routes: List<RouteGeometry>, selectedRout
         ?.setGeoJson(FeatureCollection.fromFeatures(destinationFeatures))
 }
 
-private fun updateUserLocation(style: Style, location: Location?) {
+private fun updateUserLocation(style: Style, location: Location?, navigationMode: Boolean) {
     val features = listOfNotNull(
         location?.let {
             Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)).apply {
-                addNumberProperty(PROPERTY_ACCURACY, if (it.hasAccuracy()) it.accuracy else 0f)
+                addNumberProperty(PROPERTY_ACCURACY, if (it.hasAccuracy() && !navigationMode) it.accuracy else 0f)
+                addNumberProperty(PROPERTY_BEARING, if (it.hasBearing()) it.bearing else 0f)
+                addBooleanProperty(PROPERTY_NAVIGATION, navigationMode)
             }
         },
     )
@@ -324,6 +350,33 @@ private fun updateUserLocation(style: Style, location: Location?) {
 }
 
 private fun Location.toLatLng() = LatLng(latitude, longitude)
+
+/** Flèche de navigation (dessinée une fois, ~2 Ko) : bleue, bord blanc, pointe vers le haut. */
+@Suppress("MagicNumber")
+private fun navigationArrow(density: Float): Bitmap {
+    val size = (ARROW_SIZE_DP * density).toInt()
+    val bitmap = createBitmap(size, size)
+    val canvas = Canvas(bitmap)
+    val path = android.graphics.Path().apply {
+        moveTo(size * 0.5f, size * 0.08f)
+        lineTo(size * 0.88f, size * 0.9f)
+        lineTo(size * 0.5f, size * 0.7f)
+        lineTo(size * 0.12f, size * 0.9f)
+        close()
+    }
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2F80ED.toInt() }
+    val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = size * 0.07f
+        strokeJoin = Paint.Join.ROUND
+    }
+    canvas.drawPath(path, fill)
+    canvas.drawPath(path, stroke)
+    return bitmap
+}
+
+private const val ARROW_SIZE_DP = 44
 
 private const val FOLLOW_ZOOM = 15.0
 private const val NAVIGATION_ZOOM = 16.5

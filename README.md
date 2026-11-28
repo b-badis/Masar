@@ -53,6 +53,7 @@ Prérequis : JDK 17 ou plus, Android SDK (platform 36).
 ./gradlew testDebugUnitTest             # tests unitaires
 ./gradlew connectedDebugAndroidTest     # tests sur téléphone / émulateur branché (avec détection de fuites)
 ./gradlew ktlintFormat                  # corriger automatiquement le style
+./gradlew testDebugUnitTest -Pmasar.screenshots=true --tests '*ScreenshotsTest*'  # captures des écrans (app/build/screenshots/)
 ```
 
 ## Pipeline GitHub Actions

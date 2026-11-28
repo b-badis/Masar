@@ -12,13 +12,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -43,12 +52,12 @@ import com.masar.data.search.Place
 import com.masar.ui.app.SearchTarget
 import com.masar.ui.app.SearchUiState
 import com.masar.ui.app.toGeoPoint
-import com.masar.ui.components.PlaceIcon
+import com.masar.ui.components.IconBadge
 import com.masar.ui.components.errorMessage
+import com.masar.ui.components.icon
 import com.masar.ui.format.Formatters
 import com.masar.ui.places.AROUND_CATEGORIES
 import com.masar.ui.places.label
-import com.masar.ui.places.symbol
 
 @Composable
 fun SearchScreen(
@@ -76,8 +85,8 @@ fun SearchScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.back))
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
             }
             Text(
                 text = stringResource(
@@ -95,6 +104,8 @@ fun SearchScreen(
             value = state.query,
             onValueChange = onQueryChange,
             placeholder = { Text(stringResource(R.string.search_field_hint)) },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            shape = RoundedCornerShape(28.dp),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             modifier = Modifier
@@ -109,13 +120,21 @@ fun SearchScreen(
             ) {
                 AssistChip(
                     onClick = onPickContact,
-                    label = { Text("👤 ${stringResource(R.string.search_contacts)}") },
+                    label = { Text(stringResource(R.string.search_contacts)) },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(18.dp))
+                    },
+                    shape = CircleShape,
                     modifier = Modifier.heightIn(min = 48.dp),
                 )
                 AROUND_CATEGORIES.forEach { category ->
                     AssistChip(
                         onClick = { onCategory(category) },
-                        label = { Text("${category.symbol()} ${stringResource(category.label())}") },
+                        label = { Text(stringResource(category.label())) },
+                        leadingIcon = {
+                            Icon(category.icon(), contentDescription = null, modifier = Modifier.size(18.dp))
+                        },
+                        shape = CircleShape,
                         modifier = Modifier.heightIn(min = 48.dp),
                     )
                 }
@@ -167,7 +186,7 @@ private fun PlaceList(
                     .clickable { onPlaceSelected(place) }
                     .padding(vertical = 8.dp),
             ) {
-                PlaceIcon(place.kind)
+                IconBadge(place.kind.icon())
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         place.name,
