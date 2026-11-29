@@ -111,6 +111,7 @@ fun MasarApp(viewModel: MainViewModel) {
     val mosqueSchedules by viewModel.mosqueSchedules.collectAsStateWithLifecycle()
     val poiLabel = rememberPoiPriceLabel(settings.fuelType)
     val favoriteEtas by viewModel.favoriteEtas.collectAsStateWithLifecycle()
+    val launchSuggestion by viewModel.launchSuggestion.collectAsStateWithLifecycle()
     // Le widget d'écran d'accueil reprend les derniers temps de trajet calculés.
     LaunchedEffect(favoriteEtas) {
         val (homeSeconds, workSeconds) = favoriteEtas
@@ -277,6 +278,16 @@ fun MasarApp(viewModel: MainViewModel) {
                     )
                 },
                 cards = HomeCards(
+                    suggestion = launchSuggestion?.let { (place, eta) ->
+                        listOfNotNull(
+                            when (place) {
+                                viewModel.home.value -> stringResource(R.string.shortcut_home)
+                                viewModel.work.value -> stringResource(R.string.shortcut_work)
+                                else -> place.name
+                            },
+                            eta?.let { Formatters.duration(context, it) },
+                        ).joinToString(" · ")
+                    },
                     homeEta = favoriteEtas.first?.let { Formatters.duration(context, it) },
                     workEta = favoriteEtas.second?.let { Formatters.duration(context, it) },
                     nextPrayerLabel = prayer?.next?.let { next ->
@@ -315,6 +326,8 @@ fun MasarApp(viewModel: MainViewModel) {
                     onEmergency = viewModel::emergency,
                     onSettings = viewModel::openSettings,
                     onLayers = { showLayers = true },
+                    onSuggestion = viewModel::acceptSuggestion,
+                    onDismissSuggestion = viewModel::dismissSuggestion,
                 ),
                 onSearchClick = { viewModel.openSearch() },
                 onHomeClick = { viewModel.onShortcut(SearchTarget.HOME) },

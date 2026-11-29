@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.LocationSearching
 import androidx.compose.material.icons.rounded.Mosque
+import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Work
@@ -59,6 +60,8 @@ data class HomeCards(
     /** Temps de trajet actuel vers Maison / Travail (« 18 min »), si connu. */
     val homeEta: String? = null,
     val workEta: String? = null,
+    /** « Travail · 22 min » : là où je vais d'habitude à cette heure-ci. */
+    val suggestion: String? = null,
 )
 
 /** Actions de l'accueil (hors raccourcis de l'en-tête). */
@@ -73,6 +76,8 @@ data class HomeActions(
     val onEmergency: () -> Unit,
     val onSettings: () -> Unit,
     val onLayers: () -> Unit = {},
+    val onSuggestion: () -> Unit = {},
+    val onDismissSuggestion: () -> Unit = {},
 )
 
 /**
@@ -152,6 +157,15 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.weight(1f))
                 MyLocationButton(onClick = onRecenter)
+            }
+            cards.suggestion?.let { text ->
+                InfoCard(
+                    icon = Icons.Rounded.Navigation,
+                    text = text,
+                    action = stringResource(R.string.go),
+                    onAction = actions.onSuggestion,
+                    onDismiss = actions.onDismissSuggestion,
+                )
             }
             cards.clipboardAddress?.let { address ->
                 InfoCard(

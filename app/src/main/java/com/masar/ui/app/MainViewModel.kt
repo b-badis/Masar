@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
@@ -388,11 +389,26 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             _search.value = _search.value.copy(results = emptyList(), isLoading = false, error = null)
             return
         }
-        _search.value = _search.value.copy(isLoading = true, error = null)
+        // Mes lieux d'abord, tout de suite et sans réseau ; puis les résultats des services, sans doublon.
+        val counts = container.trips.trips.value.groupingBy { it.destination }.eachCount()
+        val mine = com.masar.data.search.LocalMatcher.match(
+            query,
+            listOfNotNull(prefs.home.value, prefs.work.value) + prefs.history.value,
+            counts,
+        )
+        _search.value = _search.value.copy(results = mine, isLoading = true, error = null)
         val near = userLocation.value?.toGeoPoint()
         when (val result = container.search.search(query, near)) {
-            is Outcome.Success -> _search.value = _search.value.copy(results = result.value, isLoading = false)
-            is Outcome.Failure -> _search.value = _search.value.copy(isLoading = false, error = result.error)
+            is Outcome.Success -> _search.value = _search.value.copy(
+                results = mine + result.value.filterNot { remote ->
+                    mine.any { com.masar.core.geo.GeoMath.distanceMeters(it.location, remote.location) < SAME_PLACE_M }
+                },
+                isLoading = false,
+            )
+            is Outcome.Failure -> _search.value = _search.value.copy(
+                isLoading = false,
+                error = result.error.takeIf { mine.isEmpty() },
+            )
         }
     }
 
@@ -564,7 +580,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun startNavigation() {
         val preview = _screen.value as? Screen.Preview ?: return
         val route = preview.routes.getOrNull(preview.selected) ?: return
-        tripMeter.start(preview.destination.name)
+        tripMeter.start(preview.destination.name, preview.destination.location)
         countdownJob?.cancel()
         engine.start(
             destination = preview.destination,
@@ -632,11 +648,21 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val prayerStop: StateFlow<PrayerStopSuggestion?> = _prayerStop.asStateFlow()
 
     init {
+        resumeInterruptedTrip()
         viewModelScope.launch {
             var previous: NavigationState = NavigationState.Idle
             engine.state.collect { state ->
                 tripMeter.onState(state)
+                val active = state as? NavigationState.Active
+                val was = previous as? NavigationState.Active
+                val tripChanged = was?.destination != active?.destination || was?.stop != active?.stop
+                if (active != null && tripChanged) {
+                    container.activeTrips.save(
+                        com.masar.data.trips.ActiveTrip(active.destination, active.stop, System.currentTimeMillis()),
+                    )
+                }
                 if (previous is NavigationState.Active && state !is NavigationState.Active) {
+                    container.activeTrips.clear()
                     tripMeter.finish()?.let { container.trips.add(it) }
                     _prayerStop.value = null
                     prayerAdvisor.reset()
@@ -655,6 +681,82 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 delay(PRAYER_CHECK_MS)
             }
         }
+    }
+
+    /**
+     * Reprise du guidage (appli fermée en route : appel, redémarrage) : même destination et même étape,
+     * nouvel itinéraire depuis ma position.
+     */
+    private fun resumeInterruptedTrip() {
+        val trip = container.activeTrips.recent() ?: return
+        if (engine.state.value !is NavigationState.Idle) return
+        viewModelScope.launch {
+            val here = kotlinx.coroutines.withTimeoutOrNull(RESUME_LOCATION_TIMEOUT_MS) {
+                userLocation.first { it != null }
+            }?.toGeoPoint() ?: return@launch
+            if (com.masar.core.geo.GeoMath.distanceMeters(here, trip.destination.location) < RESUME_MIN_DISTANCE_M) {
+                container.activeTrips.clear()
+                return@launch
+            }
+            val options = routeOptions.value
+            val result = container.routing.routes(
+                here,
+                trip.destination.location,
+                options,
+                via = listOfNotNull(trip.stop?.location),
+            )
+            val route = (result as? Outcome.Success)?.value?.firstOrNull() ?: return@launch
+            if (engine.state.value !is NavigationState.Idle) return@launch
+            tripMeter.start(trip.destination.name, trip.destination.location)
+            engine.start(trip.destination, route, options, muted = !voiceEnabled.value)
+            trip.stop?.let(engine::addStop)
+            container.startNavigationService()
+            _screen.value = Screen.Navigation
+        }
+    }
+
+    // --- Suggestion à l'ouverture et recherche dans mes lieux (A) --------------------------------
+
+    private val suggestionDismissed = MutableStateFlow(false)
+
+    /** « Travail · 22 min » sur l'accueil, d'après mes habitudes ; null si rien à proposer. */
+    val launchSuggestion: StateFlow<Pair<Place, Double?>?> = combine(
+        combine(screen.map { it is Screen.Home }.distinctUntilChanged(), suggestionDismissed) { home, dismissed ->
+            home &&
+                !dismissed
+        },
+        userLocation.map {
+            it?.toGeoPoint()?.let { p -> GeoPoint(round2(p.latitude), round2(p.longitude)) }
+        }.distinctUntilChanged(),
+        combine(prefs.home, prefs.work, container.trips.trips) { h, w, t -> Triple(h, w, t) },
+        tenMinuteTicker(),
+    ) { show, here, (home, work, trips), _ ->
+        if (show) {
+            com.masar.data.trips.LaunchSuggester.suggest(java.time.ZonedDateTime.now(), trips, home, work, here)?.let {
+                it to
+                    here
+            }
+        } else {
+            null
+        }
+    }
+        .distinctUntilChanged()
+        .mapLatest { input ->
+            val (place, here) = input ?: return@mapLatest null
+            val eta = here?.let {
+                (container.routing.routes(it, place.location, routeOptions.value, alternatives = 0) as? Outcome.Success)
+                    ?.value?.firstOrNull()?.durationSeconds
+            }
+            place to eta
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun acceptSuggestion() {
+        launchSuggestion.value?.first?.let { showPreview(it) }
+    }
+
+    fun dismissSuggestion() {
+        suggestionDismissed.value = true
     }
 
     /** « Autres itinéraires » pendant le guidage : null fermé, liste vide en cours de calcul. */
@@ -958,6 +1060,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val ETA_REFRESH_MS = 600_000L
+        const val RESUME_LOCATION_TIMEOUT_MS = 20_000L
+        const val RESUME_MIN_DISTANCE_M = 200.0
+        const val SAME_PLACE_M = 60.0
         const val PRAYER_CHECK_MS = 60_000L
         const val ETA_GRID = 100.0 // ~1 km
         const val MIN_ETA_DISTANCE_M = 300.0

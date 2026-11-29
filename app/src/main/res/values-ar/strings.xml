@@ -329,4 +329,9 @@
     <string name="navigation_route_faster">أسرع بـ %1$d د</string>
     <string name="navigation_route_same">نفس المدة</string>
     <string name="navigation_route_tolls">رسوم</string>
+    <string name="shortcut_go_home">العودة إلى المنزل</string>
+    <string name="shortcut_go_work">الذهاب إلى العمل</string>
+    <string name="shortcut_fuel">محطات</string>
+    <string name="shortcut_fuel_long">محطات قريبة</string>
+    <string name="shortcut_car_long">العثور على سيارتي</string>
 </resources>

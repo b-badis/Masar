@@ -57,6 +57,7 @@ class AppContainer(context: Context) {
     val beacons = BeaconStore(appContext, io)
     val mosqueTimes = MosqueTimesStore(appContext, io)
     val trips = TripLogStore(appContext, io)
+    val activeTrips = com.masar.data.trips.ActiveTripStore(appContext)
     private val beaconScanner = BeaconScanner(appContext)
 
     val search = SearchRepository(

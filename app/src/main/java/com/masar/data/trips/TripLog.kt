@@ -26,6 +26,9 @@ data class TripRecord(
     val durationSeconds: Long,
     val distanceMeters: Double,
     val destination: String,
+    /** Position de la destination (absente des trajets enregistrés avant cette version). */
+    val lat: Double? = null,
+    val lon: Double? = null,
 ) {
     val start: Instant get() = Instant.ofEpochMilli(startEpochMs)
 }
@@ -90,14 +93,16 @@ fun List<TripRecord>.monthSummary(month: YearMonth, zone: ZoneId = ZoneId.system
 class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
     private var startMs = 0L
     private var destination = ""
+    private var destinationPoint: com.masar.core.geo.GeoPoint? = null
     private var traveled = 0.0
     private var lastRouteLength = -1.0
     private var lastAlong = 0.0
     private var active = false
 
-    fun start(destinationName: String) {
+    fun start(destinationName: String, point: com.masar.core.geo.GeoPoint? = null) {
         startMs = clock()
         destination = destinationName
+        destinationPoint = point
         traveled = 0.0
         lastRouteLength = -1.0
         lastAlong = 0.0
@@ -123,7 +128,15 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
         if (!active) return null
         active = false
         val duration = (clock() - startMs) / MS_PER_SECOND
-        return TripRecord(startMs, duration, traveled, destination).takeIf { traveled >= MIN_TRIP_M }
+        return TripRecord(
+            startMs,
+            duration,
+            traveled,
+            destination,
+            destinationPoint?.latitude,
+            destinationPoint?.longitude,
+        )
+            .takeIf { traveled >= MIN_TRIP_M }
     }
 
     private companion object {

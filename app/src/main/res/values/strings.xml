@@ -324,4 +324,9 @@
     <string name="navigation_route_faster">%1$d min de moins</string>
     <string name="navigation_route_same">même durée</string>
     <string name="navigation_route_tolls">péages</string>
+    <string name="shortcut_go_home">Rentrer à la maison</string>
+    <string name="shortcut_go_work">Aller au travail</string>
+    <string name="shortcut_fuel">Stations</string>
+    <string name="shortcut_fuel_long">Stations autour de moi</string>
+    <string name="shortcut_car_long">Retrouver ma voiture</string>
 </resources>

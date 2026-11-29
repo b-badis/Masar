@@ -313,4 +313,9 @@
     <string name="navigation_route_faster">%1$d min faster</string>
     <string name="navigation_route_same">same time</string>
     <string name="navigation_route_tolls">tolls</string>
+    <string name="shortcut_go_home">Go home</string>
+    <string name="shortcut_go_work">Go to work</string>
+    <string name="shortcut_fuel">Fuel</string>
+    <string name="shortcut_fuel_long">Fuel stations nearby</string>
+    <string name="shortcut_car_long">Find my car</string>
 </resources>
