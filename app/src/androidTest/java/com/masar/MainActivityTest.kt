@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -66,8 +67,10 @@ class MainActivityTest {
     fun settingsScreenOpensAndCloses() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         composeRule.onNodeWithTag("open_settings").performClick()
-        composeRule.onNodeWithText(context.getString(R.string.settings_voice)).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+        // Réglages en groupes repliables : ouvrir « Guidage » pour voir la voix.
+        composeRule.onNodeWithText(context.getString(R.string.settings_group_guidance)).performScrollTo().performClick()
+        composeRule.onNodeWithText(context.getString(R.string.settings_voice)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.back)).performScrollTo().performClick()
         composeRule.onNodeWithTag("search_bar").assertIsDisplayed()
     }
 
