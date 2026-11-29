@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -78,10 +79,18 @@ fun NavigationScreen(
     actions: NavigationActions,
     modifier: Modifier = Modifier,
     radarLabel: Boolean = true,
+    onEnableBluetooth: (() -> Unit)? = null,
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         when (state) {
-            is NavigationState.Active -> ActiveGuidance(state, speedDisplay, nextPrayer, actions, radarLabel)
+            is NavigationState.Active -> ActiveGuidance(
+                state,
+                speedDisplay,
+                nextPrayer,
+                actions,
+                radarLabel,
+                onEnableBluetooth,
+            )
             is NavigationState.Arrived -> ArrivalCard(state, actions.onFinish, Modifier.align(Alignment.BottomCenter))
             NavigationState.Idle -> Unit
         }
@@ -109,6 +118,7 @@ private fun ActiveGuidance(
     nextPrayer: NextPrayer?,
     actions: NavigationActions,
     radarLabel: Boolean,
+    onEnableBluetooth: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
@@ -171,6 +181,7 @@ private fun ActiveGuidance(
                 NotePromptCard(it.type, actions.onNoteAnswer, Modifier.padding(horizontal = 12.dp))
             }
             state.lastReported?.let { UndoBanner(it.type, actions.onUndoReport, Modifier.padding(horizontal = 12.dp)) }
+            onEnableBluetooth?.let { BluetoothBanner(it, Modifier.padding(horizontal = 12.dp)) }
             Row(
                 verticalAlignment = Alignment.Bottom,
                 modifier = Modifier
@@ -501,6 +512,30 @@ private fun UndoBanner(type: RoadNoteType, onUndo: () -> Unit, modifier: Modifie
             )
             TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.undo), color = MaterialTheme.colorScheme.inversePrimary)
+            }
+        }
+    }
+}
+
+/** Tunnel sur le trajet et Bluetooth éteint : les balises ne peuvent pas aider à suivre la position. */
+@Composable
+private fun BluetoothBanner(onEnable: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.inverseSurface,
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 4.dp)) {
+            Icon(Icons.Rounded.Bluetooth, contentDescription = null, tint = MaterialTheme.colorScheme.inversePrimary)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                stringResource(R.string.tunnel_bluetooth_off),
+                color = MaterialTheme.colorScheme.inverseOnSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).padding(vertical = 10.dp),
+            )
+            TextButton(onClick = onEnable, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.tunnel_bluetooth_enable), color = MaterialTheme.colorScheme.inversePrimary)
             }
         }
     }

@@ -236,4 +236,6 @@
     <string name="street_parking_indicative">سعر تقريبي للزوار: تحقّق من العدّاد.</string>
     <string name="offline_import">استيراد ملف حزمة</string>
     <string name="offline_import_hint">أو نزّل ملف pack-….json.gz من صفحة GitHub ثم استورده هنا.</string>
+    <string name="tunnel_bluetooth_off">نفق على الطريق: شغّل البلوتوث لتحديد موقعك بدقة أكبر.</string>
+    <string name="tunnel_bluetooth_enable">تشغيل</string>
 </resources>

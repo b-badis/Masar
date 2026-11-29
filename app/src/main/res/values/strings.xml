@@ -235,4 +235,6 @@
     <string name="street_parking_indicative">Tarif visiteur indicatif : vérifiez sur l\'horodateur.</string>
     <string name="offline_import">Importer un fichier de pack</string>
     <string name="offline_import_hint">Sinon : téléchargez le fichier pack-….json.gz depuis la page GitHub « Données hors ligne » puis importez-le ici.</string>
+    <string name="tunnel_bluetooth_off">Tunnel sur le trajet : allumez le Bluetooth pour mieux suivre votre position.</string>
+    <string name="tunnel_bluetooth_enable">Activer</string>
 </resources>

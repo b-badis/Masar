@@ -56,6 +56,7 @@ import com.masar.ui.map.MapCamera
 import com.masar.ui.map.MasarMap
 import com.masar.ui.navigation.NavigationActions
 import com.masar.ui.navigation.NavigationScreen
+import com.masar.ui.navigation.rememberTunnelBluetooth
 import com.masar.ui.places.PlacesScreen
 import com.masar.ui.places.label
 import com.masar.ui.prayer.PrayerScreen
@@ -124,6 +125,16 @@ fun MasarApp(viewModel: MainViewModel) {
     val contactLauncher = rememberLauncherForActivityResult(PickPostalAddress()) { uri ->
         uri?.let(viewModel::onContactPicked)
     }
+    // Au début du guidage (bouton ou départ automatique) : notification du guidage en arrière-plan.
+    val navigationStarted = screen is Screen.Navigation
+    LaunchedEffect(navigationStarted) {
+        val missing = navigationPermissions().filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (navigationStarted && missing.isNotEmpty()) navigationPermissionsLauncher.launch(missing.toTypedArray())
+    }
+    val tunnelBluetooth = rememberTunnelBluetooth(navigation, settings.tunnelBeaconsEnabled)
+
     val requestLocation = {
         locationLauncher.launch(
             arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
@@ -294,14 +305,7 @@ fun MasarApp(viewModel: MainViewModel) {
                 options = options,
                 onSelectRoute = viewModel::selectRoute,
                 onOptionsChange = viewModel::setRouteOptions,
-                onStart = {
-                    // Notifications (guidage en arrière-plan) et Bluetooth (balises des tunnels), une seule fois.
-                    val missing = navigationPermissions(settings.tunnelBeaconsEnabled).filter {
-                        ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
-                    }
-                    if (missing.isNotEmpty()) navigationPermissionsLauncher.launch(missing.toTypedArray())
-                    viewModel.startNavigation()
-                },
+                onStart = viewModel::startNavigation,
                 onRetry = viewModel::retryRoutes,
                 onBack = { viewModel.back() },
                 onInteraction = viewModel::cancelCountdown,
@@ -312,6 +316,7 @@ fun MasarApp(viewModel: MainViewModel) {
                 state = navigation,
                 speedDisplay = settings.speedDisplay,
                 radarLabel = settings.zoneLabel == ZoneLabel.RADAR,
+                onEnableBluetooth = tunnelBluetooth,
                 nextPrayer = prayer?.next,
                 actions = NavigationActions(
                     onRecenter = onMyLocation,
@@ -437,9 +442,8 @@ private fun untilText(time: ZonedDateTime): String {
     }
 }
 
-private fun navigationPermissions(beacons: Boolean): List<String> = buildList {
+private fun navigationPermissions(): List<String> = buildList {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-    if (beacons && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(Manifest.permission.BLUETOOTH_SCAN)
 }
 
 /** Lit le presse-papiers (appli au premier plan uniquement) et garde le texte s'il ressemble à une adresse. */
