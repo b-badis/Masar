@@ -179,10 +179,17 @@ private fun PoiRow(ranked: RankedPoi, mode: PlacesMode, onClick: () -> Unit) {
             null -> poi.openingHours?.let { add(it) }
         }
         if (poi.category == PoiCategory.PARKING) {
-            when (poi.isFree) {
-                true -> add(stringResource(R.string.parking_free))
-                false -> add(stringResource(R.string.parking_paid))
-                null -> add(stringResource(R.string.parking_price_unknown))
+            val hourly = poi.hourlyPrice
+            when {
+                hourly != null -> add(
+                    stringResource(
+                        R.string.parking_hourly,
+                        java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }.format(hourly),
+                    ),
+                )
+                poi.isFree == true -> add(stringResource(R.string.parking_free))
+                poi.isFree == false -> add(stringResource(R.string.parking_paid))
+                else -> add(stringResource(R.string.parking_price_unknown))
             }
             poi.capacity?.let { add(stringResource(R.string.parking_capacity, it)) }
             poi.maxHeight?.let { add(stringResource(R.string.parking_max_height, it)) }

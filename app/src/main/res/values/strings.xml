@@ -237,4 +237,9 @@
     <string name="offline_import_hint">Sinon : téléchargez le fichier pack-….json.gz depuis la page GitHub « Données hors ligne » puis importez-le ici.</string>
     <string name="tunnel_bluetooth_off">Tunnel sur le trajet : allumez le Bluetooth pour mieux suivre votre position.</string>
     <string name="tunnel_bluetooth_enable">Activer</string>
+    <string name="preview_park_title">Se garer</string>
+    <string name="preview_park_all">Tout voir</string>
+    <string name="preview_park_go">Aller à ce parking</string>
+    <string name="parking_hourly">%1$s €/h</string>
+    <string name="parking_unnamed">Parking</string>
 </resources>

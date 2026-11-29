@@ -86,3 +86,14 @@ class PlacesTest {
         assertTrue(p.hasWheelchairAccess)
     }
 }
+
+class PriceParserTest {
+    @org.junit.Test
+    fun `common osm charge formats are read`() {
+        org.junit.Assert.assertEquals(2.4, PriceParser.eurosPerHour("2.40 EUR/hour")!!, 1e-9)
+        org.junit.Assert.assertEquals(3.0, PriceParser.eurosPerHour("3 €/h")!!, 1e-9)
+        org.junit.Assert.assertEquals(1.5, PriceParser.eurosPerHour("EUR 1,50/h")!!, 1e-9)
+        org.junit.Assert.assertNull(PriceParser.eurosPerHour("yes"))
+        org.junit.Assert.assertNull(PriceParser.eurosPerHour(null))
+    }
+}

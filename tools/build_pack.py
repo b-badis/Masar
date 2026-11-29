@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 import osmium
 
 KEEP_TAGS = (
-    "name", "brand", "operator", "opening_hours", "fee", "capacity", "maxheight", "parking",
+    "name", "brand", "operator", "opening_hours", "fee", "charge", "capacity", "maxheight", "parking",
     "emergency", "wheelchair", "addr:housenumber", "addr:street", "addr:city", "socket:type2",
 )
 COORD_DIGITS = 5

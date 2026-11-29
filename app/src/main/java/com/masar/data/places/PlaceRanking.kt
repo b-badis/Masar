@@ -101,11 +101,16 @@ object PlaceRanking {
     private const val UNKNOWN_SCORE = 0.5
     private const val PAID_SCORE = 1.0
     private const val UNKNOWN_PRICE_SCORE = 0.6
+    private const val EXPENSIVE_EUROS_PER_HOUR = 6.0
 
-    private fun priceScore(poi: Poi): Double = when (poi.isFree) {
-        true -> 0.0
-        false -> PAID_SCORE
-        null -> UNKNOWN_PRICE_SCORE
+    /** 0 = gratuit, 1 = payant (ou 6 €/h et plus) ; un tarif horaire connu affine le classement. */
+    private fun priceScore(poi: Poi): Double {
+        poi.hourlyPrice?.let { return (it / EXPENSIVE_EUROS_PER_HOUR).coerceIn(0.0, PAID_SCORE) }
+        return when (poi.isFree) {
+            true -> 0.0
+            false -> PAID_SCORE
+            null -> UNKNOWN_PRICE_SCORE
+        }
     }
 }
 

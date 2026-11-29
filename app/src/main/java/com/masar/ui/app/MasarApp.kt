@@ -310,6 +310,7 @@ fun MasarApp(viewModel: MainViewModel) {
                 onBack = { viewModel.back() },
                 onInteraction = viewModel::cancelCountdown,
                 onParking = { viewModel.openPlaces(PlacesMode.AROUND_DESTINATION, PoiCategory.PARKING) },
+                onParkAt = viewModel::parkAt,
                 onMyLocation = onMyLocation,
             )
             Screen.Navigation -> NavigationScreen(

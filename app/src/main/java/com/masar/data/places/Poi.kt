@@ -37,9 +37,25 @@ data class Poi(
         else -> null
     }
 
+    /** Tarif horaire en euros quand OpenStreetMap le donne (« charge=2.40 EUR/hour », « 3 €/h »…). */
+    val hourlyPrice: Double? get() = PriceParser.eurosPerHour(tags["charge"])
+
     val capacity: Int? get() = tags["capacity"]?.toIntOrNull()
     val maxHeight: String? get() = tags["maxheight"]
     val parkingType: String? get() = tags["parking"]
     val hasWheelchairAccess: Boolean get() = tags["wheelchair"] == "yes" ||
         tags["capacity:disabled"]?.let { it != "0" && it != "no" } == true
+}
+
+/** Lecture des tarifs OSM les plus courants ; null si le format n'est pas reconnu (tarifs par paliers…). */
+object PriceParser {
+    private val pattern = Regex(
+        """(?:(?:EUR|€)\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:EUR|€|TND|DT)?\s*/\s*(?:h|hr|hour|heure)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun eurosPerHour(charge: String?): Double? {
+        val text = charge ?: return null
+        return pattern.find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+    }
 }

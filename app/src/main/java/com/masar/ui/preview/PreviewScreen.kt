@@ -1,6 +1,7 @@
 package com.masar.ui.preview
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,8 +17,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.DirectionsBoat
 import androidx.compose.material.icons.rounded.LocalParking
@@ -36,6 +39,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +78,7 @@ fun PreviewScreen(
     modifier: Modifier = Modifier,
     onParking: () -> Unit = {},
     onMyLocation: () -> Unit = {},
+    onParkAt: (com.masar.data.places.Poi) -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         DestinationHeader(state, onBack, Modifier.align(Alignment.TopCenter))
@@ -95,13 +100,21 @@ fun PreviewScreen(
                 .fillMaxWidth()
                 .heightIn(max = PreviewPanelHeight),
         ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
                 when {
                     state.isLoading -> LoadingBlock()
                     state.error != null -> ErrorBlock(state.error, onRetry)
                     else -> RoutesBlock(state, onSelectRoute, onStart)
                 }
-                state.streetParking?.let { StreetParkingLine(it) }
+                if (state.streetParking != null || state.nearbyParkings.isNotEmpty()) {
+                    ParkingSuggestions(state, onParkAt = {
+                        onInteraction()
+                        onParkAt(it)
+                    }, onSeeAll = onParking)
+                }
                 if (state.mode == TravelMode.CAR) {
                     OptionsRow(options = options, onParking = onParking, onChange = {
                         onInteraction()
@@ -323,6 +336,77 @@ private fun OptionChip(label: String, icon: ImageVector, selected: Boolean, onCl
         modifier = Modifier.heightIn(min = 48.dp),
     )
 }
+
+/** « Se garer » : parkings recommandés à distance de marche et stationnement en rue (FEATURES O1). */
+@Composable
+private fun ParkingSuggestions(
+    state: Screen.Preview,
+    onParkAt: (com.masar.data.places.Poi) -> Unit,
+    onSeeAll: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.preview_park_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (state.nearbyParkings.isNotEmpty()) {
+                TextButton(onClick = onSeeAll) { Text(stringResource(R.string.preview_park_all)) }
+            }
+        }
+        state.streetParking?.let { StreetParkingLine(it) }
+        state.nearbyParkings.forEach { ParkingSuggestionRow(it, onClick = { onParkAt(it.poi) }) }
+    }
+}
+
+@Composable
+private fun ParkingSuggestionRow(ranked: com.masar.data.places.RankedPoi, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val poi = ranked.poi
+    val format = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }
+    val price = when {
+        poi.hourlyPrice != null -> stringResource(R.string.parking_hourly, format.format(poi.hourlyPrice))
+        poi.isFree == true -> stringResource(R.string.parking_free)
+        poi.isFree == false -> stringResource(R.string.parking_paid)
+        else -> null
+    }
+    val details = listOfNotNull(
+        stringResource(
+            R.string.places_walk,
+            Formatters.duration(context, ranked.distanceMeters * WALK_SECONDS_PER_METER),
+        ),
+        price,
+        poi.capacity?.let { stringResource(R.string.parking_capacity, it) },
+    ).joinToString(" · ")
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onClick),
+    ) {
+        IconBadge(Icons.Rounded.LocalParking, size = 36.dp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                poi.name ?: poi.brand ?: stringResource(R.string.parking_unnamed),
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                details,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = stringResource(R.string.preview_park_go))
+    }
+}
+
+/** Marche ~4,5 km/h, en tenant compte des détours (la ligne droite sous-estime). */
+private const val WALK_SECONDS_PER_METER = 0.8 * 1.3
 
 /** Stationnement en rue à destination : zone et tarif, et la zone voisine moins chère (pack hors ligne). */
 @Composable

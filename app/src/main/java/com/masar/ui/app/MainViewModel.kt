@@ -83,6 +83,8 @@ sealed interface Screen {
         val startImmediately: Boolean = false,
         /** Stationnement en rue à destination (pack hors ligne) : zone, tarif, zone voisine moins chère. */
         val streetParking: StreetParkingInfo? = null,
+        /** Parkings recommandés près de la destination (temps de marche, prix), affichés dans l'aperçu. */
+        val nearbyParkings: List<RankedPoi> = emptyList(),
     ) : Screen
 
     data object Navigation : Screen
@@ -359,7 +361,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     // --- Aperçu d'itinéraire ----------------------------------------------------------------------
 
-    private fun showPreview(destination: Place, mode: TravelMode = TravelMode.CAR, startImmediately: Boolean = false) {
+    private fun showPreview(
+        destination: Place,
+        mode: TravelMode = TravelMode.CAR,
+        startImmediately: Boolean = false,
+        suggestParkings: Boolean = true,
+    ) {
         _screen.value = Screen.Preview(destination, mode = mode, startImmediately = startImmediately)
         loadRoutes()
         if (mode == TravelMode.CAR) {
@@ -367,7 +374,34 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 val info = container.offlinePacks.packFor(destination.location)?.streetParking(destination.location)
                 updatePreview { if (it.destination == destination) it.copy(streetParking = info) else it }
             }
+            if (suggestParkings && !startImmediately) loadNearbyParkings(destination)
         }
+    }
+
+    /** Les 3 meilleurs parkings à distance de marche de la destination ; rien en cas d'échec (bonus discret). */
+    private fun loadNearbyParkings(destination: Place) {
+        viewModelScope.launch {
+            val result = container.places.around(PoiCategory.PARKING, destination.location, NEARBY_PARKING_RADIUS_M)
+            val ranked = (result as? Outcome.Success)?.value
+                ?.let { PlaceRanking.around(it, destination.location, LocalDateTime.now()) }
+                ?.let { PlaceRanking.parkings(it, ParkingSort.RECOMMENDED) }
+                ?.take(NEARBY_PARKING_COUNT)
+                .orEmpty()
+            updatePreview { if (it.destination == destination) it.copy(nearbyParkings = ranked) else it }
+        }
+    }
+
+    /** Toucher un parking proposé dans l'aperçu : on y va directement. */
+    fun parkAt(poi: Poi) {
+        showPreview(
+            Place.of(
+                name = poi.name ?: poi.brand ?: "",
+                address = listOfNotNull(poi.tags["addr:street"], poi.tags["addr:city"]).joinToString(", "),
+                location = poi.location,
+                kind = PlaceKind.POI,
+            ),
+            suggestParkings = false,
+        )
     }
 
     fun retryRoutes() = loadRoutes()
@@ -536,7 +570,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             engine.addStop(place)
             _screen.value = Screen.Navigation
         } else {
-            showPreview(place)
+            showPreview(place, suggestParkings = poi.category != PoiCategory.PARKING)
         }
     }
 
@@ -689,6 +723,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         const val MOVING_MPS = 2f
         const val AROUND_RADIUS_M = 3_000
         const val PARKING_RADIUS_M = 800
+        const val NEARBY_PARKING_RADIUS_M = 600
+        const val NEARBY_PARKING_COUNT = 3
         const val EMERGENCY_RADIUS_M = 30_000
         const val ALONG_ROUTE_RADIUS_M = 2_000
         const val ALONG_ROUTE_LOOKAHEAD_M = 40_000.0

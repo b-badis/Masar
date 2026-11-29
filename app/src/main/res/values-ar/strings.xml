@@ -238,4 +238,9 @@
     <string name="offline_import_hint">أو نزّل ملف pack-….json.gz من صفحة GitHub ثم استورده هنا.</string>
     <string name="tunnel_bluetooth_off">نفق على الطريق: شغّل البلوتوث لتحديد موقعك بدقة أكبر.</string>
     <string name="tunnel_bluetooth_enable">تشغيل</string>
+    <string name="preview_park_title">الوقوف</string>
+    <string name="preview_park_all">عرض الكل</string>
+    <string name="preview_park_go">الذهاب إلى هذا الموقف</string>
+    <string name="parking_hourly">%1$s €/س</string>
+    <string name="parking_unnamed">موقف سيارات</string>
 </resources>

@@ -230,4 +230,9 @@
     <string name="offline_import_hint">Otherwise: download the pack-….json.gz file from the GitHub “Offline data” page and import it here.</string>
     <string name="tunnel_bluetooth_off">Tunnel ahead: turn on Bluetooth for better positioning.</string>
     <string name="tunnel_bluetooth_enable">Turn on</string>
+    <string name="preview_park_title">Parking</string>
+    <string name="preview_park_all">See all</string>
+    <string name="preview_park_go">Go to this car park</string>
+    <string name="parking_hourly">€%1$s/h</string>
+    <string name="parking_unnamed">Car park</string>
 </resources>
