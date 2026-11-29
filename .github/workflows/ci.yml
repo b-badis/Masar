@@ -28,7 +28,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       # Images Android de Robolectric (téléchargées depuis Maven, parfois en échec réseau) : gardées en cache.
       - name: Cache Robolectric
         uses: actions/cache@v4
@@ -64,7 +64,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Version affichée dans l'appli (Réglages)
         run: echo "VERSION_NAME=0.1.${{ github.run_number }}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
       # Clé de signature de la version publiée : secrets GitHub (voir docs/SIGNATURE.md), jamais dans le dépôt.
@@ -115,7 +115,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Libérer de l'espace disque (image système + AVD)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
@@ -240,7 +240,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       # Images Android de Robolectric (téléchargées depuis Maven, parfois en échec réseau) : gardées en cache.
       - name: Cache Robolectric
         uses: actions/cache@v4
