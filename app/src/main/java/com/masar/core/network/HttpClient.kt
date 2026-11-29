@@ -32,7 +32,30 @@ object HttpClients {
         .addInterceptor { chain ->
             chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
         }
+        .addInterceptor(RetryOnReset())
         .build()
+}
+
+/**
+ * Coupure de connexion (changement d'antenne, sortie de tunnel, proxy) : on réessaie deux fois, brièvement,
+ * avant de signaler « Pas de connexion ». Les requêtes de l'appli sont toutes sans effet de bord.
+ */
+class RetryOnReset(private val attempts: Int = 3, private val pauseMs: Long = 400) : okhttp3.Interceptor {
+    override fun intercept(chain: okhttp3.Interceptor.Chain): Response {
+        var last: IOException? = null
+        repeat(attempts) { attempt ->
+            if (chain.call().isCanceled()) throw last ?: IOException("Canceled")
+            try {
+                return chain.proceed(chain.request())
+            } catch (e: java.io.InterruptedIOException) {
+                throw e // délai dépassé : inutile d'insister
+            } catch (e: IOException) {
+                last = e
+                if (attempt < attempts - 1) Thread.sleep(pauseMs * (attempt + 1))
+            }
+        }
+        throw last ?: IOException("Échec réseau")
+    }
 }
 
 /** Exécute la requête sans bloquer de fil ; annulée proprement si la coroutine est annulée. */

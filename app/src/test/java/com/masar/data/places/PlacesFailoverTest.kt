@@ -40,3 +40,19 @@ class PlacesFailoverTest {
         assertEquals(Outcome.Failure(AppError.Service(504)), result)
     }
 }
+
+class RetryOnResetTest {
+    @org.junit.Test
+    fun `a dropped connection is retried`() {
+        val server = MockWebServer().apply { start() }
+        server.enqueue(MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AT_START))
+        server.enqueue(MockResponse().setBody("ok"))
+        val client = OkHttpClient.Builder().retryOnConnectionFailure(false)
+            .addInterceptor(com.masar.core.network.RetryOnReset(pauseMs = 1)).build()
+        val body = client.newCall(okhttp3.Request.Builder().url(server.url("/")).build()).execute().use {
+            it.body?.string()
+        }
+        assertEquals("ok", body)
+        server.shutdown()
+    }
+}

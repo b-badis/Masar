@@ -241,10 +241,10 @@ class ValhallaRoutingRepository(
 
     private fun ValhallaManeuver.toManeuver(pointCount: Int, offset: Int = 0) = Maneuver(
         type = maneuverType(type),
-        instruction = instruction,
-        verbalAlert = verbalAlert,
-        verbalPre = verbalPre,
-        streetName = streetNames.firstOrNull(),
+        instruction = StreetNames.clean(instruction, streetNames).orEmpty(),
+        verbalAlert = StreetNames.clean(verbalAlert, streetNames),
+        verbalPre = StreetNames.clean(verbalPre, streetNames),
+        streetName = StreetNames.preferred(streetNames),
         lengthMeters = length * METERS_PER_KM,
         durationSeconds = time,
         beginShapeIndex = offset + beginShapeIndex.coerceIn(0, pointCount - 1),

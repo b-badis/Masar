@@ -97,6 +97,8 @@ android {
             test.systemProperty("masar.screenshots", screenshots.toString())
             // Captures d'écran seulement sur demande (-Pmasar.screenshots=true) : la CI reste rapide.
             if (!screenshots) test.exclude("**/ScreenshotsTest*")
+            // Essais contre les vrais services (réseau) : seulement sur demande (-Pmasar.live=true).
+            if (providers.gradleProperty("masar.live").orNull != "true") test.exclude("**/LiveServicesTest*")
         }
     }
 
