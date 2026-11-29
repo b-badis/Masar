@@ -128,6 +128,10 @@ fun MasarApp(viewModel: MainViewModel) {
     val prayerStop by viewModel.prayerStop.collectAsStateWithLifecycle()
     val routeChoices by viewModel.routeChoices.collectAsStateWithLifecycle()
     val overviewRequest by viewModel.overviewRequest.collectAsStateWithLifecycle()
+    val arrivalParking by viewModel.arrivalParking.collectAsStateWithLifecycle()
+    val carPhotoVersion by viewModel.carPhotoVersion.collectAsStateWithLifecycle()
+    val carPhotoLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), viewModel::onCarPhotoTaken)
     // Micro : reconnaissance vocale d'Android (hors ligne si la langue est téléchargée sur le téléphone).
     val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         result.data?.getStringArrayListExtra(
@@ -399,6 +403,12 @@ fun MasarApp(viewModel: MainViewModel) {
                 onInteraction = viewModel::cancelCountdown,
                 onParking = { viewModel.openPlaces(PlacesMode.AROUND_DESTINATION, PoiCategory.PARKING) },
                 onParkAt = viewModel::parkAt,
+                carPhoto = viewModel.carPhoto.file.takeIf {
+                    current.mode == com.masar.data.routing.TravelMode.WALK &&
+                        current.destination == parkedCar &&
+                        viewModel.carPhoto.exists()
+                },
+                carPhotoVersion = carPhotoVersion,
                 onMyLocation = onMyLocation,
             )
             Screen.Navigation -> NavigationScreen(
@@ -408,6 +418,7 @@ fun MasarApp(viewModel: MainViewModel) {
                 onEnableBluetooth = tunnelBluetooth,
                 prayerStop = prayerStop,
                 routeChoices = routeChoices,
+                arrivalParking = arrivalParking,
                 nextPrayer = prayer?.next,
                 actions = NavigationActions(
                     onRecenter = onMyLocation,
@@ -431,6 +442,9 @@ fun MasarApp(viewModel: MainViewModel) {
                     onChangeDestination = viewModel::changeDestination,
                     onChooseRoute = viewModel::chooseRoute,
                     onOverview = viewModel::showOverview,
+                    onArrivalParking = viewModel::answerArrivalParking,
+                    onCarPhoto = { runCatching { carPhotoLauncher.launch(viewModel.carPhoto.captureUri()) } },
+                    onTicketReminder = viewModel::remindTicket,
                     onVoice = startVoice,
                     lastReport = settings.lastReport?.let { name ->
                         RoadNoteType.entries.firstOrNull { it.name == name }

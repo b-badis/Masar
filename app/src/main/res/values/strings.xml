@@ -335,4 +335,12 @@
     <string name="settings_keep_screen_on">Écran allumé pendant le guidage</string>
     <string name="settings_keep_screen_on_hint">Désactivé : l\'écran peut s\'éteindre ; la voix et la notification (prochaine manœuvre, arrivée) continuent, et la batterie dure plus longtemps.</string>
     <string name="navigation_notification_text">%1$s · %2$s · arrivée %3$s</string>
+    <string name="car_photo">Photo de la place (étage, numéro)</string>
+    <string name="ticket_remind">Me prévenir avant la fin du ticket</string>
+    <string name="ticket_duration">%1$d h</string>
+    <string name="ticket_channel">Stationnement</string>
+    <string name="ticket_title">Ticket bientôt terminé</string>
+    <string name="ticket_text">Il reste environ 10 minutes. Toucher pour retrouver la voiture.</string>
+    <string name="arrival_parking_distance">à %1$s de l\'arrivée</string>
+    <string name="car_photo_title">Ma place de parking</string>
 </resources>

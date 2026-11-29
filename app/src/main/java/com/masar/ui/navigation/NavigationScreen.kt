@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditLocationAlt
 import androidx.compose.material.icons.rounded.LocalGasStation
+import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Mosque
@@ -91,6 +92,7 @@ fun NavigationScreen(
     onEnableBluetooth: (() -> Unit)? = null,
     prayerStop: com.masar.ui.app.PrayerStopSuggestion? = null,
     routeChoices: com.masar.ui.app.RouteChoices? = null,
+    arrivalParking: com.masar.data.places.RankedPoi? = null,
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         when (state) {
@@ -103,8 +105,15 @@ fun NavigationScreen(
                 onEnableBluetooth,
                 prayerStop,
             )
-            is NavigationState.Arrived -> ArrivalCard(state, actions.onFinish, Modifier.align(Alignment.BottomCenter))
+            is NavigationState.Arrived -> ArrivalCard(state, actions, Modifier.align(Alignment.BottomCenter))
             NavigationState.Idle -> Unit
+        }
+        if (state is NavigationState.Active && arrivalParking != null && routeChoices == null) {
+            ArrivalParkingCard(
+                arrivalParking,
+                actions.onArrivalParking,
+                Modifier.align(Alignment.TopCenter).padding(top = ARRIVAL_CARD_TOP).padding(horizontal = 12.dp),
+            )
         }
         if (state is NavigationState.Active && routeChoices != null) {
             RouteChoicesSheet(state, routeChoices, actions.onChooseRoute, Modifier.align(Alignment.BottomCenter))
@@ -226,6 +235,9 @@ data class NavigationActions(
     val onVoice: (() -> Unit)? = null,
     /** Dernier type signalé : un toucher le signale à nouveau, un appui long ouvre le choix. */
     val lastReport: RoadNoteType? = null,
+    val onArrivalParking: (Boolean) -> Unit = {},
+    val onCarPhoto: () -> Unit = {},
+    val onTicketReminder: (Int) -> Unit = {},
     val onPrayerStop: (Boolean) -> Unit = {},
 )
 
@@ -797,7 +809,8 @@ private fun BluetoothBanner(onEnable: () -> Unit, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun ArrivalCard(state: NavigationState.Arrived, onFinish: () -> Unit, modifier: Modifier = Modifier) {
+private fun ArrivalCard(state: NavigationState.Arrived, actions: NavigationActions, modifier: Modifier = Modifier) {
+    var reminder by rememberSaveable { mutableStateOf<Int?>(null) }
     SheetSurface(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             IconBadge(
@@ -815,11 +828,82 @@ private fun ArrivalCard(state: NavigationState.Arrived, onFinish: () -> Unit, mo
                 )
             }
         }
-        Button(onClick = onFinish, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        // Garé : photo de la place (étage, numéro) et rappel avant la fin du ticket.
+        androidx.compose.material3.OutlinedButton(
+            onClick = actions.onCarPhoto,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+            Icon(Icons.Rounded.PhotoCamera, contentDescription = null)
+            Text(stringResource(R.string.car_photo), modifier = Modifier.padding(start = 8.dp))
+        }
+        Text(stringResource(R.string.ticket_remind), style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TICKET_DURATIONS.forEach { minutes ->
+                androidx.compose.material3.FilterChip(
+                    selected = reminder == minutes,
+                    onClick = {
+                        reminder = minutes
+                        actions.onTicketReminder(minutes)
+                    },
+                    label = { Text(stringResource(R.string.ticket_duration, minutes / MINUTES_PER_HOUR_INT)) },
+                )
+            }
+        }
+        Button(onClick = actions.onFinish, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Text(stringResource(R.string.arrived_done), style = MaterialTheme.typography.titleMedium)
         }
     }
 }
+
+/** Parking proposé juste avant l'arrivée : « Y aller » en fait la nouvelle destination. */
+@Composable
+private fun ArrivalParkingCard(
+    parking: com.masar.data.places.RankedPoi,
+    onAnswer: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val poi = parking.poi
+    val money = Formatters.numbers(context).apply {
+        minimumFractionDigits = 2
+        maximumFractionDigits = 2
+    }
+    val details = listOfNotNull(
+        stringResource(R.string.arrival_parking_distance, Formatters.distance(context, parking.distanceMeters)),
+        poi.hourlyPrice?.let { stringResource(R.string.parking_hourly, money.format(it)) },
+    ).joinToString(" · ")
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = 8.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        ) {
+            Icon(Icons.Rounded.LocalParking, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(
+                    poi.name ?: stringResource(R.string.parking_unnamed),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                )
+                Text(
+                    details,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.prayer_stop_no)) }
+            TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.prayer_stop_go)) }
+        }
+    }
+}
+
+private val TICKET_DURATIONS = listOf(60, 120, 180)
+private const val MINUTES_PER_HOUR_INT = 60
+private val ARRIVAL_CARD_TOP = 190.dp
 
 private const val REPORT_COLUMNS = 3
 private const val MS_PER_SECOND = 1000L

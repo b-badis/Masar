@@ -44,6 +44,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -85,6 +87,9 @@ fun PreviewScreen(
     onParking: () -> Unit = {},
     onMyLocation: () -> Unit = {},
     onParkAt: (com.masar.data.places.Poi) -> Unit = {},
+    /** Retour à la voiture : photo de la place prise en se garant (null s'il n'y en a pas). */
+    carPhoto: java.io.File? = null,
+    carPhotoVersion: Int = 0,
 ) {
     val currentOnInteraction by androidx.compose.runtime.rememberUpdatedState(onInteraction)
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
@@ -125,6 +130,7 @@ fun PreviewScreen(
                     state.error != null -> ErrorBlock(state.error, onRetry)
                     else -> RoutesBlock(state, onSelectRoute, onStart)
                 }
+                carPhoto?.let { CarPhoto(it, carPhotoVersion) }
                 state.toll?.let { TollLine(it) }
                 state.traffic?.takeIf { it.incidents.isNotEmpty() }?.let { TrafficSummary(it) }
                 if (state.streetParking != null || state.nearbyParkings.isNotEmpty()) {
@@ -354,6 +360,38 @@ private fun OptionChip(label: String, icon: ImageVector, selected: Boolean, onCl
         modifier = Modifier.heightIn(min = 48.dp),
     )
 }
+
+/** Photo de la place, réduite à la taille de l'écran (lecture hors du fil principal). */
+@Composable
+private fun CarPhoto(file: java.io.File, version: Int) {
+    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, file, version) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= PHOTO_MAX_PX) sample *= 2
+                android.graphics.BitmapFactory.decodeFile(
+                    file.path,
+                    android.graphics.BitmapFactory.Options().apply {
+                        inSampleSize =
+                            sample
+                    },
+                )
+            }.getOrNull()
+        }
+    }
+    bitmap?.let {
+        androidx.compose.foundation.Image(
+            bitmap = it.asImageBitmap(),
+            contentDescription = stringResource(R.string.car_photo_title),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).clip(RoundedCornerShape(16.dp)),
+        )
+    }
+}
+
+private const val PHOTO_MAX_PX = 1_080
 
 /** « Péage ≈ 7 € (estimation, 56 km à péage) ». */
 @Composable

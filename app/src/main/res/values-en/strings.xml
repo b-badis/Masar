@@ -324,4 +324,12 @@
     <string name="settings_keep_screen_on">Keep the screen on while guiding</string>
     <string name="settings_keep_screen_on_hint">Off: the screen may turn off; voice and the notification (next maneuver, arrival) continue and the battery lasts longer.</string>
     <string name="navigation_notification_text">%1$s · %2$s · arrival %3$s</string>
+    <string name="car_photo">Photo of the spot (level, number)</string>
+    <string name="ticket_remind">Remind me before the ticket ends</string>
+    <string name="ticket_duration">%1$d h</string>
+    <string name="ticket_channel">Parking</string>
+    <string name="ticket_title">Parking ticket ending soon</string>
+    <string name="ticket_text">About 10 minutes left. Tap to find the car.</string>
+    <string name="arrival_parking_distance">%1$s from the destination</string>
+    <string name="car_photo_title">My parking spot</string>
 </resources>

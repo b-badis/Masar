@@ -340,4 +340,12 @@
     <string name="settings_keep_screen_on">إبقاء الشاشة مضاءة أثناء التوجيه</string>
     <string name="settings_keep_screen_on_hint">عند الإيقاف: قد تنطفئ الشاشة ويستمر الصوت والإشعار، وتدوم البطارية أطول.</string>
     <string name="navigation_notification_text">%1$s · %2$s · الوصول %3$s</string>
+    <string name="car_photo">صورة مكان الركن</string>
+    <string name="ticket_remind">ذكّرني قبل انتهاء التذكرة</string>
+    <string name="ticket_duration">%1$d س</string>
+    <string name="ticket_channel">الوقوف</string>
+    <string name="ticket_title">التذكرة على وشك الانتهاء</string>
+    <string name="ticket_text">تبقّى نحو 10 دقائق. المس للعثور على السيارة.</string>
+    <string name="arrival_parking_distance">على بعد %1$s من الوجهة</string>
+    <string name="car_photo_title">مكان ركن سيارتي</string>
 </resources>

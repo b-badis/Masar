@@ -330,6 +330,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun forgetCar() {
         viewModelScope.launch { prefs.setParkedCar(null) }
+        carPhoto.delete()
+        com.masar.data.parking.TicketReminder.cancel(container.appContext)
     }
 
     fun refreshAppointment() {
@@ -681,6 +683,13 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 delay(PRAYER_CHECK_MS)
             }
         }
+        viewModelScope.launch {
+            while (true) {
+                (engine.state.value as? NavigationState.Active)?.let { checkArrivalParking(it) }
+                if (engine.state.value !is NavigationState.Active) _arrivalParking.value = null
+                delay(ARRIVAL_CHECK_MS)
+            }
+        }
     }
 
     /**
@@ -835,6 +844,64 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             engine.addStop(Place.of(poi.name ?: poi.brand.orEmpty(), "", poi.location, PlaceKind.POI))
         }
     }
+
+    // --- À l'arrivée (C) : parking proposé, photo de la place, rappel du ticket ----------------------
+
+    private val _arrivalParking = MutableStateFlow<RankedPoi?>(null)
+
+    /** « Parking Quai Branly à 150 m de l'arrivée · 4,80 €/h » : proposé à 800 m de la destination. */
+    val arrivalParking: StateFlow<RankedPoi?> = _arrivalParking.asStateFlow()
+    private var arrivalParkingFor: GeoPoint? = null
+
+    private suspend fun checkArrivalParking(active: NavigationState.Active) {
+        val remaining = active.progress?.remainingDistanceMeters ?: return
+        val destination = active.destination.location
+        if (remaining > ARRIVAL_PARKING_M || arrivalParkingFor == destination) return
+        arrivalParkingFor = destination
+        if (active.options.mode != TravelMode.CAR ||
+            active.destination.name.contains("parking", ignoreCase = true)
+        ) {
+            return
+        }
+        val found =
+            (
+                container.places.around(
+                    PoiCategory.PARKING,
+                    destination,
+                    ARRIVAL_PARKING_RADIUS_M,
+                ) as? Outcome.Success
+                )?.value
+                ?: return
+        val enriched = container.parisParkingPrices.enrich(found, destination, ARRIVAL_PARKING_RADIUS_M)
+        val best =
+            PlaceRanking.parkings(
+                PlaceRanking.around(enriched, destination, LocalDateTime.now()),
+                ParkingSort.RECOMMENDED,
+            )
+                .firstOrNull { it.distanceMeters > MIN_PARKING_DISTANCE_M } ?: return
+        if (engine.state.value is NavigationState.Active) _arrivalParking.value = best
+    }
+
+    fun answerArrivalParking(accept: Boolean) {
+        val parking = _arrivalParking.value ?: return
+        _arrivalParking.value = null
+        if (accept) {
+            val poi = parking.poi
+            engine.changeDestination(Place.of(poi.name ?: poi.brand ?: "Parking", "", poi.location, PlaceKind.POI))
+        }
+    }
+
+    val carPhoto = com.masar.data.parking.CarPhotoStore(container.appContext)
+    private val _carPhotoVersion = MutableStateFlow(0)
+
+    /** Change quand la photo de la place est prise ou effacée (pour rafraîchir l'affichage). */
+    val carPhotoVersion: StateFlow<Int> = _carPhotoVersion.asStateFlow()
+
+    fun onCarPhotoTaken(saved: Boolean) {
+        if (saved) _carPhotoVersion.value++
+    }
+
+    fun remindTicket(minutes: Int) = com.masar.data.parking.TicketReminder.schedule(container.appContext, minutes)
 
     fun clearTrips() {
         viewModelScope.launch { container.trips.clear() }
@@ -1111,6 +1178,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         const val RESUME_MIN_DISTANCE_M = 200.0
         const val SAME_PLACE_M = 60.0
         const val PRAYER_CHECK_MS = 60_000L
+        const val ARRIVAL_CHECK_MS = 10_000L
+        const val ARRIVAL_PARKING_M = 800.0
+        const val ARRIVAL_PARKING_RADIUS_M = 400
+        const val MIN_PARKING_DISTANCE_M = 30.0
         const val ETA_GRID = 100.0 // ~1 km
         const val MIN_ETA_DISTANCE_M = 300.0
         const val SEARCH_DEBOUNCE_MS = 300L

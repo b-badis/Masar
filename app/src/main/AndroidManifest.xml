@@ -109,6 +109,22 @@
             android:name="androidx.car.app.minCarApiLevel"
             android:value="1" />
 
+        <!-- Photo de la place de parking : l'appareil photo écrit directement dans les fichiers de l'appli. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Rappel de fin de ticket de stationnement. -->
+        <receiver
+            android:name=".data.parking.TicketReminderReceiver"
+            android:exported="false" />
+
         <!-- Widget « Maison · Travail » (FEATURES L3). -->
         <receiver
             android:name=".widget.FavoritesWidget"

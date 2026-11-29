@@ -39,7 +39,7 @@ import kotlinx.coroutines.Dispatchers
 @Suppress("InjectDispatcher") // Racine de composition : c'est ici que les dispatchers sont choisis.
 class AppContainer(context: Context) {
 
-    private val appContext = context.applicationContext
+    val appContext: android.content.Context = context.applicationContext
     val io = Dispatchers.IO
     val clock: () -> Long = System::currentTimeMillis
 
@@ -89,6 +89,8 @@ class AppContainer(context: Context) {
         worker = Dispatchers.Default.limitedParallelism(1),
         main = Dispatchers.Main,
         onCarParked = { point ->
+            // Nouvelle place : l'ancienne photo n'a plus de sens.
+            com.masar.data.parking.CarPhotoStore(appContext).delete()
             preferences.setParkedCar(Place.of(appContext.getString(R.string.my_car), "", point, PlaceKind.FAVORITE))
         },
         speedToleranceKmh = { preferences.settings.value.speedToleranceKmh },

@@ -202,6 +202,29 @@ class NavigationEngine(
         return (result as? Outcome.Success)?.value.orEmpty()
     }
 
+    /** Nouvelle destination en route (parking proposé à l'arrivée) : itinéraire recalculé depuis ma position. */
+    fun changeDestination(place: Place) {
+        val active = _state.value as? NavigationState.Active ?: return
+        val from = active.progress?.position ?: return
+        updateActive { it.copy(isRerouting = true) }
+        rerouteJob?.cancel()
+        rerouteJob = scope?.launch {
+            val result = routing.routes(
+                from,
+                place.location,
+                active.options,
+                active.progress.bearingDegrees?.toDouble(),
+                alternatives = 0,
+            )
+            if (result is Outcome.Success) {
+                updateActive { it.copy(destination = place, stop = null) }
+                useRoute(result.value.first(), announceDeparture = false)
+                voice?.speak(phrases.rerouting())
+            }
+            updateActive { it.copy(isRerouting = false) }
+        }
+    }
+
     /** Prend l'itinéraire choisi en route (« Autres itinéraires »). */
     fun switchRoute(route: Route) {
         if (_state.value !is NavigationState.Active) return
