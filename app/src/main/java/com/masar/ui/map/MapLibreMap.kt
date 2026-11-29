@@ -104,7 +104,10 @@ fun MasarMap(
     incidents: List<TrafficIncident> = emptyList(),
     /** Texte sous l'icône d'un lieu (prix du parking, de mon carburant). */
     poiLabel: (Poi) -> String? = { null },
+    /** Style local (carte hors ligne) ; prioritaire sur [styleUrl] quand il est fourni. */
+    styleJson: String? = null,
 ) {
+    val styleKey = styleJson ?: styleUrl
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember { MapView(context) }
@@ -144,8 +147,8 @@ fun MasarMap(
                             currentOnUserMovedMap()
                         }
                     }
-                    holder.loadedStyle = styleUrl
-                    loadStyle(map, styleUrl, resources.displayMetrics.density, holder)
+                    holder.loadedStyle = styleKey
+                    loadStyle(map, styleKey, resources.displayMetrics.density, holder)
                 }
             }
         },
@@ -167,12 +170,12 @@ fun MasarMap(
         holder.style?.let { updateRoutes(it, routes, selectedRoute, destination) }
     }
     // Nuit : vrai fond de carte sombre (les calques de l'appli sont recréés).
-    LaunchedEffect(styleUrl) {
+    LaunchedEffect(styleKey) {
         val map = holder.map ?: return@LaunchedEffect
-        if (holder.loadedStyle == styleUrl) return@LaunchedEffect
-        holder.loadedStyle = styleUrl
+        if (holder.loadedStyle == styleKey) return@LaunchedEffect
+        holder.loadedStyle = styleKey
         holder.detachStyle()
-        loadStyle(map, styleUrl, density.density, holder)
+        loadStyle(map, styleKey, density.density, holder)
     }
     val currentPoiLabel by rememberUpdatedState(poiLabel)
     LaunchedEffect(holder.ready, poiLayer, poiLabel) {
@@ -273,8 +276,17 @@ private class MapHolder {
     }
 }
 
-private fun loadStyle(map: MapLibreMap, url: String, density: Float, holder: MapHolder) {
-    map.setStyle(Style.Builder().fromUri(url)) { style ->
+/** [source] : adresse d'un style en ligne, ou style JSON complet (carte hors ligne). */
+private fun loadStyle(map: MapLibreMap, source: String, density: Float, holder: MapHolder) {
+    val builder = if (source.trimStart().startsWith(
+            "{",
+        )
+    ) {
+        Style.Builder().fromJson(source)
+    } else {
+        Style.Builder().fromUri(source)
+    }
+    map.setStyle(builder) { style ->
         style.addImage(ARROW_IMAGE, navigationArrow(density))
         addLayers(style, density)
         holder.attach(map, style)
@@ -412,6 +424,7 @@ private fun addZoneLayers(style: Style) {
     style.addLayer(
         SymbolLayer("masar-zones-label", ZONES_SOURCE).withProperties(
             PropertyFactory.textField(Expression.get(PROPERTY_LABEL)),
+            PropertyFactory.textFont(MAP_FONT),
             PropertyFactory.textSize(13f),
             PropertyFactory.textColor("#122140"),
             PropertyFactory.textHaloColor("#FFFFFF"),

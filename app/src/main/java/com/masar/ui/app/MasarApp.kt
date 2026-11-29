@@ -70,6 +70,7 @@ import com.masar.ui.preview.PreviewPanelHeight
 import com.masar.ui.preview.PreviewScreen
 import com.masar.ui.search.SearchScreen
 import com.masar.ui.settings.OfflineDataState
+import com.masar.ui.settings.OfflineMapsState
 import com.masar.ui.settings.SettingsScreen
 import java.time.Duration
 import java.time.ZonedDateTime
@@ -123,6 +124,10 @@ fun MasarApp(viewModel: MainViewModel) {
     }
     val prayerStop by viewModel.prayerStop.collectAsStateWithLifecycle()
     val trips by viewModel.trips.collectAsStateWithLifecycle()
+    val mapCatalog by viewModel.mapCatalog.collectAsStateWithLifecycle()
+    val installedMaps by viewModel.installedMaps.collectAsStateWithLifecycle()
+    val downloadingMap by viewModel.downloadingMap.collectAsStateWithLifecycle()
+    val offlineStyle by viewModel.offlineStyle.collectAsStateWithLifecycle()
     var showLayers by rememberSaveable { mutableStateOf(false) }
     val importPack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::importPack)
@@ -246,6 +251,7 @@ fun MasarApp(viewModel: MainViewModel) {
             incidents = (if (isNavigating) activeNavigation?.incidents else preview?.traffic?.incidents)
                 .orEmpty().map { it.incident },
             styleUrl = if (isNight) OPEN_FREE_MAP_DARK_STYLE else OPEN_FREE_MAP_STYLE,
+            styleJson = offlineStyle,
             // Nuit : selon le soleil, ou automatiquement dans un tunnel / sans GPS (FEATURES C5, H1).
             night = isNight ||
                 (
@@ -394,6 +400,9 @@ fun MasarApp(viewModel: MainViewModel) {
                 onDownloadPack = viewModel::downloadPack,
                 onDeletePack = viewModel::deletePack,
                 trips = trips,
+                offlineMaps = OfflineMapsState(mapCatalog, installedMaps, downloadingMap),
+                onDownloadMap = viewModel::downloadMap,
+                onDeleteMap = viewModel::deleteMap,
                 onClearTrips = viewModel::clearTrips,
                 onImportPack = {
                     importPack.launch(arrayOf("application/gzip", "application/x-gzip", "application/octet-stream"))

@@ -49,6 +49,7 @@ class AppContainer(context: Context) {
     val notes = RoadNotesStore(appContext, io, clock)
     val location = LocationRepository(appContext)
     val offlinePacks = OfflinePacksRepository(appContext, httpClient, io)
+    val basemaps = com.masar.data.offline.BasemapRepository(appContext, httpClient, io)
     val places = PlacesRepository(httpClient, offlinePack = { point -> offlinePacks.packFor(point) })
     val calendar = CalendarRepository(appContext, io)
     val contacts = ContactAddressReader(appContext, io)

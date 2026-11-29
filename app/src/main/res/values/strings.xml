@@ -309,4 +309,7 @@
     <string name="toll_estimate_tnd">Péage ≈ %1$s DT (estimation, %2$s à péage)</string>
     <string name="widget_name">Masar · Maison et Travail</string>
     <string name="widget_description">Partir vers la maison ou le travail en un toucher, avec le temps de trajet.</string>
+    <string name="offline_maps_title">Cartes hors ligne</string>
+    <string name="offline_maps_hint">La carte elle-même, sans réseau (parkings souterrains, Tunisie sans data). Utilisée automatiquement dans la région téléchargée. Wi-Fi conseillé.</string>
+    <string name="offline_maps_none">Liste des cartes indisponible pour l\'instant.</string>
 </resources>

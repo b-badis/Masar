@@ -314,4 +314,7 @@
     <string name="toll_estimate_tnd">رسوم ≈ %1$s د.ت (تقدير، %2$s بطريق برسوم)</string>
     <string name="widget_name">مسار · المنزل والعمل</string>
     <string name="widget_description">انطلق إلى المنزل أو العمل بلمسة واحدة مع مدة الرحلة.</string>
+    <string name="offline_maps_title">خرائط دون اتصال</string>
+    <string name="offline_maps_hint">الخريطة نفسها دون اتصال. تُستخدم تلقائيًا في المنطقة المنزّلة. يُنصح بشبكة Wi-Fi.</string>
+    <string name="offline_maps_none">قائمة الخرائط غير متاحة حاليًا.</string>
 </resources>

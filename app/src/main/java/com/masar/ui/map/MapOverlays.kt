@@ -44,6 +44,9 @@ private const val HEAD_IMAGE = "masar-maneuver-head"
 private const val INCIDENT_SEVERE = "masar-incident-severe"
 private const val INCIDENT_WARNING = "masar-incident-warning"
 private const val SEVERE = "#D32F2F"
+
+/** Police présente sur la carte en ligne (OpenFreeMap) comme hors ligne (polices Protomaps du téléphone). */
+internal val MAP_FONT = arrayOf("Noto Sans Regular")
 private const val WARNING = "#F57C00"
 
 /** Couleur, symbole et image de chaque catégorie de lieu. */
@@ -134,6 +137,7 @@ fun addOverlayLayers(style: Style, density: Float) {
         ),
         PropertyFactory.iconAllowOverlap(false),
         PropertyFactory.textField(Expression.get(PROP_LABEL)),
+        PropertyFactory.textFont(MAP_FONT),
         PropertyFactory.textSize(12f),
         PropertyFactory.textOffset(arrayOf(0f, 1.6f)),
         PropertyFactory.textColor("#122140"),

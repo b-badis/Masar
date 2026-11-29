@@ -656,6 +656,33 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.trips.clear() }
     }
 
+    // --- Fond de carte hors ligne (L1) ------------------------------------------------------------
+
+    val mapCatalog = container.basemaps.catalog
+    val installedMaps = container.basemaps.installed
+    val downloadingMap = container.basemaps.downloading
+
+    /** Style local quand une carte téléchargée couvre ma position (null : fond de carte en ligne). */
+    val offlineStyle: StateFlow<String?> = combine(
+        userLocation.map {
+            it?.toGeoPoint()?.let { p -> GeoPoint(round2(p.latitude), round2(p.longitude)) }
+        }.distinctUntilChanged(),
+        isNight,
+        installedMaps,
+    ) { here, night, _ -> here to night }
+        .mapLatest { (here, night) ->
+            here?.let { container.basemaps.localStyle(it, night, java.util.Locale.getDefault().language) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun downloadMap(info: com.masar.data.offline.MapInfo) {
+        viewModelScope.launch { _packError.value = (container.basemaps.download(info) as? Outcome.Failure)?.error }
+    }
+
+    fun deleteMap(region: String) {
+        viewModelScope.launch { container.basemaps.delete(region) }
+    }
+
     /** Horaires saisis pour les mosquées (FEATURES O5). */
     val mosqueSchedules: StateFlow<List<MosqueSchedule>> = container.mosqueTimes.schedules
 
@@ -801,6 +828,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun refreshPackCatalog() {
+        viewModelScope.launch { container.basemaps.refreshCatalog() }
         viewModelScope.launch {
             _packError.value = (container.offlinePacks.refreshCatalog() as? Outcome.Failure)?.error
         }

@@ -75,6 +75,9 @@ fun SettingsScreen(
     onDeletePack: (String) -> Unit,
     onImportPack: () -> Unit,
     trips: List<com.masar.data.trips.TripRecord>,
+    offlineMaps: OfflineMapsState,
+    onDownloadMap: (com.masar.data.offline.MapInfo) -> Unit,
+    onDeleteMap: (String) -> Unit,
     onClearTrips: () -> Unit,
     voiceEnabled: Boolean,
     notesCount: Int,
@@ -180,6 +183,7 @@ fun SettingsScreen(
         Section {
             Label(Icons.Rounded.CloudDownload, stringResource(R.string.offline_title))
             OfflineDataSection(offlineData, onDownloadPack, onDeletePack, onImportPack)
+            OfflineMapsSection(offlineMaps, onDownloadMap, onDeleteMap)
         }
 
         Section {

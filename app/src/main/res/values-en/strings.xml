@@ -298,4 +298,7 @@
     <string name="toll_estimate_tnd">Toll ≈ %1$s TND (estimate, %2$s of toll road)</string>
     <string name="widget_name">Masar · Home and Work</string>
     <string name="widget_description">Go home or to work in one tap, with the travel time.</string>
+    <string name="offline_maps_title">Offline maps</string>
+    <string name="offline_maps_hint">The map itself, without network (underground car parks, abroad). Used automatically in the downloaded region. Wi-Fi recommended.</string>
+    <string name="offline_maps_none">Map list unavailable for now.</string>
 </resources>
