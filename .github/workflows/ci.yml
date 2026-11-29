@@ -1,7 +1,7 @@
 name: CI
 
-# Minutes GitHub Actions limitées (2 000/mois) : les contrôles longs (Android 14, captures) ne tournent
-# que sur demande (« Run workflow »), et une modification de la documentation seule ne lance rien.
+# Dépôt public : minutes GitHub Actions gratuites. Le contrôle sur Android 14 (encore jamais lancé) reste
+# sur demande (« Run workflow ») ; une modification de la documentation seule ne lance rien.
 on:
   push:
     branches: ["**"]
@@ -230,7 +230,6 @@ jobs:
   screenshots:
     name: Captures des écrans (clair, sombre, arabe)
     needs: verify
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
