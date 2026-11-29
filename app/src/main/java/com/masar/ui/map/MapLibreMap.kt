@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.location.Location
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -107,6 +108,11 @@ fun MasarMap(
     /** Style local (carte hors ligne) ; prioritaire sur [styleUrl] quand il est fourni. */
     styleJson: String? = null,
 ) {
+    if (com.masar.NativeMap.unavailable) {
+        // Tests sur la JVM (Robolectric) : pas de code natif, la carte est une zone vide.
+        androidx.compose.foundation.layout.Box(modifier.fillMaxSize())
+        return
+    }
     val styleKey = styleJson ?: styleUrl
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle

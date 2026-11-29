@@ -34,7 +34,7 @@ class MasarApplication : Application() {
         super.onCreate()
         if (BuildConfig.DEBUG) enableStrictMode()
         CrashLog.install(this)
-        MapLibre.getInstance(this)
+        if (!NativeMap.unavailable) MapLibre.getInstance(this)
         container = AppContainer(this)
         applicationScope.launch {
             container.preferences.load()
@@ -69,4 +69,9 @@ class MasarApplication : Application() {
                 .build(),
         )
     }
+}
+
+/** Carte native indisponible : tests sur la JVM (Robolectric), où le code natif de MapLibre ne se charge pas. */
+internal object NativeMap {
+    val unavailable: Boolean = android.os.Build.FINGERPRINT == "robolectric"
 }
