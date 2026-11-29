@@ -137,6 +137,22 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     val backupMessage by viewModel.backupMessage.collectAsStateWithLifecycle()
     // Sauvegarde : fichier choisi par l'utilisateur (Drive, téléchargements…), écrit et lu hors du fil principal.
     val backupScope = rememberCoroutineScope()
+    // Bandeau « Supprimé · Annuler » après une suppression.
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val undoLabel = stringResource(R.string.undo)
+    val carForgotten = stringResource(R.string.car_forgotten)
+    val favoriteRemoved = stringResource(R.string.favorite_removed, "\u0000")
+    fun undoable(message: String, onUndo: () -> Unit, onConfirm: () -> Unit = {}) {
+        backupScope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(
+                message,
+                actionLabel = undoLabel,
+                duration = androidx.compose.material3.SnackbarDuration.Short,
+            )
+            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) onUndo() else onConfirm()
+        }
+    }
     val backupSaver =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             uri ?: return@rememberLauncherForActivityResult
@@ -382,12 +398,23 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 ),
                 actions = HomeActions(
                     onFavorite = viewModel::goToFavorite,
-                    onRemoveFavorite = viewModel::removeFavorite,
+                    onRemoveFavorite = { place ->
+                        val index = viewModel.removeFavorite(place)
+                        undoable(favoriteRemoved.replace("\u0000", place.name), onUndo = {
+                            viewModel.restoreFavorite(place, index)
+                        })
+                    },
                     onAddFavorite = { viewModel.openSearch(SearchTarget.FAVORITE) },
                     onPrayer = viewModel::openPrayer,
                     onAppointment = { appointment?.let(viewModel::goToAppointment) },
                     onCar = viewModel::goToCar,
-                    onForgetCar = viewModel::forgetCar,
+                    onForgetCar = {
+                        viewModel.forgetCar()?.let { car ->
+                            undoable(carForgotten, onUndo = {
+                                viewModel.restoreCar(car)
+                            }, onConfirm = viewModel::confirmForgetCar)
+                        }
+                    },
                     onClipboardGo = {
                         clipboardAddress?.let {
                             dismissedClipboard = it
@@ -469,6 +496,9 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                         )
                     },
                     onPrayerStop = viewModel::answerPrayerStop,
+                    onRepeat = viewModel::repeatInstruction,
+                    leftHanded = settings.leftHanded,
+                    simpleMode = settings.simpleMode,
                     onOtherRoutes = viewModel::showRouteChoices,
                     onChangeDestination = viewModel::changeDestination,
                     onChooseRoute = viewModel::chooseRoute,
@@ -625,6 +655,10 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     .padding(top = 140.dp, end = 12.dp),
             )
         }
+        androidx.compose.material3.SnackbarHost(
+            snackbar,
+            modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 96.dp),
+        )
     }
 }
 

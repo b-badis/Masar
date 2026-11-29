@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BugReport
@@ -27,11 +28,17 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mosque
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.PanTool
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Traffic
@@ -39,6 +46,7 @@ import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -57,6 +65,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.masar.BuildConfig
@@ -108,6 +118,7 @@ fun SettingsScreen(
     onLanguage: (AppLanguage) -> Unit = {},
 ) {
     var showCrashLog by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
     var confirmClearAll by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = modifier
@@ -120,274 +131,496 @@ fun SettingsScreen(
     ) {
         ScreenHeader(title = stringResource(R.string.settings_title), onBack = onBack)
 
-        Section {
-            Label(Icons.Rounded.Language, stringResource(R.string.settings_language))
-            ChoiceRow(AppLanguage.entries, language, label = {
-                if (it == AppLanguage.SYSTEM) stringResource(R.string.settings_language_system) else it.nativeName
-            }) { v -> onLanguage(v) }
-            Text(
-                stringResource(R.string.settings_language_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        // Recherche dans les réglages : n'affiche que les groupes qui correspondent, dépliés.
+        androidx.compose.material3.OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            placeholder = { Text(stringResource(R.string.settings_search)) },
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
 
-        Section {
-            SwitchRow(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.settings_voice), voiceEnabled) {
-                onToggleVoice()
+        Group(
+            title = stringResource(R.string.settings_group_vehicle),
+            icon = Icons.Rounded.DirectionsCar,
+            keywords = listOf(
+                stringResource(R.string.settings_vehicle_type),
+                stringResource(R.string.settings_fuel),
+                stringResource(R.string.settings_consumption),
+                stringResource(R.string.settings_autonomy),
+                stringResource(R.string.settings_vehicle_height),
+                stringResource(R.string.settings_critair),
+            ),
+            query = query,
+            expandedByDefault = true,
+        ) {
+            Section {
+                Label(Icons.Rounded.DirectionsCar, stringResource(R.string.settings_vehicle_type))
+                ChoiceRow(com.masar.data.cost.VehicleType.entries, settings.vehicleType, label = {
+                    stringResource(it.label())
+                }) { v ->
+                    onUpdate { it.copy(vehicleType = v, consumption = null, fuelType = v.fuel ?: it.fuelType) }
+                }
+                ConsumptionRow(settings) { value -> onUpdate { it.copy(consumption = value) } }
+                Label(Icons.Rounded.LocalGasStation, stringResource(R.string.settings_autonomy))
+                ChoiceRow(AUTONOMY_KM, settings.autonomyKm, label = { km ->
+                    if (km ==
+                        null
+                    ) {
+                        stringResource(R.string.settings_autonomy_unknown)
+                    } else {
+                        stringResource(R.string.settings_km, km)
+                    }
+                }) { v -> onUpdate { it.copy(autonomyKm = v) } }
+                Text(
+                    stringResource(R.string.settings_autonomy_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Label(Icons.Rounded.Speed, stringResource(R.string.settings_speed_tolerance))
-            ChoiceRow(listOf(0, 5, 10), settings.speedToleranceKmh, label = { "+$it km/h" }) { v ->
-                onUpdate { it.copy(speedToleranceKmh = v) }
-            }
-            Label(Icons.Rounded.Speed, stringResource(R.string.settings_speed_display))
-            ChoiceRow(SpeedDisplay.entries, settings.speedDisplay, label = { stringResource(it.label()) }) { v ->
-                onUpdate { it.copy(speedDisplay = v) }
-            }
-            Label(Icons.Rounded.DarkMode, stringResource(R.string.settings_night_mode))
-            ChoiceRow(NightMode.entries, settings.nightMode, label = { stringResource(it.label()) }) { v ->
-                onUpdate { it.copy(nightMode = v) }
-            }
-            SwitchRow(
-                Icons.Rounded.Warning,
-                stringResource(R.string.settings_danger_zones),
-                settings.dangerZonesEnabled,
-            ) { v ->
-                onUpdate { it.copy(dangerZonesEnabled = v) }
-            }
-            if (settings.dangerZonesEnabled) {
-                Text(stringResource(R.string.settings_zone_label), style = MaterialTheme.typography.labelLarge)
-                ChoiceRow(ZoneLabel.entries, settings.zoneLabel, label = { stringResource(it.label()) }) { v ->
-                    onUpdate { it.copy(zoneLabel = v) }
+
+            Section {
+                Label(Icons.Rounded.LocalGasStation, stringResource(R.string.settings_fuel))
+                ChoiceRow(FuelType.entries, settings.fuelType, label = { stringResource(it.label()) }) { v ->
+                    onUpdate { it.copy(fuelType = v) }
                 }
             }
-            Text(
-                stringResource(R.string.settings_danger_zones_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+
+            Section {
+                Label(Icons.Rounded.DirectionsCar, stringResource(R.string.settings_vehicle_height))
+                val context = LocalContext.current
+                ChoiceRow(VEHICLE_HEIGHTS, settings.vehicleHeightM, label = { h ->
+                    if (h == null) {
+                        stringResource(R.string.settings_vehicle_standard)
+                    } else {
+                        stringResource(
+                            R.string.settings_vehicle_meters,
+                            com.masar.ui.format.Formatters.numbers(context).apply {
+                                minimumFractionDigits =
+                                    1
+                            }.format(h),
+                        )
+                    }
+                }) { v -> onUpdate { it.copy(vehicleHeightM = v) } }
+                Text(
+                    stringResource(R.string.settings_vehicle_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Label(Icons.Rounded.Eco, stringResource(R.string.settings_critair))
+                ChoiceRow(CRIT_AIR_OPTIONS, settings.critAir, label = { c ->
+                    when (c) {
+                        null -> stringResource(R.string.settings_critair_none)
+                        com.masar.data.zfe.CritAir.UNCLASSIFIED -> stringResource(R.string.critair_unclassified)
+                        else -> c.rank.toString()
+                    }
+                }) { v -> onUpdate { it.copy(critAir = v) } }
+                Text(
+                    stringResource(R.string.settings_critair_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
-        Section {
-            SwitchRow(Icons.Rounded.Mosque, stringResource(R.string.settings_prayer), settings.prayerEnabled) { v ->
-                onUpdate { it.copy(prayerEnabled = v) }
-            }
-            if (settings.prayerEnabled) {
-                Text(stringResource(R.string.settings_prayer_method), style = MaterialTheme.typography.labelLarge)
-                ChoiceRow(PrayerMethod.entries, settings.prayerMethod, label = { stringResource(it.label()) }) { v ->
-                    onUpdate { it.copy(prayerMethod = v) }
+        Group(
+            title = stringResource(R.string.settings_group_guidance),
+            icon = Icons.Rounded.Navigation,
+            keywords = listOf(
+                stringResource(
+                    R.string.settings_voice,
+                ),
+                stringResource(
+                    R.string.settings_voice_rate,
+                ),
+                stringResource(
+                    R.string.settings_speed_tolerance,
+                ),
+                stringResource(
+                    R.string.settings_night_mode,
+                ),
+                stringResource(
+                    R.string.settings_haptics,
+                ),
+                stringResource(
+                    R.string.settings_departure_alert,
+                ),
+                stringResource(
+                    R.string.settings_traffic,
+                ),
+                stringResource(
+                    R.string.settings_keep_screen_on,
+                ),
+                stringResource(
+                    R.string.settings_tunnel_beacons,
+                ),
+                stringResource(R.string.settings_left_handed), stringResource(R.string.settings_simple_mode),
+            ),
+            query = query,
+            expandedByDefault = false,
+        ) {
+            Section {
+                SwitchRow(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.settings_voice), voiceEnabled) {
+                    onToggleVoice()
                 }
-                Text(stringResource(R.string.settings_asr), style = MaterialTheme.typography.labelLarge)
-                ChoiceRow(AsrMadhab.entries, settings.asrMadhab, label = { stringResource(it.label()) }) { v ->
-                    onUpdate { it.copy(asrMadhab = v) }
+                Label(Icons.Rounded.Speed, stringResource(R.string.settings_speed_tolerance))
+                ChoiceRow(listOf(0, 5, 10), settings.speedToleranceKmh, label = { "+$it km/h" }) { v ->
+                    onUpdate { it.copy(speedToleranceKmh = v) }
                 }
+                Label(Icons.Rounded.Speed, stringResource(R.string.settings_speed_display))
+                ChoiceRow(SpeedDisplay.entries, settings.speedDisplay, label = { stringResource(it.label()) }) { v ->
+                    onUpdate { it.copy(speedDisplay = v) }
+                }
+                Label(Icons.Rounded.DarkMode, stringResource(R.string.settings_night_mode))
+                ChoiceRow(NightMode.entries, settings.nightMode, label = { stringResource(it.label()) }) { v ->
+                    onUpdate { it.copy(nightMode = v) }
+                }
+                SwitchRow(
+                    Icons.Rounded.Warning,
+                    stringResource(R.string.settings_danger_zones),
+                    settings.dangerZonesEnabled,
+                ) { v ->
+                    onUpdate { it.copy(dangerZonesEnabled = v) }
+                }
+                if (settings.dangerZonesEnabled) {
+                    Text(stringResource(R.string.settings_zone_label), style = MaterialTheme.typography.labelLarge)
+                    ChoiceRow(ZoneLabel.entries, settings.zoneLabel, label = { stringResource(it.label()) }) { v ->
+                        onUpdate { it.copy(zoneLabel = v) }
+                    }
+                }
+                Text(
+                    stringResource(R.string.settings_danger_zones_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-        }
 
-        Section {
-            Label(Icons.Rounded.Route, stringResource(R.string.trips_title))
-            TripLogSection(trips, onClearTrips)
-        }
-
-        Section {
-            Label(Icons.Rounded.LocalGasStation, stringResource(R.string.settings_fuel))
-            ChoiceRow(FuelType.entries, settings.fuelType, label = { stringResource(it.label()) }) { v ->
-                onUpdate { it.copy(fuelType = v) }
-            }
-        }
-
-        Section {
-            Label(Icons.Rounded.DirectionsCar, stringResource(R.string.settings_vehicle_height))
-            val context = LocalContext.current
-            ChoiceRow(VEHICLE_HEIGHTS, settings.vehicleHeightM, label = { h ->
-                if (h == null) {
-                    stringResource(R.string.settings_vehicle_standard)
-                } else {
+            Section {
+                Label(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.settings_voice_rate))
+                ChoiceRow(VOICE_RATES, settings.voiceRate, label = { rate ->
                     stringResource(
-                        R.string.settings_vehicle_meters,
-                        com.masar.ui.format.Formatters.numbers(context).apply {
-                            minimumFractionDigits =
-                                1
-                        }.format(h),
+                        when {
+                            rate < 1f -> R.string.settings_voice_slow
+                            rate > 1f -> R.string.settings_voice_fast
+                            else -> R.string.settings_voice_normal
+                        },
+                    )
+                }) { v -> onUpdate { it.copy(voiceRate = v) } }
+                SwitchRow(
+                    Icons.Rounded.PanTool,
+                    stringResource(R.string.settings_left_handed),
+                    settings.leftHanded,
+                ) { v ->
+                    onUpdate { it.copy(leftHanded = v) }
+                }
+                SwitchRow(
+                    Icons.Rounded.Navigation,
+                    stringResource(R.string.settings_simple_mode),
+                    settings.simpleMode,
+                ) { v ->
+                    onUpdate { it.copy(simpleMode = v) }
+                }
+                Text(
+                    stringResource(R.string.settings_simple_mode_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Section {
+                Label(Icons.Rounded.Alarm, stringResource(R.string.settings_departure_alert))
+                ChoiceRow(DEPARTURE_TIMES, settings.departureAlertMinutes, label = { m ->
+                    if (m == null) {
+                        stringResource(R.string.settings_departure_off)
+                    } else {
+                        String.format(java.util.Locale.ROOT, "%d:%02d", m / MINUTES_PER_HOUR, m % MINUTES_PER_HOUR)
+                    }
+                }) { v -> onUpdate { it.copy(departureAlertMinutes = v) } }
+                Text(
+                    stringResource(R.string.settings_departure_alert_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SwitchRow(
+                    Icons.Rounded.Vibration,
+                    stringResource(R.string.settings_haptics),
+                    settings.hapticsEnabled,
+                ) { v ->
+                    onUpdate { it.copy(hapticsEnabled = v) }
+                }
+            }
+
+            Section {
+                SwitchRow(
+                    Icons.Rounded.Smartphone,
+                    stringResource(R.string.settings_keep_screen_on),
+                    settings.keepScreenOn,
+                ) { v ->
+                    onUpdate { it.copy(keepScreenOn = v) }
+                }
+                Text(
+                    stringResource(R.string.settings_keep_screen_on_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Section {
+                SwitchRow(
+                    Icons.Rounded.Traffic,
+                    stringResource(R.string.settings_traffic),
+                    settings.trafficEnabled,
+                ) { v -> onUpdate { it.copy(trafficEnabled = v) } }
+                if (settings.trafficEnabled) {
+                    TrafficKeySection(settings.tomTomKey) { key -> onUpdate { it.copy(tomTomKey = key) } }
+                }
+            }
+
+            Section {
+                SwitchRow(
+                    Icons.Rounded.Bluetooth,
+                    stringResource(R.string.settings_tunnel_beacons),
+                    settings.tunnelBeaconsEnabled,
+                ) { v -> onUpdate { it.copy(tunnelBeaconsEnabled = v) } }
+                Text(
+                    stringResource(R.string.settings_tunnel_beacons_intro) + " " +
+                        pluralStringResource(
+                            R.plurals.settings_tunnel_beacons_hint,
+                            beaconsCount,
+                            beaconsCount,
+                            confirmedBeacons,
+                        ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (beaconsCount > 0) {
+                    OutlinedButton(onClick = onClearBeacons, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.settings_clear_beacons))
+                    }
+                }
+            }
+        }
+
+        Group(
+            title = stringResource(R.string.settings_group_display),
+            icon = Icons.Rounded.Language,
+            keywords = listOf(
+                stringResource(R.string.settings_language),
+                stringResource(R.string.settings_prayer),
+                stringResource(R.string.settings_calendar),
+                stringResource(R.string.settings_clipboard),
+            ),
+            query = query,
+            expandedByDefault = false,
+        ) {
+            Section {
+                Label(Icons.Rounded.Language, stringResource(R.string.settings_language))
+                ChoiceRow(AppLanguage.entries, language, label = {
+                    if (it == AppLanguage.SYSTEM) stringResource(R.string.settings_language_system) else it.nativeName
+                }) { v -> onLanguage(v) }
+                Text(
+                    stringResource(R.string.settings_language_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Section {
+                SwitchRow(Icons.Rounded.Mosque, stringResource(R.string.settings_prayer), settings.prayerEnabled) { v ->
+                    onUpdate { it.copy(prayerEnabled = v) }
+                }
+                if (settings.prayerEnabled) {
+                    Text(stringResource(R.string.settings_prayer_method), style = MaterialTheme.typography.labelLarge)
+                    ChoiceRow(PrayerMethod.entries, settings.prayerMethod, label = {
+                        stringResource(it.label())
+                    }) { v ->
+                        onUpdate { it.copy(prayerMethod = v) }
+                    }
+                    Text(stringResource(R.string.settings_asr), style = MaterialTheme.typography.labelLarge)
+                    ChoiceRow(AsrMadhab.entries, settings.asrMadhab, label = { stringResource(it.label()) }) { v ->
+                        onUpdate { it.copy(asrMadhab = v) }
+                    }
+                }
+            }
+
+            Section {
+                SwitchRow(
+                    Icons.Rounded.Event,
+                    stringResource(R.string.settings_calendar),
+                    settings.calendarEnabled,
+                ) { enabled ->
+                    if (enabled) onEnableCalendar() else onUpdate { it.copy(calendarEnabled = false) }
+                }
+                SwitchRow(
+                    Icons.Rounded.ContentPaste,
+                    stringResource(R.string.settings_clipboard),
+                    settings.clipboardEnabled,
+                ) { v ->
+                    onUpdate { it.copy(clipboardEnabled = v) }
+                }
+            }
+        }
+
+        Group(
+            title = stringResource(R.string.settings_group_data),
+            icon = Icons.Rounded.Lock,
+            keywords = listOf(
+                stringResource(R.string.trips_title),
+                stringResource(R.string.offline_title),
+                stringResource(R.string.settings_my_data),
+                stringResource(R.string.settings_crash_log),
+            ),
+            query = query,
+            expandedByDefault = false,
+        ) {
+            Section {
+                Label(Icons.Rounded.Route, stringResource(R.string.trips_title))
+                TripLogSection(trips, onClearTrips)
+            }
+
+            Section {
+                Label(Icons.Rounded.CloudDownload, stringResource(R.string.offline_title))
+                OfflineDataSection(offlineData, onDownloadPack, onDeletePack, onImportPack)
+                OfflineMapsSection(offlineMaps, onDownloadMap, onDeleteMap)
+            }
+
+            Section {
+                Label(Icons.Rounded.Lock, stringResource(R.string.settings_my_data))
+                OutlinedButton(onClick = onClearNotes, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.settings_clear_notes, notesCount))
+                }
+                Text(
+                    stringResource(R.string.settings_backup_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.settings_backup_save))
+                }
+                OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.settings_backup_restore))
+                }
+                backupMessage?.let { ok ->
+                    Text(
+                        stringResource(if (ok) R.string.settings_backup_restored else R.string.settings_backup_invalid),
+                        color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-            }) { v -> onUpdate { it.copy(vehicleHeightM = v) } }
-            Text(
-                stringResource(R.string.settings_vehicle_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Label(Icons.Rounded.Eco, stringResource(R.string.settings_critair))
-            ChoiceRow(CRIT_AIR_OPTIONS, settings.critAir, label = { c ->
-                when (c) {
-                    null -> stringResource(R.string.settings_critair_none)
-                    com.masar.data.zfe.CritAir.UNCLASSIFIED -> stringResource(R.string.critair_unclassified)
-                    else -> c.rank.toString()
-                }
-            }) { v -> onUpdate { it.copy(critAir = v) } }
-            Text(
-                stringResource(R.string.settings_critair_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Label(Icons.Rounded.Alarm, stringResource(R.string.settings_departure_alert))
-            ChoiceRow(DEPARTURE_TIMES, settings.departureAlertMinutes, label = { m ->
-                if (m == null) {
-                    stringResource(R.string.settings_departure_off)
-                } else {
-                    String.format(java.util.Locale.ROOT, "%d:%02d", m / MINUTES_PER_HOUR, m % MINUTES_PER_HOUR)
-                }
-            }) { v -> onUpdate { it.copy(departureAlertMinutes = v) } }
-            Text(
-                stringResource(R.string.settings_departure_alert_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SwitchRow(
-                Icons.Rounded.Vibration,
-                stringResource(R.string.settings_haptics),
-                settings.hapticsEnabled,
-            ) { v ->
-                onUpdate { it.copy(hapticsEnabled = v) }
-            }
-        }
-
-        Section {
-            SwitchRow(
-                Icons.Rounded.Smartphone,
-                stringResource(R.string.settings_keep_screen_on),
-                settings.keepScreenOn,
-            ) { v ->
-                onUpdate { it.copy(keepScreenOn = v) }
-            }
-            Text(
-                stringResource(R.string.settings_keep_screen_on_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        Section {
-            SwitchRow(
-                Icons.Rounded.Traffic,
-                stringResource(R.string.settings_traffic),
-                settings.trafficEnabled,
-            ) { v -> onUpdate { it.copy(trafficEnabled = v) } }
-            if (settings.trafficEnabled) {
-                TrafficKeySection(settings.tomTomKey) { key -> onUpdate { it.copy(tomTomKey = key) } }
-            }
-        }
-
-        Section {
-            Label(Icons.Rounded.CloudDownload, stringResource(R.string.offline_title))
-            OfflineDataSection(offlineData, onDownloadPack, onDeletePack, onImportPack)
-            OfflineMapsSection(offlineMaps, onDownloadMap, onDeleteMap)
-        }
-
-        Section {
-            SwitchRow(
-                Icons.Rounded.Bluetooth,
-                stringResource(R.string.settings_tunnel_beacons),
-                settings.tunnelBeaconsEnabled,
-            ) { v -> onUpdate { it.copy(tunnelBeaconsEnabled = v) } }
-            Text(
-                stringResource(R.string.settings_tunnel_beacons_intro) + " " +
-                    pluralStringResource(
-                        R.plurals.settings_tunnel_beacons_hint,
-                        beaconsCount,
-                        beaconsCount,
-                        confirmedBeacons,
-                    ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (beaconsCount > 0) {
-                OutlinedButton(onClick = onClearBeacons, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.settings_clear_beacons))
+                OutlinedButton(
+                    onClick = {
+                        if (confirmClearAll) {
+                            onClearAll()
+                            confirmClearAll = false
+                        } else {
+                            confirmClearAll = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        stringResource(
+                            if (confirmClearAll) R.string.settings_clear_all_confirm else R.string.settings_clear_all,
+                        ),
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
-        }
 
-        Section {
-            SwitchRow(
-                Icons.Rounded.Event,
-                stringResource(R.string.settings_calendar),
-                settings.calendarEnabled,
-            ) { enabled ->
-                if (enabled) onEnableCalendar() else onUpdate { it.copy(calendarEnabled = false) }
-            }
-            SwitchRow(
-                Icons.Rounded.ContentPaste,
-                stringResource(R.string.settings_clipboard),
-                settings.clipboardEnabled,
-            ) { v ->
-                onUpdate { it.copy(clipboardEnabled = v) }
-            }
-        }
-
-        Section {
-            Label(Icons.Rounded.Lock, stringResource(R.string.settings_my_data))
-            OutlinedButton(onClick = onClearNotes, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.settings_clear_notes, notesCount))
-            }
-            Text(
-                stringResource(R.string.settings_backup_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.settings_backup_save))
-            }
-            OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.settings_backup_restore))
-            }
-            backupMessage?.let { ok ->
+            Section {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Label(Icons.Rounded.BugReport, stringResource(R.string.settings_crash_log), Modifier.weight(1f))
+                    TextButton(onClick = { showCrashLog = !showCrashLog }) { Text(if (showCrashLog) "▲" else "▼") }
+                }
+                if (showCrashLog) {
+                    val log = crashLog().ifEmpty { stringResource(R.string.settings_crash_log_empty) }
+                    Text(log, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { onShareCrashLog(log) }) { Text(stringResource(R.string.share)) }
+                }
                 Text(
-                    stringResource(if (ok) R.string.settings_backup_restored else R.string.settings_backup_invalid),
-                    color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-            }
-            OutlinedButton(
-                onClick = {
-                    if (confirmClearAll) {
-                        onClearAll()
-                        confirmClearAll = false
-                    } else {
-                        confirmClearAll = true
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
                 Text(
-                    stringResource(
-                        if (confirmClearAll) R.string.settings_clear_all_confirm else R.string.settings_clear_all,
-                    ),
-                    color = MaterialTheme.colorScheme.error,
+                    stringResource(R.string.settings_about),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
+    }
+}
 
-        Section {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Label(Icons.Rounded.BugReport, stringResource(R.string.settings_crash_log), Modifier.weight(1f))
-                TextButton(onClick = { showCrashLog = !showCrashLog }) { Text(if (showCrashLog) "▲" else "▼") }
-            }
-            if (showCrashLog) {
-                val log = crashLog().ifEmpty { stringResource(R.string.settings_crash_log_empty) }
-                Text(log, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = { onShareCrashLog(log) }) { Text(stringResource(R.string.share)) }
-            }
+/** Groupe de réglages repliable ; déplié d'office quand la recherche le trouve. */
+@Composable
+private fun Group(
+    title: String,
+    icon: ImageVector,
+    keywords: List<String>,
+    query: String,
+    expandedByDefault: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val q = query.trim()
+    if (q.isNotEmpty() && (keywords + title).none { it.contains(q, ignoreCase = true) }) return
+    var open by rememberSaveable(title) { mutableStateOf(expandedByDefault) }
+    val shown = open || q.isNotEmpty()
+    Surface(
+        onClick = { open = !open },
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.fillMaxWidth().semantics { heading() },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
             Text(
-                stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.weight(1f),
             )
-            Text(
-                stringResource(R.string.settings_about),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Icon(
+                if (shown) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
+        }
+    }
+    if (shown) Column(verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+}
+
+/** Consommation : − / + par pas de 0,5 (valeur du type de voiture tant qu'elle n'est pas modifiée). */
+@Composable
+private fun ConsumptionRow(settings: AppSettings, onChange: (Double?) -> Unit) {
+    val context = LocalContext.current
+    val electric = settings.vehicleType.energy == com.masar.data.cost.Energy.ELECTRIC
+    val value = settings.effectiveConsumption
+    val text = com.masar.ui.format.Formatters.numbers(context).apply {
+        minimumFractionDigits = 1
+        maximumFractionDigits = 1
+    }.format(value)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Label(Icons.Rounded.Speed, stringResource(R.string.settings_consumption), Modifier.weight(1f))
+        androidx.compose.material3.IconButton(onClick = {
+            onChange((value - CONSUMPTION_STEP).coerceAtLeast(MIN_CONSUMPTION))
+        }) {
+            Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.settings_consumption_less))
+        }
+        Text(
+            stringResource(if (electric) R.string.settings_kwh_100 else R.string.settings_l_100, text),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        androidx.compose.material3.IconButton(onClick = {
+            onChange((value + CONSUMPTION_STEP).coerceAtMost(MAX_CONSUMPTION))
+        }) {
+            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.settings_consumption_more))
         }
     }
 }
@@ -484,6 +717,24 @@ private fun AsrMadhab.label(): Int = when (this) {
 
 /** Hauteurs proposées : voiture ordinaire, puis utilitaires et camping-cars. */
 private val VEHICLE_HEIGHTS = listOf(null, 2.0, 2.2, 2.5, 3.0)
+private val AUTONOMY_KM: List<Int?> = listOf(null, 300, 400, 500, 600, 800, 1000)
+private val VOICE_RATES = listOf(0.8f, 1f, 1.25f)
+private const val CONSUMPTION_STEP = 0.5
+private const val MIN_CONSUMPTION = 2.0
+private const val MAX_CONSUMPTION = 30.0
+
+@Composable
+private fun com.masar.data.cost.VehicleType.label(): Int = when (this) {
+    com.masar.data.cost.VehicleType.CITY_PETROL -> R.string.vehicle_city_petrol
+    com.masar.data.cost.VehicleType.SEDAN_PETROL -> R.string.vehicle_sedan_petrol
+    com.masar.data.cost.VehicleType.SEDAN_DIESEL -> R.string.vehicle_sedan_diesel
+    com.masar.data.cost.VehicleType.SUV_PETROL -> R.string.vehicle_suv_petrol
+    com.masar.data.cost.VehicleType.SUV_DIESEL -> R.string.vehicle_suv_diesel
+    com.masar.data.cost.VehicleType.VAN_DIESEL -> R.string.vehicle_van_diesel
+    com.masar.data.cost.VehicleType.LPG -> R.string.vehicle_lpg
+    com.masar.data.cost.VehicleType.HYBRID -> R.string.vehicle_hybrid
+    com.masar.data.cost.VehicleType.ELECTRIC -> R.string.vehicle_electric
+}
 private val CRIT_AIR_OPTIONS: List<com.masar.data.zfe.CritAir?> = listOf(null) + com.masar.data.zfe.CritAir.entries
 private const val MINUTES_PER_HOUR = 60
 

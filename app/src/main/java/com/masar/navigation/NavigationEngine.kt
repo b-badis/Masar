@@ -112,7 +112,8 @@ class NavigationEngine(
         List<GeoPoint>,
     ) -> TrafficReport = { _, _ -> TrafficReport(emptyList(), null) },
     /** Vibration courte (true : double, pour une alerte) ; le réglage est vérifié par l'appelant. */
-    private val haptic: (alert: Boolean) -> Unit = {},
+    private val haptic: (com.masar.HapticKind) -> Unit = {},
+    private val voiceRate: () -> Float = { 1f },
 ) {
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow<NavigationState>(NavigationState.Idle)
@@ -143,7 +144,10 @@ class NavigationEngine(
         stop()
         val newScope = CoroutineScope(SupervisorJob() + worker)
         scope = newScope
-        voice = VoiceGuide(appContext, InstructionLanguage.locale()).also { it.muted = muted }
+        voice = VoiceGuide(appContext, InstructionLanguage.locale()).also {
+            it.muted = muted
+            it.rate = voiceRate()
+        }
         tone = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, BEEP_VOLUME) }.getOrNull()
         _state.value = NavigationState.Active(
             destination = destination,
@@ -182,6 +186,24 @@ class NavigationEngine(
         incidentAlerts.clear()
         endTunnelSession()
         _state.value = NavigationState.Idle
+    }
+
+    /**
+     * Toucher le bandeau : réentendre la prochaine instruction (« Dans 300 m, tournez à droite… »),
+     * même voix coupée.
+     */
+    private fun maneuverAhead(progress: RouteProgress) =
+        (_state.value as? NavigationState.Active)?.route?.maneuvers?.getOrNull(progress.nextManeuverIndex)
+
+    fun repeatInstruction() {
+        val active = _state.value as? NavigationState.Active ?: return
+        val progress = active.progress ?: return
+        val maneuver = active.route.maneuvers.getOrNull(progress.nextManeuverIndex) ?: return
+        val text = phrases.inDistance(
+            progress.distanceToNextManeuverMeters,
+            maneuver.verbalAlert ?: maneuver.verbalPre ?: maneuver.instruction,
+        )
+        voice?.speakAlways(text)
     }
 
     fun setMuted(muted: Boolean) {
@@ -430,8 +452,8 @@ class NavigationEngine(
         val noteAhead = noteAlerts?.toAnnounce(currentNotes, progress.distanceAlongMeters, progress.speedKmh ?: 0)
         voice.speakInOrder(announcement, incidentSpeech, noteAhead?.let { phrases.noteAhead(it.type) })
         when {
-            incidentSpeech != null || noteAhead != null -> haptic(true)
-            announcement != null -> haptic(false)
+            incidentSpeech != null || noteAhead != null -> haptic(com.masar.HapticKind.ALERT)
+            announcement != null -> maneuverAhead(progress)?.let { haptic(com.masar.Haptics.kindFor(it.type)) }
         }
         return noteAlerts?.justPassed(currentNotes, progress.distanceAlongMeters)
     }
@@ -496,7 +518,7 @@ class NavigationEngine(
         if (zone == currentZone) return
         when {
             zone != null -> {
-                haptic(true)
+                haptic(com.masar.HapticKind.ALERT)
                 tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_DURATION_MS)
                 voice?.speak(phrases.dangerZone(zone.endMeters - alongMeters, radarLabel()))
             }

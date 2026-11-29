@@ -39,6 +39,18 @@ fun TripLogSection(trips: List<TripRecord>, onClear: () -> Unit) {
         },
         style = MaterialTheme.typography.bodyMedium,
     )
+    if (summary.costs.isNotEmpty()) {
+        Text(
+            stringResource(
+                R.string.trips_month_cost,
+                summary.costs.entries.joinToString(" + ") { (currency, amount) ->
+                    Formatters.money(context, amount, currency)
+                },
+            ),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
     val format = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         trips.takeLast(RECENT).reversed().forEach { trip ->
@@ -48,6 +60,7 @@ fun TripLogSection(trips: List<TripRecord>, onClear: () -> Unit) {
                     trip.destination,
                     Formatters.distance(context, trip.distanceMeters),
                     Formatters.duration(context, trip.durationSeconds.toDouble()),
+                    trip.cost?.let { c -> trip.currency?.let { "≈ " + Formatters.money(context, c, it) } }.orEmpty(),
                 ).filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

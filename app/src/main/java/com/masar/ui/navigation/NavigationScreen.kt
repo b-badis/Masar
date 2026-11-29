@@ -243,6 +243,12 @@ data class NavigationActions(
     /** Garé au parking proposé : la destination d'origine, à rejoindre à pied. */
     val walkTo: com.masar.data.search.Place? = null,
     val onWalkTo: () -> Unit = {},
+    /** Toucher le bandeau de manœuvre : réentendre l'instruction. */
+    val onRepeat: () -> Unit = {},
+    /** Boutons du guidage à gauche (gauchers). */
+    val leftHanded: Boolean = false,
+    /** Guidage simplifié : grande flèche, distance, heure d'arrivée. */
+    val simpleMode: Boolean = false,
 )
 
 @Composable
@@ -298,7 +304,9 @@ private fun ActiveGuidance(
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
+            val repeatLabel = stringResource(R.string.navigation_repeat)
             GuidanceHeader(
+                modifier = Modifier.clickable(onClickLabel = repeatLabel, onClick = actions.onRepeat),
                 maneuver = maneuver,
                 distanceMeters = progress?.distanceToNextManeuverMeters,
                 distanceText = progress?.let { Formatters.distance(context, it.distanceToNextManeuverMeters) },
@@ -315,7 +323,7 @@ private fun ActiveGuidance(
                     Modifier.padding(top = 8.dp),
                 )
             }
-            val incident = state.nextIncident
+            val incident = state.nextIncident.takeUnless { actions.simpleMode }
             val incidentMeters = state.nextIncidentMeters
             if (incident != null && incidentMeters != null && incidentMeters <= INCIDENT_BANNER_M) {
                 IncidentBanner(
@@ -324,11 +332,13 @@ private fun ActiveGuidance(
                     Modifier.padding(top = 8.dp),
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                state.lanes?.takeIf { it > 1 }?.let { lanes ->
-                    InfoChip(text = pluralStringResource(R.plurals.navigation_lanes, lanes, lanes))
+            if (!actions.simpleMode) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                    state.lanes?.takeIf { it > 1 }?.let { lanes ->
+                        InfoChip(text = pluralStringResource(R.plurals.navigation_lanes, lanes, lanes))
+                    }
+                    if (!fast) state.stop?.let { InfoChip(text = stringResource(R.string.navigation_via, it.name)) }
                 }
-                if (!fast) state.stop?.let { InfoChip(text = stringResource(R.string.navigation_via, it.name)) }
             }
         }
 
@@ -365,34 +375,44 @@ private fun ActiveGuidance(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
             ) {
-                if (shouldShowSpeed(speedDisplay, state)) {
-                    SpeedPanel(
-                        speedKmh = progress?.speedKmh,
-                        limitKmh = state.speedLimitKmh,
-                        isOverSpeed = state.isOverSpeed,
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MyLocationButton(onClick = actions.onRecenter)
-                    actions.onVoice?.let { onVoice ->
-                        MapRoundButton(Icons.Rounded.Mic, stringResource(R.string.voice_command), onVoice)
-                    }
-                    if (!fast) {
-                        MapRoundButton(
-                            Icons.Rounded.Route,
-                            stringResource(R.string.navigation_overview),
-                            actions.onOverview,
+                // Gaucher : boutons à gauche, vitesse à droite.
+                val speedPanel: @Composable () -> Unit = {
+                    if (shouldShowSpeed(speedDisplay, state)) {
+                        SpeedPanel(
+                            speedKmh = progress?.speedKmh,
+                            limitKmh = state.speedLimitKmh,
+                            isOverSpeed = state.isOverSpeed,
                         )
                     }
-                    // Bouton « Signaler » : grand, orange, sous le pouce (FEATURES F1). Un toucher signale de nouveau
-                    // le dernier type choisi (avec « Annuler ») ; un appui long ouvre la liste.
-                    ReportButton(
-                        lastReport = actions.lastReport,
-                        onTap = { actions.lastReport?.let(actions.onReport) ?: run { sheet = Sheet.REPORT } },
-                        onLongPress = { sheet = Sheet.REPORT },
-                    )
                 }
+                val buttons: @Composable () -> Unit = {
+                    Column(
+                        horizontalAlignment = if (actions.leftHanded) Alignment.Start else Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        MyLocationButton(onClick = actions.onRecenter)
+                        actions.onVoice?.let { onVoice ->
+                            MapRoundButton(Icons.Rounded.Mic, stringResource(R.string.voice_command), onVoice)
+                        }
+                        if (!fast) {
+                            MapRoundButton(
+                                Icons.Rounded.Route,
+                                stringResource(R.string.navigation_overview),
+                                actions.onOverview,
+                            )
+                        }
+                        // Bouton « Signaler » : grand, orange, sous le pouce (FEATURES F1). Un toucher signale
+                        // de nouveau le dernier type choisi (avec « Annuler ») ; un appui long ouvre la liste.
+                        ReportButton(
+                            lastReport = actions.lastReport,
+                            onTap = { actions.lastReport?.let(actions.onReport) ?: run { sheet = Sheet.REPORT } },
+                            onLongPress = { sheet = Sheet.REPORT },
+                        )
+                    }
+                }
+                if (actions.leftHanded) buttons() else speedPanel()
+                Spacer(Modifier.weight(1f))
+                if (actions.leftHanded) speedPanel() else buttons()
             }
             BottomBar(
                 arrival = arrival,

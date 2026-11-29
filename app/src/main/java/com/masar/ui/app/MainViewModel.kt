@@ -99,7 +99,13 @@ sealed interface Screen {
         val toll: com.masar.data.routing.TollEstimate? = null,
         /** Le trajet traverse une ZFE interdite à ma vignette Crit'Air. */
         val zfe: com.masar.data.zfe.ZfeWarning? = null,
-    ) : Screen
+        /** Coût (carburant + péage) de chaque itinéraire, dans l'ordre de [routes] ; vide pendant le calcul. */
+        val costs: List<com.masar.data.cost.TripCost?> = emptyList(),
+        /** Badges de chaque itinéraire (le plus rapide, le moins cher…). */
+        val tags: List<Set<com.masar.data.routing.RouteTag>> = emptyList(),
+    ) : Screen {
+        val selectedCost: com.masar.data.cost.TripCost? get() = costs.getOrNull(selected)
+    }
 
     data object Navigation : Screen
 
@@ -339,8 +345,21 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         parkedCar.value?.let { showPreview(it, mode = TravelMode.WALK) }
     }
 
-    fun forgetCar() {
+    /** Oublie la voiture garée et rend la place (pour « Annuler ») ; photo et rappel attendent la confirmation. */
+    fun forgetCar(): Place? {
+        val previous = parkedCar.value
         viewModelScope.launch { prefs.setParkedCar(null) }
+        return previous
+    }
+
+    /** « Annuler » : la voiture garée revient, avec sa photo et son rappel de ticket. */
+    fun restoreCar(place: Place) {
+        viewModelScope.launch { prefs.setParkedCar(place) }
+    }
+
+    /** Suppression confirmée (bandeau fermé sans « Annuler ») : photo effacée, rappel de ticket annulé. */
+    fun confirmForgetCar() {
+        if (parkedCar.value != null) return
         carPhoto.delete()
         com.masar.data.parking.TicketReminder.cancel(container.appContext)
     }
@@ -445,8 +464,19 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun goToFavorite(place: Place) = showPreview(place)
 
-    fun removeFavorite(place: Place) {
+    /** Retire un favori ; rend sa position dans la liste (pour « Annuler »). */
+    fun removeFavorite(place: Place): Int {
+        val index = prefs.favorites.value.indexOf(place)
         viewModelScope.launch { prefs.setFavorites(prefs.favorites.value - place) }
+        return index
+    }
+
+    fun restoreFavorite(place: Place, index: Int) {
+        viewModelScope.launch {
+            val list = prefs.favorites.value.toMutableList()
+            list.add(index.coerceIn(0, list.size), place)
+            prefs.setFavorites(list)
+        }
     }
 
     fun removeFromHistory(place: Place) {
@@ -516,11 +546,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 updatePreview { it.copy(isLoading = false, error = AppError.NoLocation) }
                 return@launch
             }
-            val result = container.routing.routes(
+            val result = container.routePlanner.routes(
                 from = origin.toGeoPoint(),
                 to = preview.destination.location,
                 options = routeOptions.value.copy(mode = preview.mode),
-                headingDegrees = if (origin.hasBearing() && origin.hasSpeed() && origin.speed > MOVING_MPS) {
+                heading = if (origin.hasBearing() && origin.hasSpeed() && origin.speed > MOVING_MPS) {
                     origin.bearing.toDouble()
                 } else {
                     null
@@ -528,7 +558,17 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             )
             when (result) {
                 is Outcome.Success -> {
-                    updatePreview { it.copy(routes = result.value, selected = 0, isLoading = false, traffic = null) }
+                    updatePreview {
+                        it.copy(
+                            routes = result.value,
+                            selected = 0,
+                            isLoading = false,
+                            traffic = null,
+                            costs = emptyList(),
+                            tags = com.masar.data.routing.RouteVariants.tags(result.value, emptyList()),
+                        )
+                    }
+                    loadCosts(result.value, preview.mode)
                     loadPreviewTraffic()
                     when {
                         preview.startImmediately -> startNavigation()
@@ -551,11 +591,28 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun selectRoute(index: Int) {
         cancelCountdown()
-        updatePreview { it.copy(selected = index, traffic = null, toll = null, zfe = null) }
+        updatePreview { it.copy(selected = index, traffic = null, zfe = null) }
         loadPreviewTraffic()
     }
 
     private var trafficJob: Job? = null
+
+    /** Carburant + péage de chaque itinéraire voiture, puis badges (« Le moins cher »). */
+    private fun loadCosts(routes: List<Route>, mode: TravelMode) {
+        if (mode != TravelMode.CAR || routes.isEmpty()) return
+        viewModelScope.launch {
+            val costs = container.routePlanner.costs(routes, settings.value)
+            updatePreview {
+                if (it.routes ==
+                    routes
+                ) {
+                    it.copy(costs = costs, tags = com.masar.data.routing.RouteVariants.tags(routes, costs))
+                } else {
+                    it
+                }
+            }
+        }
+    }
 
     private fun loadPreviewTraffic() {
         val preview = _screen.value as? Screen.Preview ?: return
@@ -574,16 +631,6 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
         if (preview.mode != TravelMode.CAR || !settings.value.trafficEnabled) return
         trafficJob?.cancel()
-        if (route.hasTolls) {
-            viewModelScope.launch {
-                val attributes = container.routing.roadAttributes(route)
-                val toll = com.masar.data.routing.TollEstimator.estimate(
-                    attributes.tollMeters,
-                    route.geometry.points.first(),
-                )
-                updatePreview { if (it.routes.getOrNull(it.selected) === route) it.copy(toll = toll) else it }
-            }
-        }
         trafficJob = viewModelScope.launch {
             val geometry = route.geometry
             val step = (geometry.lengthMeters / TRAFFIC_SAMPLES).coerceAtLeast(TRAFFIC_STEP_M)
@@ -618,7 +665,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun startNavigation() {
         val preview = _screen.value as? Screen.Preview ?: return
         val route = preview.routes.getOrNull(preview.selected) ?: return
-        tripMeter.start(preview.destination.name, preview.destination.location)
+        val cost = preview.selectedCost
+        tripMeter.start(
+            preview.destination.name,
+            preview.destination.location,
+            cost?.total,
+            cost?.currency,
+            route.distanceMeters,
+        )
         countdownJob?.cancel()
         engine.start(
             destination = preview.destination,
@@ -1100,6 +1154,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         _walkAfterParking.value = null
         showPreview(destination, mode = TravelMode.WALK, suggestParkings = false, autoStart = false)
     }
+
+    fun repeatInstruction() = engine.repeatInstruction()
 
     fun toggleVoice() {
         val enabled = !voiceEnabled.value

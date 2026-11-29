@@ -41,6 +41,16 @@ object Formatters {
         }
     }
 
+    /** « 8,40 € » ou « 12,5 DT ». */
+    fun money(context: Context, amount: Double, currency: String): String {
+        val tnd = currency == "TND"
+        val text = numbers(context).apply {
+            minimumFractionDigits = if (tnd) 1 else 2
+            maximumFractionDigits = if (tnd) 1 else 2
+        }.format(amount)
+        return context.getString(if (tnd) R.string.money_tnd else R.string.money_eur, text)
+    }
+
     fun arrivalTime(context: Context, remainingSeconds: Double, nowMillis: Long = System.currentTimeMillis()): String =
         DateFormat.getTimeFormat(context).format(Date(nowMillis + (remainingSeconds * MILLIS_PER_SECOND).toLong()))
 }

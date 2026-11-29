@@ -103,6 +103,16 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
                 }
             },
             departureAlertMinutes = prefs.getInt(KEY_DEPARTURE_ALERT, -1).takeIf { it >= 0 },
+            vehicleType = enumOrDefault(
+                prefs.getString(KEY_VEHICLE_TYPE, null),
+                com.masar.data.cost.VehicleType.SEDAN_PETROL,
+            ),
+            consumption = prefs.getFloat(KEY_CONSUMPTION, 0f).takeIf { it > 0f }?.toDouble(),
+            autonomyKm = prefs.getInt(KEY_AUTONOMY, 0).takeIf { it > 0 },
+            voiceRate = prefs.getFloat(KEY_VOICE_RATE, 1f),
+            leftHanded = prefs.getBoolean(KEY_LEFT_HANDED, false),
+            simpleMode = prefs.getBoolean(KEY_SIMPLE_MODE, false),
+            tipsSeen = prefs.getStringSet(KEY_TIPS, emptySet()).orEmpty().toSet(),
         )
         _favorites.value = prefs.getString(KEY_FAVORITES, null)?.let {
             runCatching { json.decodeFromString(ListSerializer(Place.serializer()), it) }.getOrNull()
@@ -141,6 +151,13 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putBoolean(KEY_ONBOARDING, updated.onboardingDone)
             putString(KEY_CRITAIR, updated.critAir?.name)
             putInt(KEY_DEPARTURE_ALERT, updated.departureAlertMinutes ?: -1)
+            putString(KEY_VEHICLE_TYPE, updated.vehicleType.name)
+            putFloat(KEY_CONSUMPTION, updated.consumption?.toFloat() ?: 0f)
+            putInt(KEY_AUTONOMY, updated.autonomyKm ?: 0)
+            putFloat(KEY_VOICE_RATE, updated.voiceRate)
+            putBoolean(KEY_LEFT_HANDED, updated.leftHanded)
+            putBoolean(KEY_SIMPLE_MODE, updated.simpleMode)
+            putStringSet(KEY_TIPS, updated.tipsSeen)
         }
     }
 
@@ -255,6 +272,13 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_FAVORITES = "favorites"
         const val KEY_CRITAIR = "crit_air"
         const val KEY_DEPARTURE_ALERT = "departure_alert_minutes"
+        const val KEY_VEHICLE_TYPE = "vehicle_type"
+        const val KEY_CONSUMPTION = "consumption"
+        const val KEY_AUTONOMY = "autonomy_km"
+        const val KEY_VOICE_RATE = "voice_rate"
+        const val KEY_LEFT_HANDED = "left_handed"
+        const val KEY_SIMPLE_MODE = "simple_mode"
+        const val KEY_TIPS = "tips_seen"
         const val MAX_FAVORITES = 12
         const val MAX_HISTORY_RESTORE = 50
         const val KEY_VOICE = "voice"
@@ -320,7 +344,24 @@ data class AppSettings(
     val critAir: com.masar.data.zfe.CritAir? = null,
     /** Heure de départ habituelle vers le travail, en minutes depuis minuit (null : pas d'alerte de départ). */
     val departureAlertMinutes: Int? = null,
-)
+    /** Type de voiture : remplit la consommation par défaut. */
+    val vehicleType: com.masar.data.cost.VehicleType = com.masar.data.cost.VehicleType.SEDAN_PETROL,
+    /** Consommation saisie (L/100 km, ou kWh/100 km) ; null : celle du type de voiture. */
+    val consumption: Double? = null,
+    /** Autonomie avec un plein (km) ; null : pas de conseil de pause carburant. */
+    val autonomyKm: Int? = null,
+    /** Vitesse de la voix (1 = normale). */
+    val voiceRate: Float = 1f,
+    /** Boutons du guidage à gauche. */
+    val leftHanded: Boolean = false,
+    /** Guidage simplifié : grande flèche, distance et heure d'arrivée. */
+    val simpleMode: Boolean = false,
+    /** Astuces déjà montrées (une seule fois chacune). */
+    val tipsSeen: Set<String> = emptySet(),
+) {
+    /** Consommation utilisée pour les calculs. */
+    val effectiveConsumption: Double get() = consumption ?: vehicleType.consumption
+}
 
 const val ZONES_LAYER = "STREET_PARKING_ZONES"
 

@@ -83,6 +83,20 @@ class FuelPriceRepository(
         }
     }
 
+    /**
+     * Prix médian de [type] dans les stations à environ 8 km de [point] (prix officiels du jour) ;
+     * null hors de France ou si aucune station ne le vend.
+     */
+    suspend fun medianPriceNear(point: GeoPoint, type: FuelType): Double? = withContext(io) {
+        if (!inFrance(point)) return@withContext null
+        val around = listOf(
+            GeoPoint(point.latitude - NEAR_DEG, point.longitude - NEAR_DEG),
+            GeoPoint(point.latitude + NEAR_DEG, point.longitude + NEAR_DEG),
+        )
+        val prices = fetch(around)?.mapNotNull { it.prices[type] }?.sorted().orEmpty()
+        if (prices.isEmpty()) null else prices[prices.size / 2]
+    }
+
     private suspend fun fetch(points: List<GeoPoint>): List<StationPrices>? {
         val south = points.minOf { it.latitude } - MARGIN
         val north = points.maxOf { it.latitude } + MARGIN
@@ -148,6 +162,7 @@ class FuelPriceRepository(
         private const val CALL_TIMEOUT_S = 20L
         private const val MATCH_METERS = 120.0
         private const val MARGIN = 0.01
+        private const val NEAR_DEG = 0.07
         private const val MAX_AREA_DEG2 = 9.0
         private const val TTL_S = 600L
         private val FRANCE_LAT = 41.0..51.5

@@ -75,6 +75,7 @@ class AppContainer(context: Context) {
     )
 
     val fuelPrices by lazy { FuelPriceRepository(httpClient) }
+    val routePlanner by lazy { com.masar.ui.app.RoutePlanner(routing) { fuelPrices } }
     val lowEmissionZones by lazy { com.masar.data.zfe.LowEmissionZoneRepository(appContext, httpClient, io) }
     val parisParkingPrices by lazy { com.masar.data.parking.ParisParkingPrices(httpClient) }
 
@@ -102,7 +103,8 @@ class AppContainer(context: Context) {
         beaconStore = beacons,
         beaconScanner = beaconScanner,
         beaconsEnabled = { preferences.settings.value.tunnelBeaconsEnabled },
-        haptic = { alert -> if (preferences.settings.value.hapticsEnabled) Haptics.pulse(appContext, alert) },
+        haptic = { kind -> if (preferences.settings.value.hapticsEnabled) Haptics.vibrate(appContext, kind) },
+        voiceRate = { preferences.settings.value.voiceRate },
         traffic = { geometry, line ->
             if (preferences.settings.value.trafficEnabled) {
                 traffic.along(geometry, line)

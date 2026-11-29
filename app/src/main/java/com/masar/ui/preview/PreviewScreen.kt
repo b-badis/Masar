@@ -22,13 +22,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.DirectionsBoat
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Toll
 import androidx.compose.material3.AssistChip
@@ -138,7 +143,15 @@ fun PreviewScreen(
                 }
                 carPhoto?.let { CarPhoto(it, carPhotoVersion) }
                 state.zfe?.let { ZfeLine(it) }
-                state.toll?.let { TollLine(it) }
+                if (state.mode == TravelMode.CAR && !state.isLoading && state.error == null) {
+                    state.selectedCost?.let { CostDetails(it, state) }
+                }
+                state.routes.getOrNull(state.selected)?.let { route ->
+                    if (!state.isLoading) {
+                        StepsList(route)
+                        ShareRouteButton(state, route)
+                    }
+                }
                 state.traffic?.takeIf { it.incidents.isNotEmpty() }?.let { TrafficSummary(it) }
                 if (state.streetParking != null || state.nearbyParkings.isNotEmpty()) {
                     ParkingSuggestions(state, onParkAt = {
@@ -251,11 +264,23 @@ private fun RoutesBlock(state: Screen.Preview, onSelectRoute: (Int) -> Unit, onS
             modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
             state.routes.forEachIndexed { index, route ->
-                RouteCard(route, state.routes, index == state.selected) { onSelectRoute(index) }
+                RouteCard(
+                    route,
+                    state.routes,
+                    index == state.selected,
+                    cost = state.costs.getOrNull(index),
+                    costLoading = state.mode == TravelMode.CAR && state.costs.isEmpty(),
+                    tags = state.tags.getOrNull(index).orEmpty(),
+                ) { onSelectRoute(index) }
             }
         }
     } else {
-        Text(routeLabels(selected, state.routes).joinToString(" · "), color = MaterialTheme.colorScheme.secondary)
+        CostText(state.selectedCost, state.mode == TravelMode.CAR && state.costs.isEmpty())
+        Text(
+            (tagLabels(state.tags.getOrNull(state.selected).orEmpty()) + routeLabels(selected, state.routes))
+                .distinct().joinToString(" · "),
+            color = MaterialTheme.colorScheme.secondary,
+        )
     }
     Button(
         onClick = onStart,
@@ -286,12 +311,9 @@ private fun routeLabels(route: Route, routes: List<Route>): List<String> {
     val context = LocalContext.current
     val fastest = routes.minOf { it.durationSeconds }
     return buildList {
-        if (route.durationSeconds == fastest) {
-            add(stringResource(R.string.route_fastest))
-        } else {
+        if (route.durationSeconds != fastest) {
             add(stringResource(R.string.route_slower, Formatters.duration(context, route.durationSeconds - fastest)))
         }
-        if (!route.hasTolls && routes.any { it.hasTolls }) add(stringResource(R.string.route_no_toll))
         if (route.hasTolls) add(stringResource(R.string.route_toll))
         if (route.hasHighways) add(stringResource(R.string.route_highway))
         if (route.hasFerries) add(stringResource(R.string.route_ferry))
@@ -299,7 +321,15 @@ private fun routeLabels(route: Route, routes: List<Route>): List<String> {
 }
 
 @Composable
-private fun RouteCard(route: Route, routes: List<Route>, selected: Boolean, onClick: () -> Unit) {
+private fun RouteCard(
+    route: Route,
+    routes: List<Route>,
+    selected: Boolean,
+    cost: com.masar.data.cost.TripCost?,
+    costLoading: Boolean,
+    tags: Set<com.masar.data.routing.RouteTag>,
+    onClick: () -> Unit,
+) {
     val context = LocalContext.current
     Surface(
         onClick = onClick,
@@ -319,14 +349,46 @@ private fun RouteCard(route: Route, routes: List<Route>, selected: Boolean, onCl
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            CostText(cost, costLoading)
             Text(
-                routeLabels(route, routes).joinToString(" · "),
+                (tagLabels(tags) + routeLabels(route, routes)).distinct().joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.secondary,
             )
         }
     }
 }
+
+/** « ≈ 8,40 € » ; « … » pendant le calcul. */
+@Composable
+private fun CostText(cost: com.masar.data.cost.TripCost?, loading: Boolean) {
+    val context = LocalContext.current
+    when {
+        cost != null -> Text(
+            stringResource(R.string.cost_about, Formatters.money(context, cost.total, cost.currency)),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        loading -> Text(
+            stringResource(R.string.cost_loading),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun tagLabels(tags: Set<com.masar.data.routing.RouteTag>): List<String> =
+    tags.sortedBy { it.ordinal }.map { tag ->
+        stringResource(
+            when (tag) {
+                com.masar.data.routing.RouteTag.FASTEST -> R.string.route_fastest
+                com.masar.data.routing.RouteTag.CHEAPEST -> R.string.route_cheapest
+                com.masar.data.routing.RouteTag.NO_TOLL -> R.string.route_no_toll
+                com.masar.data.routing.RouteTag.SHORTEST -> R.string.route_shortest
+            },
+        )
+    }
 
 @Composable
 private fun OptionsRow(options: RouteOptions, onParking: () -> Unit, onChange: (RouteOptions) -> Unit) {
@@ -493,26 +555,202 @@ internal object TripTimes {
 
 private const val MINUTES_PER_HOUR = 60
 
-/** « Péage ≈ 7 € (estimation, 56 km à péage) ». */
+/**
+ * Détail du coût : carburant (litres × prix au litre, origine du prix), péage, parking conseillé et
+ * marche jusqu'à l'arrivée ; aller-retour et partage entre passagers.
+ */
 @Composable
-private fun TollLine(toll: com.masar.data.routing.TollEstimate) {
+private fun CostDetails(cost: com.masar.data.cost.TripCost, state: Screen.Preview) {
     val context = LocalContext.current
-    val amount = com.masar.ui.format.Formatters.numbers(context).apply {
-        minimumFractionDigits = if (toll.currency == "TND") 1 else 0
-        maximumFractionDigits = if (toll.currency == "TND") 1 else 0
-    }.format(toll.amount)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        IconBadge(Icons.Rounded.Toll, size = 36.dp)
-        Text(
-            stringResource(
-                if (toll.currency == "TND") R.string.toll_estimate_tnd else R.string.toll_estimate_eur,
-                amount,
-                Formatters.distance(context, toll.tollMeters),
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var roundTrip by rememberSaveable { mutableStateOf(false) }
+    var people by rememberSaveable { mutableStateOf(1) }
+    val money = { amount: Double -> Formatters.money(context, amount, cost.currency) }
+    Surface(
+        onClick = { expanded = !expanded },
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IconBadge(Icons.Rounded.Payments, size = 36.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.cost_total, money(cost.adjusted(roundTrip, people))),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        listOfNotNull(
+                            stringResource(R.string.cost_fuel_short, money(cost.fuelCost)),
+                            cost.toll?.let { stringResource(R.string.cost_toll_short, money(it.amount)) },
+                        ).joinToString(" + "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = stringResource(if (expanded) R.string.cost_hide else R.string.cost_show),
+                )
+            }
+            if (expanded) {
+                val amount = Formatters.numbers(context).apply { maximumFractionDigits = 1 }.format(cost.energyAmount)
+                val unit = Formatters.numbers(context).apply {
+                    minimumFractionDigits = 3
+                    maximumFractionDigits = 3
+                }.format(cost.unitPrice)
+                Text(
+                    stringResource(
+                        if (cost.energy ==
+                            com.masar.data.cost.Energy.ELECTRIC
+                        ) {
+                            R.string.cost_energy_kwh
+                        } else {
+                            R.string.cost_energy_liters
+                        },
+                        amount,
+                        unit,
+                        if (cost.currency == "TND") "DT" else "€",
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    stringResource(if (cost.localPrice) R.string.cost_price_local else R.string.cost_price_default),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                cost.toll?.let {
+                    Text(
+                        stringResource(
+                            R.string.cost_toll_detail,
+                            money(it.amount),
+                            Formatters.distance(context, it.tollMeters),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                state.nearbyParkings.firstOrNull()?.let { parking ->
+                    val walk = (parking.distanceMeters * WALK_DETOUR / WALK_M_PER_MIN).toInt().coerceAtLeast(1)
+                    val price = parking.poi.hourlyPrice
+                    Text(
+                        if (price != null) {
+                            stringResource(
+                                R.string.cost_parking_walk_price,
+                                parking.poi.name ?: "Parking",
+                                walk,
+                                money(price),
+                            )
+                        } else {
+                            stringResource(R.string.cost_parking_walk, parking.poi.name ?: "Parking", walk)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.FilterChip(
+                        selected = roundTrip,
+                        onClick = { roundTrip = !roundTrip },
+                        label = { Text(stringResource(R.string.cost_round_trip)) },
+                    )
+                    for (n in 1..MAX_PEOPLE) {
+                        androidx.compose.material3.FilterChip(
+                            selected = people == n,
+                            onClick = { people = n },
+                            label = { Text(pluralStringResource(R.plurals.cost_people, n, n)) },
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.cost_estimate_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
+
+/** Étapes de l'itinéraire avant de partir (repliées par défaut). */
+@Composable
+private fun StepsList(route: Route) {
+    val context = LocalContext.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    val steps = route.maneuvers.drop(1)
+    androidx.compose.material3.TextButton(onClick = { open = !open }) {
+        Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null)
+        Text(
+            pluralStringResource(R.plurals.steps_count, steps.size, steps.size),
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+    if (open) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            steps.forEach { maneuver ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    com.masar.ui.components.ManeuverIcon(
+                        maneuver.type,
+                        size = 24.dp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        maneuver.instruction,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (maneuver.lengthMeters > 0) {
+                        Text(
+                            Formatters.distance(context, maneuver.lengthMeters),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Partager l'itinéraire choisi avant de partir : destination, durée, distance, coût et lien de carte. */
+@Composable
+private fun ShareRouteButton(state: Screen.Preview, route: Route) {
+    val context = LocalContext.current
+    val start = route.geometry.points.first()
+    val end = state.destination.location
+    val link = "https://www.openstreetmap.org/directions?engine=fossgis_valhalla_car&route=" +
+        "${start.latitude},${start.longitude};${end.latitude},${end.longitude}"
+    val cost = state.selectedCost?.let {
+        stringResource(R.string.cost_about, Formatters.money(context, it.total, it.currency))
+    }
+    val text = listOfNotNull(
+        stringResource(
+            R.string.share_route,
+            state.destination.name,
+            Formatters.duration(context, route.durationSeconds),
+            Formatters.distance(context, route.distanceMeters),
+        ),
+        cost,
+        link,
+    ).joinToString("\n")
+    androidx.compose.material3.TextButton(onClick = {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(android.content.Intent.EXTRA_TEXT, text)
+        runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
+    }) {
+        Icon(Icons.Rounded.Share, contentDescription = null)
+        Text(stringResource(R.string.share_route_button), modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+private const val MAX_PEOPLE = 4
+private const val WALK_M_PER_MIN = 80.0
+private const val WALK_DETOUR = 1.3
 
 /** Événements sur l'itinéraire : les deux premiers en clair, puis le nombre restant, et le retard total. */
 @Composable

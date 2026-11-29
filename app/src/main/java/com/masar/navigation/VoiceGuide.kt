@@ -33,6 +33,13 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
 
     @Volatile var muted: Boolean = false
 
+    /** Vitesse de la voix (1 = normale). */
+    @Volatile var rate: Float = 1f
+        set(value) {
+            field = value
+            if (ready) tts.setSpeechRate(value)
+        }
+
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
         val result = tts.setLanguage(locale)
@@ -40,6 +47,7 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
             tts.setLanguage(Locale.getDefault())
         }
         tts.setAudioAttributes(attributes)
+        tts.setSpeechRate(rate)
         tts.setOnUtteranceProgressListener(
             object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
@@ -65,6 +73,13 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
         }
         requestFocus()
         tts.speak(text, if (afterCurrent) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
+    }
+
+    /** Demandé par l'utilisateur (toucher le bandeau) : dit même si la voix est coupée. */
+    fun speakAlways(text: String) {
+        if (!ready || text.isBlank()) return
+        requestFocus()
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
     }
 
     fun shutdown() {

@@ -29,12 +29,22 @@ data class TripRecord(
     /** Position de la destination (absente des trajets enregistrés avant cette version). */
     val lat: Double? = null,
     val lon: Double? = null,
+    /** Coût estimé (carburant + péage), proportionnel à la distance réellement parcourue. */
+    val cost: Double? = null,
+    val currency: String? = null,
 ) {
     val start: Instant get() = Instant.ofEpochMilli(startEpochMs)
 }
 
 /** Totaux d'un mois (FEATURES N3). */
-data class MonthSummary(val month: YearMonth, val trips: Int, val distanceMeters: Double, val durationSeconds: Long)
+data class MonthSummary(
+    val month: YearMonth,
+    val trips: Int,
+    val distanceMeters: Double,
+    val durationSeconds: Long,
+    /** Coûts du mois par monnaie (« EUR » → 46,2). */
+    val costs: Map<String, Double> = emptyMap(),
+)
 
 /** Carnet de trajets, gardé sur le téléphone (500 derniers trajets au plus). */
 class TripLogStore(context: Context, private val io: CoroutineDispatcher) {
@@ -85,7 +95,18 @@ class TripLogStore(context: Context, private val io: CoroutineDispatcher) {
 
 fun List<TripRecord>.monthSummary(month: YearMonth, zone: ZoneId = ZoneId.systemDefault()): MonthSummary {
     val inMonth = filter { YearMonth.from(it.start.atZone(zone)) == month }
-    return MonthSummary(month, inMonth.size, inMonth.sumOf { it.distanceMeters }, inMonth.sumOf { it.durationSeconds })
+    val costs = inMonth.filter { it.cost != null && it.currency != null }
+        .groupBy { it.currency!! }
+        .mapValues { (_, list) -> list.sumOf { it.cost!! } }
+    return MonthSummary(
+        month,
+        inMonth.size,
+        inMonth.sumOf {
+            it.distanceMeters
+        },
+        inMonth.sumOf { it.durationSeconds },
+        costs,
+    )
 }
 
 /**
@@ -96,12 +117,23 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
     private var startMs = 0L
     private var destination = ""
     private var destinationPoint: com.masar.core.geo.GeoPoint? = null
+    private var costPerMeter: Double? = null
+    private var currency: String? = null
     private var traveled = 0.0
     private var lastRouteLength = -1.0
     private var lastAlong = 0.0
     private var active = false
 
-    fun start(destinationName: String, point: com.masar.core.geo.GeoPoint? = null) {
+    /** [cost] : coût estimé de l'itinéraire choisi ([routeMeters] de long), pour le carnet. */
+    fun start(
+        destinationName: String,
+        point: com.masar.core.geo.GeoPoint? = null,
+        cost: Double? = null,
+        currency: String? = null,
+        routeMeters: Double? = null,
+    ) {
+        costPerMeter = if (cost != null && routeMeters != null && routeMeters > 0) cost / routeMeters else null
+        this.currency = currency
         startMs = clock()
         destination = destinationName
         destinationPoint = point
@@ -137,6 +169,8 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
             destination,
             destinationPoint?.latitude,
             destinationPoint?.longitude,
+            costPerMeter?.let { it * traveled },
+            currency.takeIf { costPerMeter != null },
         )
             .takeIf { traveled >= MIN_TRIP_M }
     }
