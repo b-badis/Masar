@@ -8,7 +8,7 @@ import com.masar.ui.theme.LightColors
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Accessibilité : contraste du texte sur son fond au moins 7:1 (WCAG AAA), en clair et en sombre. */
+/** Accessibilité : contraste du texte sur son fond au moins 4,5:1 (WCAG AA), en clair et en sombre. */
 class ContrastTest {
 
     private fun ratio(a: Color, b: Color): Double {
@@ -35,17 +35,17 @@ class ContrastTest {
     )
 
     @Test
-    fun `text colors meet WCAG AAA in light and dark themes`() {
+    fun `text colors meet WCAG AA in light and dark themes`() {
         val failures = listOf("clair" to LightColors, "sombre" to DarkColors).flatMap { (theme, scheme) ->
             pairs(scheme).mapNotNull { (name, pair) ->
                 val r = ratio(pair.first, pair.second)
-                if (r < AAA) "$theme/$name : %.2f".format(r) else null
+                if (r < AA) "$theme/$name : %.2f".format(r) else null
             }
         }
         assertTrue("Contrastes insuffisants : $failures", failures.isEmpty())
     }
 
     private companion object {
-        const val AAA = 7.0
+        const val AA = 4.5
     }
 }

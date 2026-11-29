@@ -513,13 +513,11 @@
     <string name="car_bt_title">سيارتك متصلة</string>
     <string name="car_bt_text">هل ننطلق؟ %1$s: المس للحصول على المسار.</string>
     <string name="stops_title">المحطات</string>
-    <string name="stop_numbered">%1$d. %2$s</string>
     <string name="stop_remove_named">إزالة المحطة %1$s</string>
     <string name="stop_add">إضافة محطة</string>
     <string name="stops_optimize">تحسين الترتيب</string>
     <string name="weather_on_route">%1$s في الطريق حوالي %2$s</string>
     <string name="weather_arrival">%1$s عند الوصول</string>
-    <string name="weather_temperature">%1$d °م</string>
     <string name="weather_source">الطقس: Open-Meteo</string>
     <string name="sky_clear">صحو</string>
     <string name="sky_cloudy">غائم</string>
@@ -530,13 +528,15 @@
     <string name="sky_ice">جليد محتمل</string>
     <string name="sky_storm">عواصف رعدية</string>
     <plurals name="route_download_text">
-        <item quantity="zero">دون اتصال لهذه الرحلة: %1$d منطقة، %2$s</item>
-        <item quantity="one">دون اتصال لهذه الرحلة: منطقة واحدة، %2$s</item>
-        <item quantity="two">دون اتصال لهذه الرحلة: منطقتان، %2$s</item>
-        <item quantity="few">دون اتصال لهذه الرحلة: %1$d مناطق، %2$s</item>
-        <item quantity="many">دون اتصال لهذه الرحلة: %1$d منطقة، %2$s</item>
-        <item quantity="other">دون اتصال لهذه الرحلة: %1$d منطقة، %2$s</item>
+        <item quantity="zero">%1$d منطقة · %2$s</item>
+        <item quantity="one">منطقة واحدة · %2$s</item>
+        <item quantity="two">منطقتان · %2$s</item>
+        <item quantity="few">%1$d مناطق · %2$s</item>
+        <item quantity="many">%1$d منطقة · %2$s</item>
+        <item quantity="other">%1$d منطقة · %2$s</item>
     </plurals>
+    <string name="route_download_title">دون اتصال لهذه الرحلة</string>
+    <string name="weather_arrival_temperature">%1$d °م عند الوصول</string>
     <string name="route_download_action">تنزيل</string>
     <string name="co2_kg">%1$s كغ CO₂</string>
     <string name="charge_stop_tip">رحلة %1$s، أطول من مدى سيارتك: خطط لشحن البطارية.</string>

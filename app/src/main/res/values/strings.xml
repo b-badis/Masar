@@ -496,13 +496,11 @@
     <string name="car_bt_title">Votre voiture est connectée</string>
     <string name="car_bt_text">On y va ? %1$s : touchez pour l\'itinéraire.</string>
     <string name="stops_title">Étapes</string>
-    <string name="stop_numbered">%1$d. %2$s</string>
     <string name="stop_remove_named">Retirer l\'étape %1$s</string>
     <string name="stop_add">Ajouter une étape</string>
     <string name="stops_optimize">Optimiser l\'ordre</string>
     <string name="weather_on_route">%1$s sur le trajet vers %2$s</string>
     <string name="weather_arrival">%1$s à l\'arrivée</string>
-    <string name="weather_temperature">%1$d °C</string>
     <string name="weather_source">Météo : Open-Meteo</string>
     <string name="sky_clear">Beau temps</string>
     <string name="sky_cloudy">Nuageux</string>
@@ -513,10 +511,12 @@
     <string name="sky_ice">Verglas possible</string>
     <string name="sky_storm">Orages</string>
     <plurals name="route_download_text">
-        <item quantity="one">Hors ligne pour ce trajet : %1$d région, %2$s</item>
-        <item quantity="many">Hors ligne pour ce trajet : %1$d régions, %2$s</item>
-        <item quantity="other">Hors ligne pour ce trajet : %1$d régions, %2$s</item>
+        <item quantity="one">%1$d région · %2$s</item>
+        <item quantity="many">%1$d régions · %2$s</item>
+        <item quantity="other">%1$d régions · %2$s</item>
     </plurals>
+    <string name="route_download_title">Hors ligne pour ce trajet</string>
+    <string name="weather_arrival_temperature">%1$d °C à l\'arrivée</string>
     <string name="route_download_action">Télécharger</string>
     <string name="co2_kg">%1$s kg CO₂</string>
     <string name="charge_stop_tip">Trajet de %1$s, plus long que votre autonomie : prévoyez une recharge.</string>

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
@@ -62,7 +63,7 @@ internal val LocalPreviewHelpers = staticCompositionLocalOf { PreviewHelpers() }
 internal fun StopsBlock(stops: List<Place>, onRemove: (Int) -> Unit) {
     val helpers = LocalPreviewHelpers.current
     if (!helpers.showStops && stops.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (stops.isNotEmpty()) {
             Text(
                 stringResource(R.string.stops_title),
@@ -71,10 +72,25 @@ internal fun StopsBlock(stops: List<Place>, onRemove: (Int) -> Unit) {
             )
         }
         stops.forEachIndexed { index, stop ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            (index + 1).toString(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
                 Text(
-                    stringResource(R.string.stop_numbered, index + 1, stop.name),
-                    style = MaterialTheme.typography.bodyMedium,
+                    stop.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = { onRemove(index) }) {
@@ -87,7 +103,11 @@ internal fun StopsBlock(stops: List<Place>, onRemove: (Int) -> Unit) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (helpers.showStops && stops.size < com.masar.navigation.NavigationEngine.MAX_STOPS) {
-                TextButton(onClick = helpers.onAddStop, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(
+                    onClick = helpers.onAddStop,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Icon(Icons.Rounded.AddLocation, contentDescription = null)
                     Text(stringResource(R.string.stop_add), modifier = Modifier.padding(start = 6.dp))
                 }
@@ -106,19 +126,19 @@ internal fun StopsBlock(stops: List<Place>, onRemove: (Int) -> Unit) {
 internal fun WeatherLine(weather: RouteWeather) {
     val arrival = weather.arrival ?: return
     val worst = weather.worst
-    val format = DateTimeFormatter.ofPattern("H:mm")
+    val format = DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
     fun hour(epoch: Long) = Instant.ofEpochSecond(epoch).atZone(ZoneId.systemDefault()).format(format)
     val shown = worst ?: arrival
-    val text = buildString {
-        if (worst != null) {
-            append(stringResource(R.string.weather_on_route, skyLabel(worst.sky), hour(worst.epochSeconds)))
-        } else {
-            append(stringResource(R.string.weather_arrival, skyLabel(arrival.sky)))
-        }
-        arrival.temperatureC?.let {
-            append(" · ").append(stringResource(R.string.weather_temperature, it.roundToInt()))
-        }
+    val text = if (worst != null) {
+        stringResource(R.string.weather_on_route, skyLabel(worst.sky), hour(worst.epochSeconds))
+    } else {
+        stringResource(R.string.weather_arrival, skyLabel(arrival.sky))
     }
+    // Ligne secondaire : température à l'arrivée et source (attribution CC BY).
+    val detail = listOfNotNull(
+        arrival.temperatureC?.let { stringResource(R.string.weather_arrival_temperature, it.roundToInt()) },
+        stringResource(R.string.weather_source),
+    ).joinToString(" · ")
     val warning = worst != null
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -137,9 +157,9 @@ internal fun WeatherLine(weather: RouteWeather) {
             }
             Icon(skyIcon(shown.sky), contentDescription = null, tint = tint)
             Column(Modifier.weight(1f)) {
-                Text(text, style = MaterialTheme.typography.bodyMedium, color = tint)
+                Text(text, style = MaterialTheme.typography.bodyLarge, color = tint)
                 Text(
-                    stringResource(R.string.weather_source),
+                    detail,
                     style = MaterialTheme.typography.labelSmall,
                     color = tint,
                 )
@@ -175,20 +195,37 @@ private fun skyIcon(sky: Sky): ImageVector = when (sky) {
 internal fun RouteDownloadLine(download: RouteDownload) {
     val context = LocalContext.current
     val helpers = LocalPreviewHelpers.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(Icons.Rounded.CloudDownload, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-        Text(
-            androidx.compose.ui.res.pluralStringResource(
-                R.plurals.route_download_text,
-                download.regions,
-                download.regions,
-                android.text.format.Formatter.formatShortFileSize(context, download.bytes),
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
-        OutlinedButton(onClick = helpers.onDownload, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.route_download_action))
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        ) {
+            Icon(Icons.Rounded.CloudDownload, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.route_download_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    androidx.compose.ui.res.pluralStringResource(
+                        R.plurals.route_download_text,
+                        download.regions,
+                        download.regions,
+                        android.text.format.Formatter.formatShortFileSize(context, download.bytes),
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            OutlinedButton(onClick = helpers.onDownload, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.route_download_action))
+            }
         }
     }
 }

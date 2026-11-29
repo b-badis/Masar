@@ -481,13 +481,11 @@
     <string name="car_bt_title">Your car is connected</string>
     <string name="car_bt_text">Ready to go? %1$s: tap for directions.</string>
     <string name="stops_title">Stops</string>
-    <string name="stop_numbered">%1$d. %2$s</string>
     <string name="stop_remove_named">Remove stop %1$s</string>
     <string name="stop_add">Add a stop</string>
     <string name="stops_optimize">Optimize order</string>
     <string name="weather_on_route">%1$s on the way around %2$s</string>
     <string name="weather_arrival">%1$s on arrival</string>
-    <string name="weather_temperature">%1$d °C</string>
     <string name="weather_source">Weather: Open-Meteo</string>
     <string name="sky_clear">Fair</string>
     <string name="sky_cloudy">Cloudy</string>
@@ -498,9 +496,11 @@
     <string name="sky_ice">Possible ice</string>
     <string name="sky_storm">Thunderstorms</string>
     <plurals name="route_download_text">
-        <item quantity="one">Offline for this trip: %1$d region, %2$s</item>
-        <item quantity="other">Offline for this trip: %1$d regions, %2$s</item>
+        <item quantity="one">%1$d region · %2$s</item>
+        <item quantity="other">%1$d regions · %2$s</item>
     </plurals>
+    <string name="route_download_title">Offline for this trip</string>
+    <string name="weather_arrival_temperature">%1$d °C on arrival</string>
     <string name="route_download_action">Download</string>
     <string name="co2_kg">%1$s kg CO₂</string>
     <string name="charge_stop_tip">%1$s trip, longer than your range: plan a charge.</string>

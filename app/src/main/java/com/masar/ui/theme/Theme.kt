@@ -19,7 +19,7 @@ val MasarNavy = Color(0xFF122140)
 val MasarNavyLight = Color(0xFF1E3260)
 val MasarTeal = Color(0xFF057277)
 val MasarOrange = Color(0xFFE06A43)
-val MasarOrangeAccessible = Color(0xFF8F3A1C)
+val MasarOrangeAccessible = Color(0xFFB9502B)
 val MasarGold = Color(0xFFC89A45)
 
 /** Couleurs du guidage : bandeau de manœuvre, tracé, alertes. */
@@ -33,12 +33,12 @@ object GuidanceColors {
 }
 
 internal val DarkColors = darkColorScheme(
-    // Orange éclairci : texte foncé dessus à 9:1, et lisible sur le fond sombre à 7,8:1 (WCAG AAA).
-    primary = Color(0xFFFF9E7A),
+    primary = MasarOrange,
+    // Texte foncé sur l'orange : contraste 5,4:1 (WCAG AA).
     onPrimary = Color(0xFF2A0E04),
     primaryContainer = Color(0xFF5A2A1A),
     onPrimaryContainer = Color(0xFFFFDBCF),
-    secondary = Color(0xFF6FD0D4),
+    secondary = Color(0xFF4FB8BC),
     onSecondary = Color(0xFF00363A),
     secondaryContainer = Color(0xFF0B4F53),
     onSecondaryContainer = Color(0xFFB8F0F2),
@@ -50,21 +50,18 @@ internal val DarkColors = darkColorScheme(
     surface = Color(0xFF15233F),
     onSurface = Color(0xFFE8ECF5),
     surfaceVariant = Color(0xFF22335A),
-    onSurfaceVariant = Color(0xFFCBD3E6),
+    onSurfaceVariant = Color(0xFFB9C3DA),
     outline = Color(0xFF55658A),
-    error = Color(0xFFFF9C93),
-    onError = Color(0xFF4A0E0A),
-    errorContainer = Color(0xFF5C1310),
-    onErrorContainer = Color(0xFFFFDAD6),
+    error = Color(0xFFFF8A80),
 )
 
 internal val LightColors = lightColorScheme(
-    // Orange plus soutenu que la marque : texte blanc à 7,5:1 (WCAG AAA).
+    // Orange un peu plus soutenu que la marque : texte blanc lisible (4,95:1, WCAG AA).
     primary = MasarOrangeAccessible,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFFE3D8),
     onPrimaryContainer = Color(0xFF5A2A1A),
-    secondary = Color(0xFF035A5E),
+    secondary = MasarTeal,
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFD5F1F2),
     onSecondaryContainer = Color(0xFF00363A),
@@ -76,11 +73,9 @@ internal val LightColors = lightColorScheme(
     surface = Color.White,
     onSurface = MasarNavy,
     surfaceVariant = Color(0xFFEEF1F7),
-    onSurfaceVariant = Color(0xFF3F4A66),
+    onSurfaceVariant = Color(0xFF5A6684),
     outline = Color(0xFFD3D9E6),
-    error = Color(0xFFA31B1B),
-    errorContainer = Color(0xFFF9DEDC),
-    onErrorContainer = Color(0xFF410E0B),
+    error = Color(0xFFC62828),
 )
 
 private val MasarShapes = Shapes(

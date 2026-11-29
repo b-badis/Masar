@@ -5,11 +5,13 @@ package com.masar.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.masar.core.geo.GeoPoint
 import com.masar.core.geo.Polyline
@@ -200,7 +202,7 @@ class ScreenshotsTest {
             waitingForFix = false,
             onOpenLocationSettings = noop,
             cards = HomeCards(
-                nextPrayerLabel = "Asr à 15:42 · dans 1 h 12",
+                nextPrayerLabel = "Asr at 3:42 PM · in 1 h 12",
                 hasParkedCar = true,
                 homeEta = "18 min",
                 workEta = "25 min",
@@ -303,6 +305,85 @@ class ScreenshotsTest {
             onRetry = noop,
             onBack = noop,
             onInteraction = noop,
+        )
+    }
+
+    /** Aides du trajet (lot H) : étapes, météo, cartes hors ligne du trajet. */
+    @Test
+    fun routeHelpers() = capture("07-apercu-aides") {
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.masar.ui.preview.LocalPreviewHelpers provides com.masar.ui.preview.PreviewHelpers(canOptimize = true),
+        ) {
+            androidx.compose.material3.Surface {
+                androidx.compose.foundation.layout.Column(
+                    modifier = androidx.compose.ui.Modifier.padding(18.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
+                ) {
+                    com.masar.ui.preview.StopsBlock(
+                        listOf(
+                            com.masar.data.search.Place.of(
+                                "Boulangerie Paul",
+                                "",
+                                GeoPoint(48.86, 2.31),
+                                com.masar.data.search.PlaceKind.POI,
+                            ),
+                            com.masar.data.search.Place.of(
+                                "Gare de Lyon",
+                                "",
+                                GeoPoint(48.84, 2.37),
+                                com.masar.data.search.PlaceKind.POI,
+                            ),
+                        ),
+                    ) {}
+                    com.masar.ui.preview.WeatherLine(
+                        com.masar.data.weather.RouteWeather(
+                            listOf(
+                                com.masar.data.weather.WeatherAt(
+                                    GeoPoint(47.0, 3.0),
+                                    1_764_421_200,
+                                    com.masar.data.weather.Sky.RAIN,
+                                    9.0,
+                                ),
+                                com.masar.data.weather.WeatherAt(
+                                    GeoPoint(45.7, 4.8),
+                                    1_764_428_400,
+                                    com.masar.data.weather.Sky.CLOUDY,
+                                    12.0,
+                                ),
+                            ),
+                        ),
+                    )
+                    com.masar.ui.preview.RouteDownloadLine(
+                        com.masar.data.offline.RouteDownload(
+                            listOf(com.masar.data.offline.MapInfo("ara", "ARA", "ara.pmtiles", 180_000_000)),
+                            listOf(com.masar.data.offline.PackInfo("ara", "ARA", "ara.json.gz", 2_000_000)),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** Arrivée : bilan du trajet, paiement du stationnement, erreur de carte. */
+    @Test
+    fun arrival() = capture("08-arrivee") {
+        NavigationScreen(
+            speedDisplay = com.masar.data.prefs.SpeedDisplay.ALWAYS,
+            state = NavigationState.Arrived(destination),
+            nextPrayer = null,
+            actions = NavigationActions(noop, noop, noop, noop, {}, noop, {}, noop, {}, {}).copy(
+                summary = com.masar.data.trips.TripRecord(
+                    0,
+                    2_280,
+                    8_400.0,
+                    "Tour Eiffel",
+                    cost = 1.11,
+                    currency = "EUR",
+                    co2Kg = 1.4,
+                ),
+                showParkingPay = true,
+                onMapError = {},
+            ),
         )
     }
 
