@@ -98,7 +98,7 @@ La clé de signature des versions publiées n'est **jamais** dans le dépôt : l
 Voir [docs/SIGNATURE.md](docs/SIGNATURE.md). Sans ces secrets, la CI construit et teste l'appli mais ne publie pas.
 
 ## Icône
-Source : [`branding/icon-source.jpg`](branding/icon-source.jpg). Icône adaptative Android (avec version
+Source : [`branding/icon-source.jpg`](branding/icon-source.jpg), image générée avec Gemini (Google) pour ce projet. Icône adaptative Android (avec version
 monochrome pour les icônes à thème) dans `app/src/main/res/mipmap-*`, icône Play Store 512 px dans `branding/`.
 
 ## Sources de données
