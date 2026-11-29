@@ -476,4 +476,20 @@
     <string name="settings_sources">Sources et licences</string>
     <string name="settings_sources_text">Cartes et lieux © contributeurs OpenStreetMap (ODbL) · fond de carte OpenFreeMap, OpenMapTiles, Protomaps · itinéraires Valhalla (FOSSGIS) · adresses Base Adresse Nationale · prix des carburants, zones à faibles émissions, stationnement : données publiques (Licence Ouverte) · trafic Bison Futé, Ville de Paris, TomTom (avec votre clé). Masar est un logiciel libre sous licence GNU GPL v3.</string>
     <string name="places_attribution">Lieux © contributeurs OpenStreetMap</string>
+    <string name="offline_group_france">France métropolitaine (toutes les régions)</string>
+    <string name="offline_download_all">Tout télécharger</string>
+    <string name="offline_downloading_region">Téléchargement… %1$s</string>
+    <string name="offline_maps_search">Rechercher : région, département, ville, code postal</string>
+    <string name="offline_maps_no_match">Aucune carte pour cette recherche.</string>
+    <string name="offline_maps_here">%1$s (vous êtes ici)</string>
+    <plurals name="offline_group_status">
+        <item quantity="one">%1$d région · %2$s Mo · %3$d installée</item>
+        <item quantity="many">%1$d régions · %2$s Mo · %3$d installées</item>
+        <item quantity="other">%1$d régions · %2$s Mo · %3$d installées</item>
+    </plurals>
+    <plurals name="offline_update_count">
+        <item quantity="one">Mettre à jour (%1$d)</item>
+        <item quantity="many">Mettre à jour (%1$d)</item>
+        <item quantity="other">Mettre à jour (%1$d)</item>
+    </plurals>
 </resources>

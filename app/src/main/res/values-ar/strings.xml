@@ -487,4 +487,26 @@
     <string name="settings_sources">المصادر والتراخيص</string>
     <string name="settings_sources_text">الخرائط والأماكن © مساهمو OpenStreetMap (ODbL) · الخريطة الأساسية OpenFreeMap وOpenMapTiles وProtomaps · المسارات Valhalla (FOSSGIS) · العناوين Base Adresse Nationale · أسعار الوقود ومناطق الانبعاثات المنخفضة والمواقف: بيانات عامة مفتوحة · حركة المرور Bison Futé ومدينة باريس وTomTom (بمفتاحك). مسار برنامج حر بترخيص GNU GPL v3.</string>
     <string name="places_attribution">الأماكن © مساهمو OpenStreetMap</string>
+    <string name="offline_group_france">فرنسا القارية (كل المناطق)</string>
+    <string name="offline_download_all">تنزيل الكل</string>
+    <string name="offline_downloading_region">جارٍ التنزيل… %1$s</string>
+    <string name="offline_maps_search">ابحث: منطقة، مقاطعة، مدينة، رمز بريدي</string>
+    <string name="offline_maps_no_match">لا توجد خريطة لهذا البحث.</string>
+    <string name="offline_maps_here">%1$s (أنت هنا)</string>
+    <plurals name="offline_group_status">
+        <item quantity="zero">%1$d · %2$s م.ب · %3$d</item>
+        <item quantity="one">منطقة واحدة · %2$s م.ب · %3$d مثبتة</item>
+        <item quantity="two">منطقتان · %2$s م.ب · %3$d مثبتة</item>
+        <item quantity="few">%1$d مناطق · %2$s م.ب · %3$d مثبتة</item>
+        <item quantity="many">%1$d منطقة · %2$s م.ب · %3$d مثبتة</item>
+        <item quantity="other">%1$d منطقة · %2$s م.ب · %3$d مثبتة</item>
+    </plurals>
+    <plurals name="offline_update_count">
+        <item quantity="zero">تحديث (%1$d)</item>
+        <item quantity="one">تحديث (%1$d)</item>
+        <item quantity="two">تحديث (%1$d)</item>
+        <item quantity="few">تحديث (%1$d)</item>
+        <item quantity="many">تحديث (%1$d)</item>
+        <item quantity="other">تحديث (%1$d)</item>
+    </plurals>
 </resources>

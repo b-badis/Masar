@@ -32,7 +32,23 @@ data class PackInfo(
     val file: String,
     val bytes: Long = 0,
     val generated: String = "",
-)
+    /** « france », « tunisia » : « Toute la France » télécharge tout le groupe. */
+    val group: String = "",
+    /** Emprise [sud, ouest, nord, est] ; vide pour les anciens packs (alors lus pour savoir ce qu'ils couvrent). */
+    val bbox: List<Double> = emptyList(),
+) {
+    /** Le pack peut contenir ce point (emprise élargie de 0,05° pour les lieux en bordure). */
+    fun mayCover(point: GeoPoint): Boolean = bbox.size != PACK_BBOX_SIZE ||
+        point.latitude in bbox[SOUTH] - PACK_MARGIN_DEG..bbox[NORTH] + PACK_MARGIN_DEG &&
+        point.longitude in bbox[WEST] - PACK_MARGIN_DEG..bbox[EAST] + PACK_MARGIN_DEG
+}
+
+private const val PACK_BBOX_SIZE = 4
+private const val SOUTH = 0
+private const val WEST = 1
+private const val NORTH = 2
+private const val EAST = 3
+private const val PACK_MARGIN_DEG = 0.05
 
 @Serializable
 private data class PackCatalog(val version: Int = 1, val packs: List<PackInfo> = emptyList())
@@ -63,7 +79,10 @@ class OfflinePacksRepository(
         .readTimeout(DOWNLOAD_READ_TIMEOUT_S, TimeUnit.SECONDS)
         .build()
 
-    private val loaded = mutableMapOf<String, OfflinePack>()
+    /** Packs lus en mémoire : les plus récemment utilisés seulement (toute la France ne tient pas en mémoire). */
+    private val loaded = object : LinkedHashMap<String, OfflinePack>(MAX_LOADED + 1, LOAD_FACTOR, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, OfflinePack>?) = size > MAX_LOADED
+    }
 
     private val _catalog = MutableStateFlow<List<PackInfo>>(emptyList())
     val catalog: StateFlow<List<PackInfo>> = _catalog.asStateFlow()
@@ -207,16 +226,37 @@ class OfflinePacksRepository(
     }
 
     /** Pack installé couvrant ce point, lu en mémoire au premier usage ; null s'il n'y en a pas. */
-    suspend fun packFor(point: GeoPoint): OfflinePack? = allLoaded().firstOrNull { it.covers(point) }
+    suspend fun packFor(point: GeoPoint): OfflinePack? = packsNear(point).firstOrNull { it.covers(point) }
 
-    suspend fun allLoaded(): List<OfflinePack> = withContext(io) {
+    /** Packs dont l'emprise contient ce point : seuls eux sont lus en mémoire. */
+    suspend fun packsNear(point: GeoPoint): List<OfflinePack> = withContext(io) {
         mutex.withLock {
-            _installed.value.mapNotNull { info ->
-                loaded[info.region] ?: runCatching { OfflinePack.parse(readGzip(packFile(info.region))) }
-                    .getOrNull()
-                    ?.also { loaded[info.region] = it }
+            _installed.value.filter { it.mayCover(point) }.mapNotNull { info -> loadLocked(info.region) }
+        }
+    }
+
+    private fun loadLocked(region: String): OfflinePack? = loaded[region]
+        ?: runCatching { OfflinePack.parse(readGzip(packFile(region))) }.getOrNull()?.also { loaded[region] = it }
+
+    /**
+     * Télécharge tous les packs d'un groupe (« Toute la France ») qui manquent ou ont une version plus récente ;
+     * rend la première erreur, après avoir tenté tous les packs.
+     */
+    suspend fun downloadGroup(group: String): Outcome<Unit> {
+        val catalog = _catalog.value.ifEmpty { (refreshCatalog() as? Outcome.Success)?.value.orEmpty() }
+        var failure: Outcome.Failure? = null
+        catalog.filter { it.group == group }.forEach { available ->
+            val installed = _installed.value.firstOrNull { it.region == available.region }
+            if (installed == null || available.generated > installed.generated) {
+                (download(available) as? Outcome.Failure)?.let { failure = failure ?: it }
             }
         }
+        return failure ?: Outcome.Success(Unit)
+    }
+
+    /** Supprime tous les packs installés d'un groupe. */
+    suspend fun deleteGroup(group: String) {
+        _installed.value.filter { it.group == group }.forEach { delete(it.region) }
     }
 
     private fun packFile(region: String) = File(dir, "$region.json.gz")
@@ -230,6 +270,8 @@ class OfflinePacksRepository(
         const val META_SUFFIX = ".info.json"
         const val CATALOG_FILE = "packs.json"
         const val DOWNLOAD_READ_TIMEOUT_S = 60L
+        const val MAX_LOADED = 5
+        const val LOAD_FACTOR = 0.75f
         val DEFAULT_BASE_URLS = listOf(
             "https://github.com/b-badis/masar-data/releases/download/data/".toHttpUrl(),
             "https://github.com/b-badis/Masar/releases/download/data/".toHttpUrl(),

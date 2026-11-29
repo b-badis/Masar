@@ -224,13 +224,24 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val packError: StateFlow<AppError?> = _packError.asStateFlow()
 
     /** Calques de la carte : lieux et zones de stationnement des packs installés, selon les réglages. */
-    val mapLayers: StateFlow<MapLayersData> = combine(settings, installedPacks) { s, _ -> s.mapLayers }
+    val mapLayers: StateFlow<MapLayersData> = combine(
+        settings,
+        installedPacks,
+        userLocation.map { it?.toGeoPoint()?.rounded() }.distinctUntilChanged(),
+    ) { s, _, here -> s.mapLayers to here }
         .distinctUntilChanged()
-        .mapLatest { selected ->
-            if (selected.isEmpty()) return@mapLatest MapLayersData()
-            val packs = container.offlinePacks.allLoaded()
+        .mapLatest { (selected, here) ->
+            if (selected.isEmpty() || here == null) return@mapLatest MapLayersData()
+            // Seulement les packs autour de moi, et les lieux à environ 20 km (pas toute la France).
+            val packs = container.offlinePacks.packsNear(here)
+            val area = com.masar.data.offline.Bounds(
+                here.latitude - LAYER_SPAN_DEG,
+                here.longitude - LAYER_SPAN_DEG,
+                here.latitude + LAYER_SPAN_DEG,
+                here.longitude + LAYER_SPAN_DEG,
+            )
             val categories = PoiCategory.entries.filter { it.name in selected }
-            val pois = packs.flatMap { pack -> categories.flatMap { pack.inBounds(it, WORLD) } }
+            val pois = packs.flatMap { pack -> categories.flatMap { pack.inBounds(it, area) } }
             // Stations : prix officiels du jour (France), affichés sous l'icône.
             val (fuel, others) = pois.partition { it.category == PoiCategory.FUEL }
             MapLayersData(
@@ -1277,6 +1288,18 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.offlinePacks.delete(region) }
     }
 
+    /** « Toute la France » : tous les packs du groupe, ou leur suppression. */
+    fun downloadPackGroup(group: String) {
+        viewModelScope.launch {
+            _packError.value =
+                (container.offlinePacks.downloadGroup(group) as? Outcome.Failure)?.error
+        }
+    }
+
+    fun deletePackGroup(group: String) {
+        viewModelScope.launch { container.offlinePacks.deleteGroup(group) }
+    }
+
     fun toggleMapLayer(layer: String) = updateSettings { s ->
         s.copy(mapLayers = if (layer in s.mapLayers) s.mapLayers - layer else s.mapLayers + layer)
     }
@@ -1434,4 +1457,5 @@ private fun GeoPoint.rounded() = GeoPoint(
 
 private const val ROUNDING = 100.0
 
-private val WORLD = com.masar.data.offline.Bounds(-90.0, -180.0, 90.0, 180.0)
+/** Calques de la carte : lieux à environ 20 km autour de moi. */
+private const val LAYER_SPAN_DEG = 0.2

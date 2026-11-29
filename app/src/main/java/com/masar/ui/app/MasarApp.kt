@@ -564,7 +564,14 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 onDownloadPack = viewModel::downloadPack,
                 onDeletePack = viewModel::deletePack,
                 trips = trips,
-                offlineMaps = OfflineMapsState(mapCatalog, installedMaps, downloadingMap),
+                offlineMaps = OfflineMapsState(
+                    mapCatalog,
+                    installedMaps,
+                    downloadingMap,
+                    userLocation?.let {
+                        com.masar.core.geo.GeoPoint(it.latitude, it.longitude)
+                    },
+                ),
                 onDownloadMap = viewModel::downloadMap,
                 onDeleteMap = viewModel::deleteMap,
                 onClearTrips = viewModel::clearTrips,
@@ -590,6 +597,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 onClearAll = viewModel::clearAllData,
                 onShareCrashLog = share,
                 onLanguage = onLanguage,
+                onDownloadPackGroup = viewModel::downloadPackGroup,
+                onDeletePackGroup = viewModel::deletePackGroup,
                 onBack = { viewModel.back() },
             )
             Screen.Prayer -> PrayerScreen(

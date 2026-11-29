@@ -463,4 +463,18 @@
     <string name="settings_sources">Sources and licences</string>
     <string name="settings_sources_text">Maps and places © OpenStreetMap contributors (ODbL) · basemap OpenFreeMap, OpenMapTiles, Protomaps · routing Valhalla (FOSSGIS) · addresses Base Adresse Nationale · fuel prices, low-emission zones, parking: French public open data (Licence Ouverte) · traffic Bison Futé, Ville de Paris, TomTom (with your key). Masar is free software under the GNU GPL v3.</string>
     <string name="places_attribution">Places © OpenStreetMap contributors</string>
+    <string name="offline_group_france">Mainland France (all regions)</string>
+    <string name="offline_download_all">Download all</string>
+    <string name="offline_downloading_region">Downloading… %1$s</string>
+    <string name="offline_maps_search">Search: region, département, city, postcode</string>
+    <string name="offline_maps_no_match">No map for this search.</string>
+    <string name="offline_maps_here">%1$s (you are here)</string>
+    <plurals name="offline_group_status">
+        <item quantity="one">%1$d region · %2$s MB · %3$d installed</item>
+        <item quantity="other">%1$d regions · %2$s MB · %3$d installed</item>
+    </plurals>
+    <plurals name="offline_update_count">
+        <item quantity="one">Update (%1$d)</item>
+        <item quantity="other">Update (%1$d)</item>
+    </plurals>
 </resources>

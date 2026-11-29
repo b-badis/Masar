@@ -35,6 +35,16 @@ class PlacesRepository(
         .callTimeout(OVERPASS_CALL_TIMEOUT_S, TimeUnit.SECONDS)
         .build()
 
+    /** Pack couvrant chaque point de [line], ou null si un point n'est couvert par aucun pack. */
+    private suspend fun offlineAlong(line: List<GeoPoint>): List<OfflinePack>? {
+        val packs = mutableListOf<OfflinePack>()
+        for (point in line) {
+            val pack = packs.lastOrNull()?.takeIf { it.covers(point) } ?: offlinePack(point) ?: return null
+            packs += pack
+        }
+        return packs
+    }
+
     suspend fun around(category: PoiCategory, center: GeoPoint, radiusMeters: Int): Outcome<List<Poi>> {
         offlinePack(center)?.let { return Outcome.Success(it.around(category, center, radiusMeters)) }
         return query(category, around = "around:$radiusMeters,${center.latitude.fmt()},${center.longitude.fmt()}")
@@ -43,9 +53,13 @@ class PlacesRepository(
     /** Lieux à moins de [radiusMeters] de la ligne [line] (points du trajet, dans l'ordre). */
     suspend fun alongLine(category: PoiCategory, line: List<GeoPoint>, radiusMeters: Int): Outcome<List<Poi>> {
         if (line.isEmpty()) return Outcome.Success(emptyList())
-        val pack = offlinePack(line.first())
-        if (pack != null && pack.covers(line.last())) {
-            return Outcome.Success(line.flatMap { pack.around(category, it, radiusMeters) }.distinctBy { it.id })
+        // Hors ligne si chaque point du trajet est couvert par un pack (un trajet peut traverser plusieurs régions).
+        offlineAlong(line)?.let { packs ->
+            return Outcome.Success(
+                line.zip(packs).flatMap { (point, pack) ->
+                    pack.around(category, point, radiusMeters)
+                }.distinctBy { it.id },
+            )
         }
         val coordinates = line.joinToString(",") { "${it.latitude.fmt()},${it.longitude.fmt()}" }
         return query(category, around = "around:$radiusMeters,$coordinates")
@@ -57,11 +71,12 @@ class PlacesRepository(
      */
     suspend fun speedCamerasAlong(line: List<GeoPoint>): List<GeoPoint> {
         if (line.isEmpty()) return emptyList()
-        val pack = offlinePack(line.first())
-        if (pack != null && pack.covers(line.last()) && line.size >= 2) {
-            // Hors ligne : radars du pack à moins de 40 m du trajet (DangerZones refait la projection fine).
+        val packs = offlineAlong(line)
+        if (packs != null && line.size >= 2) {
+            // Hors ligne : points des packs traversés à moins de 40 m du trajet (projection fine : DangerZones).
             val geometry = RouteGeometry(line)
-            return pack.cameras().filter { geometry.project(it).offRouteMeters <= OFFLINE_CAMERA_METERS }
+            return packs.distinct().flatMap { it.cameras() }.distinct()
+                .filter { geometry.project(it).offRouteMeters <= OFFLINE_CAMERA_METERS }
         }
         val coordinates = line.joinToString(",") { "${it.latitude.fmt()},${it.longitude.fmt()}" }
         val body = "[out:json][timeout:25];" +

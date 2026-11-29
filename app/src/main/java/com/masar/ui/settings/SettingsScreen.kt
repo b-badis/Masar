@@ -116,6 +116,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     language: AppLanguage = AppLocale.current,
     onLanguage: (AppLanguage) -> Unit = {},
+    onDownloadPackGroup: (String) -> Unit = {},
+    onDeletePackGroup: (String) -> Unit = {},
 ) {
     var showCrashLog by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -477,7 +479,14 @@ fun SettingsScreen(
 
             Section {
                 Label(Icons.Rounded.CloudDownload, stringResource(R.string.offline_title))
-                OfflineDataSection(offlineData, onDownloadPack, onDeletePack, onImportPack)
+                OfflineDataSection(
+                    offlineData,
+                    onDownloadPack,
+                    onDeletePack,
+                    onImportPack,
+                    onDownloadPackGroup,
+                    onDeletePackGroup,
+                )
                 OfflineMapsSection(offlineMaps, onDownloadMap, onDeleteMap)
             }
 
