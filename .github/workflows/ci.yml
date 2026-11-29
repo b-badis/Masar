@@ -25,6 +25,12 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      # Images Android de Robolectric (téléchargées depuis Maven, parfois en échec réseau) : gardées en cache.
+      - name: Cache Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Style (ktlint)
         run: ./gradlew ktlintCheck
       - name: Analyse statique (Detekt)
@@ -160,8 +166,17 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      # Images Android de Robolectric (téléchargées depuis Maven, parfois en échec réseau) : gardées en cache.
+      - name: Cache Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Captures (Robolectric + Roborazzi)
-        run: ./gradlew testDebugUnitTest -Pmasar.screenshots=true --tests '*ScreenshotsTest*'
+        # Un second essai si le téléchargement d'une image Robolectric échoue (réseau).
+        run: |
+          ./gradlew testDebugUnitTest -Pmasar.screenshots=true --tests '*ScreenshotsTest*' ||
+            ./gradlew testDebugUnitTest -Pmasar.screenshots=true --tests '*ScreenshotsTest*'
       - name: Publier les captures
         if: always()
         uses: actions/upload-artifact@v4
