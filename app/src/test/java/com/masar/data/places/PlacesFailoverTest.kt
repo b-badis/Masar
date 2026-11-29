@@ -5,6 +5,7 @@ import com.masar.core.common.Outcome
 import com.masar.core.geo.GeoPoint
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -44,15 +45,26 @@ class PlacesFailoverTest {
 class RetryOnResetTest {
     @org.junit.Test
     fun `a dropped connection is retried`() {
-        val server = MockWebServer().apply { start() }
-        server.enqueue(MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AT_START))
-        server.enqueue(MockResponse().setBody("ok"))
-        val client = OkHttpClient.Builder().retryOnConnectionFailure(false)
-            .addInterceptor(com.masar.core.network.RetryOnReset(pauseMs = 1)).build()
-        val body = client.newCall(okhttp3.Request.Builder().url(server.url("/")).build()).execute().use {
-            it.body?.string()
+        var calls = 0
+        // Connexion simulée (aucun réseau) : coupée au premier essai, réponse au second.
+        val flaky = okhttp3.Interceptor { chain ->
+            calls++
+            if (calls == 1) throw java.net.SocketException("Connection reset")
+            okhttp3.Response.Builder()
+                .request(chain.request())
+                .protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body("ok".toResponseBody())
+                .build()
         }
+        val client = OkHttpClient.Builder()
+            .addInterceptor(com.masar.core.network.RetryOnReset(pauseMs = 1))
+            .addInterceptor(flaky)
+            .build()
+        val body = client.newCall(okhttp3.Request.Builder().url("https://example.invalid/").build()).execute()
+            .use { it.body?.string() }
         assertEquals("ok", body)
-        server.shutdown()
+        assertEquals(2, calls)
     }
 }
