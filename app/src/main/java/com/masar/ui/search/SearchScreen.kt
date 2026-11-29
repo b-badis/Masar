@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AddLocationAlt
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AssistChip
@@ -72,6 +74,9 @@ fun SearchScreen(
     modifier: Modifier = Modifier,
     onCategory: (PoiCategory) -> Unit = {},
     onPickContact: () -> Unit = {},
+    /** Trajet à plusieurs étapes : « + » sur un résultat l'ajoute comme étape, puis je choisis la destination. */
+    onAddStop: ((Place) -> Unit)? = null,
+    onRemovePendingStop: (Int) -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -115,7 +120,8 @@ fun SearchScreen(
                 .focusRequester(focusRequester)
                 .testTag("search_field"),
         )
-        if (target == SearchTarget.DESTINATION) {
+        if (state.pendingStops.isNotEmpty()) PendingStops(state.pendingStops, onRemovePendingStop)
+        if (target == SearchTarget.DESTINATION && state.pendingStops.isEmpty()) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -156,18 +162,56 @@ fun SearchScreen(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
-                PlaceList(history, userLocation, onPlaceSelected, onRemove = onRemoveHistory)
+                PlaceList(history, userLocation, onPlaceSelected, onRemove = onRemoveHistory, onAddStop = onAddStop)
             }
             state.query.trim().length >= MIN_QUERY && state.results.isEmpty() && !state.isLoading -> Text(
                 text = stringResource(R.string.search_no_results),
                 color = MaterialTheme.colorScheme.onBackground,
             )
-            else -> PlaceList(state.results, userLocation, onPlaceSelected, onRemove = null)
+            else -> PlaceList(state.results, userLocation, onPlaceSelected, onRemove = null, onAddStop = onAddStop)
         }
     }
 }
 
 private const val MIN_QUERY = 3
+
+/** Étapes déjà choisies dans la recherche : « A · Boulangerie ✕ », puis « Choisissez la destination finale ». */
+@Composable
+private fun PendingStops(stops: List<Place>, onRemove: (Int) -> Unit) {
+    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            stops.forEachIndexed { index, stop ->
+                androidx.compose.material3.InputChip(
+                    selected = true,
+                    onClick = { onRemove(index) },
+                    label = {
+                        Text(
+                            com.masar.core.geo.RouteLegs.letter(index) + " · " + stop.name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    trailingIcon = {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.stop_remove_named, stop.name),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.search_choose_final),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
+}
 
 @Composable
 private fun PlaceList(
@@ -175,6 +219,7 @@ private fun PlaceList(
     userLocation: Location?,
     onPlaceSelected: (Place) -> Unit,
     onRemove: ((Place) -> Unit)?,
+    onAddStop: ((Place) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     LazyColumn(modifier = Modifier.testTag("search_results")) {
@@ -214,8 +259,17 @@ private fun PlaceList(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                 }
-                if (onRemove != null) {
+                if (onRemove != null && onAddStop == null) {
                     TextButton(onClick = { onRemove(place) }) { Text(stringResource(R.string.remove)) }
+                }
+                if (onAddStop != null) {
+                    IconButton(onClick = { onAddStop(place) }, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            Icons.Rounded.AddLocationAlt,
+                            contentDescription = stringResource(R.string.search_add_stop, place.name),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
             HorizontalDivider()

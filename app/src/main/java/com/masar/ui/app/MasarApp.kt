@@ -323,6 +323,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
         else -> null
     }
     val mapDescription = stringResource(R.string.map_description)
+    // Toucher la carte replie le panneau de l'aperçu ouvert (comme dans les applis de cartes).
+    var mapTaps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val share = { text: String -> shareText(context, text) }
     val onMyLocation: () -> Unit = {
         if (!hasPermission) requestLocation()
@@ -367,6 +369,12 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 }
             },
             onRouteClick = if (!isNavigating && (preview?.routes?.size ?: 0) > 1) viewModel::selectRoute else null,
+            onMapClick = { mapTaps++ },
+            stops = when {
+                isNavigating -> activeNavigation?.stops.orEmpty().map { it.location }
+                else -> preview?.stops.orEmpty().map { it.location }
+            },
+            stopLetterOffset = if (isNavigating) activeNavigation?.stopsPassed ?: 0 else 0,
             // Nuit : selon le soleil, ou automatiquement dans un tunnel / sans GPS (FEATURES C5, H1).
             night = isNight ||
                 (
@@ -477,6 +485,11 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 onBack = { viewModel.back() },
                 onCategory = { viewModel.openPlaces(PlacesMode.AROUND_ME, it) },
                 onPickContact = { contactLauncher.launch(Unit) },
+                onAddStop = viewModel::addSearchStop.takeIf {
+                    current.target == SearchTarget.DESTINATION &&
+                        settings.shows(com.masar.data.prefs.OptionalFeature.STOPS)
+                },
+                onRemovePendingStop = viewModel::removeSearchStop,
             )
             is Screen.Preview -> PreviewScreen(
                 state = current,
@@ -502,6 +515,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 },
                 carPhotoVersion = carPhotoVersion,
                 onMyLocation = onMyLocation,
+                collapseRequest = mapTaps,
                 helpers = com.masar.ui.preview.PreviewHelpers(
                     electric = settings.electric,
                     showCo2 = settings.shows(com.masar.data.prefs.OptionalFeature.CO2),
@@ -509,6 +523,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     canOptimize = viewModel.canOptimize(current),
                     onAddStop = viewModel::searchStop,
                     onOptimize = viewModel::optimizeStops,
+                    onMove = viewModel::moveStop,
+                    onReverse = viewModel::reverseStops,
                     onDownload = viewModel::downloadForRoute,
                 ),
             )

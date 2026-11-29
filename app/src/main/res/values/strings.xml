@@ -125,7 +125,6 @@
     <string name="hospital_emergency">urgences</string>
     <string name="places_add_stop">Ajouter</string>
     <string name="navigation_estimated_position">Position estimée</string>
-    <string name="navigation_via">Étape : %1$s</string>
     <string name="navigation_mosque_before">Mosquée avant %1$s</string>
     <string name="navigation_report">Signaler</string>
     <string name="share_arrival">J\'arrive à %1$s vers %2$s (Masar)</string>
@@ -552,4 +551,11 @@
     <string name="feature_parking_pay">Payer le stationnement</string>
     <string name="feature_map_notes">Signaler une erreur de carte</string>
     <string name="feature_route_download">Cartes hors ligne du trajet</string>
+    <string name="itinerary_start">Ma position</string>
+    <string name="itinerary_move_up">Monter %1$s</string>
+    <string name="itinerary_move_down">Descendre %1$s</string>
+    <string name="itinerary_reverse">Inverser</string>
+    <string name="search_add_stop">Ajouter %1$s comme étape</string>
+    <string name="search_choose_final">Étape ajoutée. Cherchez une autre étape (+) ou choisissez la destination finale.</string>
+    <string name="navigation_next_stop">Prochaine étape %1$s : %2$s</string>
 </resources>

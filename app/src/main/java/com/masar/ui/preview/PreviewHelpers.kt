@@ -1,5 +1,6 @@
 package com.masar.ui.preview
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,9 +12,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.AddLocation
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Thunderstorm
 import androidx.compose.material.icons.rounded.Umbrella
 import androidx.compose.material.icons.rounded.WbSunny
@@ -28,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -54,63 +60,75 @@ data class PreviewHelpers(
     val onAddStop: () -> Unit = {},
     val onOptimize: () -> Unit = {},
     val onDownload: () -> Unit = {},
+    /** Déplace un point du trajet (index dans étapes + destination). */
+    val onMove: (Int, Int) -> Unit = { _, _ -> },
+    val onReverse: () -> Unit = {},
 )
 
 internal val LocalPreviewHelpers = staticCompositionLocalOf { PreviewHelpers() }
 
-/** Étapes du trajet : retirer, ajouter, remettre dans le meilleur ordre. */
+/**
+ * Itinéraire à étapes, comme dans les applis de cartes : Ma position → A → B → destination.
+ * Chaque point peut monter, descendre ou être retiré ; « Inverser » renverse tout l'ordre.
+ */
 @Composable
-internal fun StopsBlock(stops: List<Place>, onRemove: (Int) -> Unit) {
+internal fun StopsBlock(stops: List<Place>, destination: Place, onRemove: (Int) -> Unit) {
     val helpers = LocalPreviewHelpers.current
     if (!helpers.showStops && stops.isEmpty()) return
+    if (stops.isEmpty()) {
+        AddStopButton(helpers.onAddStop)
+        return
+    }
+    val points = stops + destination
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (stops.isNotEmpty()) {
-            Text(
-                stringResource(R.string.stops_title),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
-        stops.forEachIndexed { index, stop ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.size(28.dp),
-                ) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            (index + 1).toString(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+        Text(
+            stringResource(R.string.stops_title),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.semantics { heading() },
+        )
+        ItineraryRow(marker = null, name = stringResource(R.string.itinerary_start))
+        points.forEachIndexed { index, place ->
+            val last = index == points.lastIndex
+            ItineraryRow(
+                marker = com.masar.core.geo.RouteLegs.letter(index),
+                name = place.name,
+                next = index == 0,
+            ) {
+                // Trois emplacements fixes (monter, descendre, retirer) : les boutons restent alignés en colonnes.
+                Slot(index > 0) {
+                    IconButton(onClick = { helpers.onMove(index, index - 1) }) {
+                        Icon(
+                            Icons.Rounded.ArrowUpward,
+                            contentDescription = stringResource(R.string.itinerary_move_up, place.name),
                         )
                     }
                 }
-                Text(
-                    stop.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = { onRemove(index) }) {
-                    Icon(
-                        Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.stop_remove_named, stop.name),
-                    )
+                Slot(!last) {
+                    IconButton(onClick = { helpers.onMove(index, index + 1) }) {
+                        Icon(
+                            Icons.Rounded.ArrowDownward,
+                            contentDescription = stringResource(R.string.itinerary_move_down, place.name),
+                        )
+                    }
+                }
+                Slot(!last) {
+                    IconButton(onClick = { onRemove(index) }) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.stop_remove_named, place.name),
+                        )
+                    }
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (helpers.showStops && stops.size < com.masar.navigation.NavigationEngine.MAX_STOPS) {
-                TextButton(
-                    onClick = helpers.onAddStop,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Icon(Icons.Rounded.AddLocation, contentDescription = null)
-                    Text(stringResource(R.string.stop_add), modifier = Modifier.padding(start = 6.dp))
-                }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+        ) {
+            if (stops.size < com.masar.navigation.NavigationEngine.MAX_STOPS) AddStopButton(helpers.onAddStop)
+            TextButton(onClick = helpers.onReverse, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(Icons.Rounded.SwapVert, contentDescription = null)
+                Text(stringResource(R.string.itinerary_reverse), modifier = Modifier.padding(start = 6.dp))
             }
             if (helpers.canOptimize) {
                 TextButton(onClick = helpers.onOptimize, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -118,6 +136,71 @@ internal fun StopsBlock(stops: List<Place>, onRemove: (Int) -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Slot(visible: Boolean, content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        if (visible) content()
+    }
+}
+
+@Composable
+private fun AddStopButton(onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
+        Icon(Icons.Rounded.AddLocation, contentDescription = null)
+        Text(stringResource(R.string.stop_add), modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+/** Ligne de l'itinéraire : pastille (lettre, ou point bleu pour le départ), nom, actions. */
+@Composable
+private fun ItineraryRow(marker: String?, name: String, next: Boolean = false, actions: @Composable () -> Unit = {}) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
+        Surface(
+            shape = androidx.compose.foundation.shape.CircleShape,
+            // Comme sur la carte : la prochaine arrivée en orange, les suivantes en bleu nuit.
+            color = when {
+                marker == null -> MaterialTheme.colorScheme.secondaryContainer
+                next -> MaterialTheme.colorScheme.primary
+                else -> com.masar.ui.theme.MasarNavy
+            },
+            modifier = Modifier.size(28.dp),
+        ) {
+            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                if (marker != null) {
+                    Text(
+                        marker,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (next) MaterialTheme.colorScheme.onPrimary else Color.White,
+                    )
+                } else {
+                    Icon(
+                        Icons.Rounded.MyLocation,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+        Text(
+            name,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        actions()
     }
 }
 

@@ -160,12 +160,14 @@ fun PreviewScreen(
     autonomyKm: Int? = null,
     carPhotoVersion: Int = 0,
     helpers: PreviewHelpers = PreviewHelpers(),
+    /** Incrémenté quand on touche la carte : le panneau déplié se replie. */
+    collapseRequest: Int = 0,
 ) {
     androidx.compose.runtime.CompositionLocalProvider(LocalPreviewHelpers provides helpers) {
         PreviewContent(
             state, options, onSelectRoute, onOptionsChange, onStart, onRetry, onBack, onInteraction, modifier,
             PreviewCallbacks(onParking, onMyLocation, onParkAt, onAlongRoute, onRemoveStop, onAvoidZfe, onMapTipSeen),
-            PreviewInfo(carPhoto, showMapTip, autonomyKm, carPhotoVersion),
+            PreviewInfo(carPhoto, showMapTip, autonomyKm, carPhotoVersion, collapseRequest),
         )
     }
 }
@@ -185,6 +187,7 @@ internal data class PreviewInfo(
     val showMapTip: Boolean,
     val autonomyKm: Int?,
     val carPhotoVersion: Int,
+    val collapseRequest: Int = 0,
 )
 
 @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
@@ -228,6 +231,7 @@ private fun PreviewContent(
         )
         // Panneau déplaçable : replié (itinéraires, Démarrer) ou déplié (coût, étapes, parkings…).
         var expanded by rememberSaveable { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(info.collapseRequest) { expanded = false }
         val screenHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
             androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()
         }
@@ -273,7 +277,7 @@ private fun PreviewContent(
                     }
                     carPhoto?.let { CarPhoto(it, carPhotoVersion) }
                     if (state.mode == TravelMode.CAR && !state.isLoading && state.error == null) {
-                        StopsBlock(state.stops) {
+                        StopsBlock(state.stops, state.destination) {
                             onInteraction()
                             onRemoveStop(it)
                         }

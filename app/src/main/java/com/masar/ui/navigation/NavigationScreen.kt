@@ -173,7 +173,7 @@ private fun RouteChoicesSheet(
 ) {
     val context = LocalContext.current
     val current = state.progress?.remainingSeconds ?: state.route.durationSeconds
-    SheetSurface(modifier) {
+    com.masar.ui.components.DismissibleSheet(onDismiss = { onChoose(null) }, modifier = modifier) {
         Text(stringResource(R.string.navigation_other_routes), style = MaterialTheme.typography.titleLarge)
         when {
             choices.loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -366,7 +366,17 @@ private fun ActiveGuidance(
                     state.lanes?.takeIf { it > 1 }?.let { lanes ->
                         InfoChip(text = pluralStringResource(R.plurals.navigation_lanes, lanes, lanes))
                     }
-                    if (!fast) state.stop?.let { InfoChip(text = stringResource(R.string.navigation_via, it.name)) }
+                    if (!fast) {
+                        state.stop?.let {
+                            InfoChip(
+                                text = stringResource(
+                                    R.string.navigation_next_stop,
+                                    com.masar.core.geo.RouteLegs.letter(state.stopsPassed),
+                                    it.name,
+                                ),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -687,7 +697,7 @@ private fun SheetSurface(modifier: Modifier, content: @Composable ColumnScope.()
 /** Grille de 6 grandes icônes colorées : un tap = enregistré (FEATURES F1). */
 @Composable
 private fun ReportSheet(onSelect: (RoadNoteType) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-    SheetSurface(modifier) {
+    com.masar.ui.components.DismissibleSheet(onDismiss = onDismiss, modifier = modifier) {
         Text(stringResource(R.string.navigation_report_title), style = MaterialTheme.typography.titleLarge)
         RoadNoteType.entries.chunked(REPORT_COLUMNS).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -730,7 +740,7 @@ private fun MoreSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SheetSurface(modifier) {
+    com.masar.ui.components.DismissibleSheet(onDismiss = onDismiss, modifier = modifier) {
         SheetAction(
             Icons.AutoMirrored.Rounded.AltRoute,
             stringResource(R.string.navigation_other_routes),

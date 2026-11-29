@@ -118,7 +118,6 @@
     <string name="hospital_emergency">طوارئ</string>
     <string name="places_add_stop">إضافة</string>
     <string name="navigation_estimated_position">موقع تقديري</string>
-    <string name="navigation_via">محطة: %1$s</string>
     <string name="navigation_mosque_before">مسجد قبل %1$s</string>
     <string name="navigation_report">تبليغ</string>
     <string name="share_arrival">سأصل إلى %1$s حوالي %2$s (مسار)</string>
@@ -572,4 +571,11 @@
     <string name="feature_parking_pay">دفع رسوم الوقوف</string>
     <string name="feature_map_notes">الإبلاغ عن خطأ في الخريطة</string>
     <string name="feature_route_download">خرائط الرحلة دون اتصال</string>
+    <string name="itinerary_start">موقعي</string>
+    <string name="itinerary_move_up">نقل %1$s إلى الأعلى</string>
+    <string name="itinerary_move_down">نقل %1$s إلى الأسفل</string>
+    <string name="itinerary_reverse">عكس الترتيب</string>
+    <string name="search_add_stop">إضافة %1$s كمحطة</string>
+    <string name="search_choose_final">أضيفت المحطة. ابحث عن محطة أخرى (+) أو اختر الوجهة النهائية.</string>
+    <string name="navigation_next_stop">المحطة التالية %1$s: %2$s</string>
 </resources>

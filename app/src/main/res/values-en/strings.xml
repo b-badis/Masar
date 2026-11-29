@@ -118,7 +118,6 @@
     <string name="hospital_emergency">emergency</string>
     <string name="places_add_stop">Add</string>
     <string name="navigation_estimated_position">Estimated position</string>
-    <string name="navigation_via">Stop: %1$s</string>
     <string name="navigation_mosque_before">Mosque before %1$s</string>
     <string name="navigation_report">Report</string>
     <string name="share_arrival">Arriving at %1$s around %2$s (Masar)</string>
@@ -536,4 +535,11 @@
     <string name="feature_parking_pay">Pay for parking</string>
     <string name="feature_map_notes">Report a map error</string>
     <string name="feature_route_download">Offline maps for the trip</string>
+    <string name="itinerary_start">My location</string>
+    <string name="itinerary_move_up">Move %1$s up</string>
+    <string name="itinerary_move_down">Move %1$s down</string>
+    <string name="itinerary_reverse">Reverse</string>
+    <string name="search_add_stop">Add %1$s as a stop</string>
+    <string name="search_choose_final">Stop added. Search for another stop (+) or pick the final destination.</string>
+    <string name="navigation_next_stop">Next stop %1$s: %2$s</string>
 </resources>

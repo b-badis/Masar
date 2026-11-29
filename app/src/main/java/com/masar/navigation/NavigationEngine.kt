@@ -54,6 +54,8 @@ sealed interface NavigationState {
         val options: RouteOptions,
         /** Étapes intermédiaires restantes, dans l'ordre (station, mosquée, ami à déposer…). */
         val stops: List<Place> = emptyList(),
+        /** Étapes déjà atteintes : les lettres A, B, C… restent les mêmes sur la carte pendant le trajet. */
+        val stopsPassed: Int = 0,
         /** Note de route que je viens de dépasser : « Toujours là ? ». */
         val notePrompt: RoadNote? = null,
         /** Dernière note créée, pour le bandeau « Annuler » (5 s). */
@@ -604,7 +606,7 @@ class NavigationEngine(
     private fun passStop(active: NavigationState.Active, progress: RouteProgress) {
         val next = active.stop ?: return
         if (GeoMath.distanceMeters(progress.position, next.location) > STOP_REACHED_M) return
-        updateActive { it.copy(stops = it.stops.drop(1)) }
+        updateActive { it.copy(stops = it.stops.drop(1), stopsPassed = it.stopsPassed + 1) }
         voice?.speak(phrases.stopReached(next.name))
     }
 

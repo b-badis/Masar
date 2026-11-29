@@ -334,6 +334,7 @@ class ScreenshotsTest {
                                 com.masar.data.search.PlaceKind.POI,
                             ),
                         ),
+                        destination,
                     ) {}
                     com.masar.ui.preview.WeatherLine(
                         com.masar.data.weather.RouteWeather(

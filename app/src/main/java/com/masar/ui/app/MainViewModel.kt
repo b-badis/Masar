@@ -142,6 +142,8 @@ sealed interface Screen {
 
 data class SearchUiState(
     val query: String = "",
+    /** Étapes choisies dans la recherche avant la destination finale. */
+    val pendingStops: List<Place> = emptyList(),
     val results: List<Place> = emptyList(),
     val isLoading: Boolean = false,
     val error: AppError? = null,
@@ -492,7 +494,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             }
         }
         when (target) {
-            SearchTarget.DESTINATION -> showPreview(place)
+            SearchTarget.DESTINATION -> showPreview(place, stops = _search.value.pendingStops)
             SearchTarget.STOP -> addPreviewStop(place)
             else -> _screen.value = Screen.Home
         }
@@ -534,9 +536,16 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         startImmediately: Boolean = false,
         suggestParkings: Boolean = true,
         autoStart: Boolean = true,
+        stops: List<Place> = emptyList(),
     ) {
-        _screen.value =
-            Screen.Preview(destination, mode = mode, startImmediately = startImmediately, autoStart = autoStart)
+        _screen.value = Screen.Preview(
+            destination,
+            mode = mode,
+            startImmediately = startImmediately,
+            // Trajet à étapes : pas de départ automatique, on vérifie l'ordre d'abord.
+            autoStart = autoStart && stops.isEmpty(),
+            stops = stops,
+        )
         loadRoutes()
         if (mode == TravelMode.CAR) {
             viewModelScope.launch {
@@ -1280,6 +1289,46 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         _screen.value = preview.copy(
             stops = (preview.stops + place).take(NavigationEngine.MAX_STOPS),
             autoStart = false,
+        )
+        loadRoutes()
+    }
+
+    /** « + » dans la recherche : le lieu devient une étape, la recherche continue pour la destination finale. */
+    fun addSearchStop(place: Place) {
+        val pending = _search.value.pendingStops
+        if (pending.size >= NavigationEngine.MAX_STOPS) return
+        _search.value = SearchUiState(pendingStops = pending + place)
+    }
+
+    fun removeSearchStop(index: Int) {
+        _search.value =
+            _search.value.copy(pendingStops = _search.value.pendingStops.filterIndexed { i, _ -> i != index })
+    }
+
+    /** Déplace un point du trajet (étapes puis destination) : la destination peut devenir une étape. */
+    fun moveStop(from: Int, to: Int) {
+        val preview = _screen.value as? Screen.Preview ?: return
+        val points = (preview.stops + preview.destination).toMutableList()
+        if (from !in points.indices || to !in points.indices || from == to) return
+        points.add(to, points.removeAt(from))
+        applyItinerary(preview, points)
+    }
+
+    /** Inverse l'ordre des étapes et de la destination (je pars toujours de ma position). */
+    fun reverseStops() {
+        val preview = _screen.value as? Screen.Preview ?: return
+        applyItinerary(preview, (preview.stops + preview.destination).reversed())
+    }
+
+    private fun applyItinerary(preview: Screen.Preview, points: List<Place>) {
+        cancelCountdown()
+        _screen.value = preview.copy(
+            destination = points.last(),
+            stops = points.dropLast(1),
+            countdown = null,
+            autoStart = false,
+            streetParking = if (points.last() == preview.destination) preview.streetParking else null,
+            nearbyParkings = if (points.last() == preview.destination) preview.nearbyParkings else emptyList(),
         )
         loadRoutes()
     }

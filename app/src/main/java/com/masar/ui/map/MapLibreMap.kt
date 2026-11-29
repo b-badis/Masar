@@ -27,6 +27,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.masar.core.geo.GeoPoint
 import com.masar.core.geo.RouteGeometry
+import com.masar.core.geo.RouteLegs
 import com.masar.data.offline.ParkingZone
 import com.masar.data.places.Poi
 import com.masar.data.traffic.TrafficIncident
@@ -111,6 +112,12 @@ fun MasarMap(
     routeLabels: List<String> = emptyList(),
     /** Toucher une ligne d'itinéraire sur la carte la sélectionne. */
     onRouteClick: ((Int) -> Unit)? = null,
+    /** Étapes du trajet, dans l'ordre : pastilles A, B, C… et tronçons en nuances de bleu. */
+    stops: List<GeoPoint> = emptyList(),
+    /** Étapes déjà atteintes (les lettres ne changent pas en route). */
+    stopLetterOffset: Int = 0,
+    /** Toucher la carte ailleurs que sur un itinéraire (ferme ou replie le panneau ouvert). */
+    onMapClick: (() -> Unit)? = null,
 ) {
     if (com.masar.NativeMap.unavailable) {
         // Tests sur la JVM (Robolectric) : pas de code natif, la carte est une zone vide.
@@ -124,6 +131,7 @@ fun MasarMap(
     val holder = remember { MapHolder() }
     val currentOnUserMovedMap by rememberUpdatedState(onUserMovedMap)
     val currentOnRouteClick by rememberUpdatedState(onRouteClick)
+    val currentOnMapClick by rememberUpdatedState(onMapClick)
 
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -159,9 +167,14 @@ fun MasarMap(
                         }
                     }
                     map.addOnMapClickListener { latLng ->
-                        val onClick = currentOnRouteClick ?: return@addOnMapClickListener false
-                        val index = routeIndexAt(map, latLng, resources.displayMetrics.density)
-                        index?.let(onClick)
+                        val index = currentOnRouteClick?.let {
+                            routeIndexAt(map, latLng, resources.displayMetrics.density)
+                        }
+                        if (index != null) {
+                            currentOnRouteClick?.invoke(index)
+                        } else {
+                            currentOnMapClick?.invoke()
+                        }
                         index != null
                     }
                     holder.loadedStyle = styleKey
@@ -183,8 +196,10 @@ fun MasarMap(
         )
     }
 
-    LaunchedEffect(holder.ready, routes, selectedRoute, destination, routeLabels) {
-        holder.style?.let { updateRoutes(it, routes, selectedRoute, destination, routeLabels) }
+    LaunchedEffect(holder.ready, routes, selectedRoute, destination, routeLabels, stops, stopLetterOffset) {
+        holder.style?.let {
+            updateRoutes(it, RoutesData(routes, selectedRoute, destination, routeLabels, stops, stopLetterOffset))
+        }
     }
     // Nuit : vrai fond de carte sombre (les calques de l'appli sont recréés).
     LaunchedEffect(styleKey) {
@@ -314,6 +329,9 @@ private fun loadStyle(map: MapLibreMap, source: String, density: Float, holder: 
 const val OPEN_FREE_MAP_DARK_STYLE = "https://tiles.openfreemap.org/styles/dark"
 
 private const val ROUTES_SOURCE = "masar-routes"
+private const val STOPS_SOURCE = "masar-stops"
+private const val PROPERTY_LEG = "leg"
+private const val PROPERTY_NEXT = "next"
 private const val DESTINATION_SOURCE = "masar-destination"
 private const val USER_SOURCE = "masar-user"
 private const val PROPERTY_SELECTED = "selected"
@@ -355,7 +373,7 @@ private fun addLayers(style: Style, density: Float) {
     )
     style.addLayer(
         LineLayer("masar-routes-casing", ROUTES_SOURCE).withFilter(selected).withProperties(
-            PropertyFactory.lineColor("#1B4F9C"),
+            PropertyFactory.lineColor(legColor("#1B4F9C", "#3F6FB0", "#6A8FC4")),
             PropertyFactory.lineWidth(12f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -363,7 +381,7 @@ private fun addLayers(style: Style, density: Float) {
     )
     style.addLayer(
         LineLayer("masar-routes-selected", ROUTES_SOURCE).withFilter(selected).withProperties(
-            PropertyFactory.lineColor("#2F80ED"),
+            PropertyFactory.lineColor(legColor("#2F80ED", "#6BA3F2", "#A3C6F7")),
             PropertyFactory.lineWidth(8f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -402,6 +420,29 @@ private fun addLayers(style: Style, density: Float) {
             PropertyFactory.circleColor("#122140"),
             PropertyFactory.circleStrokeColor("#FFFFFF"),
             PropertyFactory.circleStrokeWidth(3f),
+        ),
+    )
+    // Étapes et destination d'un trajet à plusieurs étapes : pastilles A, B, C…, la prochaine en orange.
+    style.addSource(GeoJsonSource(STOPS_SOURCE))
+    val next = Expression.eq(Expression.get(PROPERTY_NEXT), Expression.literal(true))
+    style.addLayer(
+        CircleLayer("masar-stops", STOPS_SOURCE).withProperties(
+            PropertyFactory.circleRadius(14f),
+            PropertyFactory.circleColor(
+                Expression.switchCase(next, Expression.color(0xFFB9502B.toInt()), Expression.color(0xFF122140.toInt())),
+            ),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(3f),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer("masar-stops-letters", STOPS_SOURCE).withProperties(
+            PropertyFactory.textField(Expression.get(PROPERTY_LABEL)),
+            PropertyFactory.textFont(MAP_FONT),
+            PropertyFactory.textSize(15f),
+            PropertyFactory.textColor(android.graphics.Color.WHITE),
+            PropertyFactory.textAllowOverlap(true),
+            PropertyFactory.textIgnorePlacement(true),
         ),
     )
     // Position de l'utilisateur : halo de précision puis point, au-dessus de tout le reste.
@@ -531,28 +572,48 @@ private fun addNightLayer(style: Style) {
     if (firstLabels != null) style.addLayerBelow(layer, firstLabels) else style.addLayer(layer)
 }
 
-private fun updateRoutes(
-    style: Style,
-    routes: List<RouteGeometry>,
-    selectedRoute: Int,
-    destination: GeoPoint?,
-    labels: List<String>,
-) {
-    // L'itinéraire sélectionné en dernier : il est dessiné au-dessus des autres.
+/** Ce que la carte dessine pour le trajet. */
+private data class RoutesData(
+    val routes: List<RouteGeometry>,
+    val selectedRoute: Int,
+    val destination: GeoPoint?,
+    val labels: List<String>,
+    val stops: List<GeoPoint>,
+    val letterOffset: Int,
+)
+
+/** Tronçon 0 (vers la prochaine arrivée) bien marqué, les suivants de plus en plus clairs. */
+private fun legColor(next: String, after: String, later: String): Expression = Expression.step(
+    Expression.get(PROPERTY_LEG),
+    Expression.color(next.toColorInt()),
+    Expression.stop(1, Expression.color(after.toColorInt())),
+    Expression.stop(2, Expression.color(later.toColorInt())),
+)
+
+private fun lineFeature(points: List<GeoPoint>): Feature =
+    Feature.fromGeometry(LineString.fromLngLats(points.map { Point.fromLngLat(it.longitude, it.latitude) }))
+
+private fun updateRoutes(style: Style, data: RoutesData) {
+    val routes = data.routes
+    val selectedRoute = data.selectedRoute
+    // L'itinéraire sélectionné en dernier : il est dessiné au-dessus des autres ; découpé en tronçons aux étapes.
     val ordered = routes.withIndex().sortedBy { it.index == selectedRoute }
-    val features = ordered.map { (index, geometry) ->
-        Feature.fromGeometry(
-            LineString.fromLngLats(geometry.points.map { Point.fromLngLat(it.longitude, it.latitude) }),
-        ).apply {
-            addBooleanProperty(PROPERTY_SELECTED, index == selectedRoute)
-            addNumberProperty(PROPERTY_INDEX, index)
+    val features = ordered.flatMap { (index, geometry) ->
+        val legs = if (index == selectedRoute) RouteLegs.split(geometry, data.stops) else listOf(geometry.points)
+        // Le dernier tronçon dessiné en premier : le prochain passe au-dessus aux croisements.
+        legs.withIndex().reversed().map { (leg, points) ->
+            lineFeature(points).apply {
+                addBooleanProperty(PROPERTY_SELECTED, index == selectedRoute)
+                addNumberProperty(PROPERTY_INDEX, index)
+                addNumberProperty(PROPERTY_LEG, leg)
+            }
         }
     }
     style.getSourceAs<GeoJsonSource>(ROUTES_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
     // Étiquettes à des endroits différents de chaque tracé (pour qu'elles ne se chevauchent pas).
     val labelFeatures = if (routes.size > 1) {
         routes.mapIndexedNotNull { index, geometry ->
-            val text = labels.getOrNull(index) ?: return@mapIndexedNotNull null
+            val text = data.labels.getOrNull(index) ?: return@mapIndexedNotNull null
             val at = geometry.pointAt(geometry.lengthMeters * (LABEL_START + LABEL_STEP * index))
             Feature.fromGeometry(Point.fromLngLat(at.longitude, at.latitude)).apply {
                 addStringProperty(PROPERTY_LABEL, text)
@@ -564,8 +625,20 @@ private fun updateRoutes(
         emptyList()
     }
     style.getSourceAs<GeoJsonSource>(ROUTE_LABELS_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(labelFeatures))
+    // Avec des étapes : pastilles lettrées pour les étapes et la destination ; sinon le point de destination.
+    val lettered = data.stops.isNotEmpty() && data.destination != null
+    val points = if (lettered) data.stops + listOfNotNull(data.destination) else emptyList()
+    val stopFeatures = points.mapIndexed { i, point ->
+        Feature.fromGeometry(Point.fromLngLat(point.longitude, point.latitude)).apply {
+            addStringProperty(PROPERTY_LABEL, RouteLegs.letter(data.letterOffset + i))
+            addBooleanProperty(PROPERTY_NEXT, i == 0)
+        }
+    }
+    style.getSourceAs<GeoJsonSource>(STOPS_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(stopFeatures))
     val destinationFeatures = listOfNotNull(
-        destination?.let { Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)) },
+        data.destination?.takeUnless {
+            lettered
+        }?.let { Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)) },
     )
     style.getSourceAs<GeoJsonSource>(DESTINATION_SOURCE)
         ?.setGeoJson(FeatureCollection.fromFeatures(destinationFeatures))
