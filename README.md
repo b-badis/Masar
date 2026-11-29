@@ -24,7 +24,7 @@ vitesse, péages, parkings, lieux sur la route, mosquées et horaires de prière
 | C1 / C2 / C3 / C6 Guidage, annonces vocales, recalcul, arrière-plan | ✅ |
 | D1 / D2 Limitation de vitesse et alerte (tolérance réglable) ; affichage : toujours / près de la limite ou si elle change / jamais | ✅ |
 | C5 Carte de nuit automatique (coucher → lever du soleil, tunnels) ou forcée | ✅ |
-| G1 Zones radar (radars OSM, zone de 300 m à 4 km, jamais l'emplacement exact ; libellé « zone radar » ou « zone de danger ») | ✅ |
+| G1 Zones de danger (zones de 300 m à 4 km selon la route, conformes à la loi française ; rien n'indique ce qu'elles contiennent) | ✅ |
 | H1 Tunnels : position estimée (filtre de Kalman 1D), positions GPS imprécises ignorées, balises Bluetooth (Eddystone-UID dont Waze, iBeacon) apprises automatiquement et mémorisées sur le téléphone, puis utilisées pour recaler la position | ✅ |
 | C4 Voies : nombre de voies, voies conseillées (flèches) à l'approche des manœuvres, annonce vocale « Prenez les 2 voies de droite » | ✅ |
 | C1 Bandeau : action en clair, rue, jauge d'approche, « Puis… » ; zoom automatique ; tracé restant uniquement | ✅ |
@@ -42,7 +42,7 @@ vitesse, péages, parkings, lieux sur la route, mosquées et horaires de prière
 | O2 / O3 Lieux sur la route (détour, ouvert à mon passage, ajout comme étape) et autour de moi | ✅ |
 | O4 Urgences : guidage immédiat vers l'hôpital avec urgences le plus proche | ✅ |
 | O5 Mosquées, horaires de prière hors ligne (UOIF / Tunisie / LIM, Asr standard / hanafite), qibla, « Mosquée avant Asr » | ✅ |
-| L1 Données hors ligne par région (Île-de-France, Tunisie) : parkings, stations, grandes surfaces, boulangeries, pharmacies, hôpitaux, mosquées, radars (zones uniquement), mises à jour chaque semaine ; recherches instantanées sans réseau, calques sur la carte | ✅ |
+| L1 Données hors ligne par région (Île-de-France, Tunisie) : parkings, stations, grandes surfaces, boulangeries, pharmacies, hôpitaux, mosquées, points des zones de danger (jamais affichés), mises à jour chaque semaine ; recherches instantanées sans réseau, calques sur la carte | ✅ |
 | O1 Stationnement en rue : zone et tarif indicatif à destination, zone voisine moins chère (Paris) | ✅ |
 | N4 Prix des carburants par station (flux officiel prix-carburants, France) : mon carburant en premier, date de mise à jour, tri « Le moins cher » | ✅ |
 | O1 Tarifs des parkings (1 h, 2 h, 24 h) : base nationale des lieux de stationnement et parkings de la Ville de Paris, dans les données hors ligne | ✅ |
@@ -93,19 +93,19 @@ git push origin v0.1.0
 ```
 L'APK à installer sur le téléphone est `app-arm64-v8a-release.apk` (la quasi-totalité des téléphones récents).
 
-### Signature (recommandé)
-Sans clé, les versions sont signées avec la clé de développement `config/signing/dev.keystore`, volontairement
-versionnée pour que chaque version de test s'installe par-dessus la précédente. Elle convient à un usage personnel,
-pas à une diffusion publique. Pour une clé définitive (à faire avant toute publication) :
-
-```bash
-keytool -genkeypair -v -keystore masar.jks -alias masar -keyalg RSA -keysize 4096 -validity 10000
-base64 -w0 masar.jks   # à copier dans le secret MASAR_KEYSTORE_BASE64
-```
-Puis, dans **Settings → Secrets and variables → Actions** du dépôt : `MASAR_KEYSTORE_BASE64`,
-`MASAR_KEYSTORE_PASSWORD`, `MASAR_KEY_ALIAS` (`masar`), `MASAR_KEY_PASSWORD`.
-Conserver `masar.jks` en lieu sûr : il ne doit jamais être ajouté au dépôt.
+### Signature
+La clé de signature des versions publiées n'est **jamais** dans le dépôt : la CI la lit dans des secrets GitHub.
+Voir [docs/SIGNATURE.md](docs/SIGNATURE.md). Sans ces secrets, la CI construit et teste l'appli mais ne publie pas.
 
 ## Icône
 Source : [`branding/icon-source.jpg`](branding/icon-source.jpg). Icône adaptative Android (avec version
 monochrome pour les icônes à thème) dans `app/src/main/res/mipmap-*`, icône Play Store 512 px dans `branding/`.
+
+## Sources de données
+Masar n'a pas de serveur : le téléphone interroge directement des services publics et des données ouvertes.
+Liste complète, licences et attributions : [docs/SOURCES.md](docs/SOURCES.md).
+Cartes et lieux © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
+
+## Licence
+Code sous licence [GNU GPL v3.0](LICENSE) : vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer ;
+toute version modifiée distribuée doit rester sous la même licence, avec son code source.

@@ -12,7 +12,6 @@ import com.masar.data.offline.OfflinePacksRepository
 import com.masar.data.places.PlacesRepository
 import com.masar.data.prayer.MosqueTimesStore
 import com.masar.data.prefs.PreferencesStore
-import com.masar.data.prefs.ZoneLabel
 import com.masar.data.routing.RoutingRepository
 import com.masar.data.routing.ValhallaRoutingRepository
 import com.masar.data.search.BanPlaceSource
@@ -99,7 +98,6 @@ class AppContainer(context: Context) {
         speedToleranceKmh = { preferences.settings.value.speedToleranceKmh },
         speedCameras = { line -> places.speedCamerasAlong(line) },
         dangerZonesEnabled = { preferences.settings.value.dangerZonesEnabled },
-        radarLabel = { preferences.settings.value.zoneLabel == ZoneLabel.RADAR },
         beaconStore = beacons,
         beaconScanner = beaconScanner,
         beaconsEnabled = { preferences.settings.value.tunnelBeaconsEnabled },

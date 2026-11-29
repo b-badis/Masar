@@ -180,6 +180,15 @@ fun PlacesScreen(
                     })
                     HorizontalDivider()
                 }
+                // Attribution ODbL : les lieux viennent d'OpenStreetMap.
+                item {
+                    Text(
+                        stringResource(R.string.places_attribution),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
             }
         }
     }

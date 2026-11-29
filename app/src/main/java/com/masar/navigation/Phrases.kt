@@ -16,8 +16,8 @@ interface Phrases {
     fun arrived(): String
     fun overSpeed(limitKmh: Int): String
     fun noteAhead(type: RoadNoteType): String
-    fun dangerZone(lengthMeters: Double, radar: Boolean): String
-    fun dangerZoneEnd(radar: Boolean): String
+    fun dangerZone(lengthMeters: Double): String
+    fun dangerZoneEnd(): String
     fun lanes(advice: LaneAdvice): String
     fun incidentAhead(kind: IncidentKind, distanceMeters: Double, road: String?): String
 }
@@ -63,7 +63,7 @@ object FrenchPhrases : Phrases {
     override fun rerouting() = "Nouvel itinéraire."
     override fun arrived() = "Vous êtes arrivé."
     override fun overSpeed(limitKmh: Int) = "Attention, limitation à $limitKmh."
-    override fun dangerZone(lengthMeters: Double, radar: Boolean): String {
+    override fun dangerZone(lengthMeters: Double): String {
         val rounded = roundedDistance(lengthMeters)
         val distance = if (rounded >= KM) {
             val km = rounded / KM
@@ -71,10 +71,10 @@ object FrenchPhrases : Phrases {
         } else {
             "${rounded.toInt()} mètres"
         }
-        return if (radar) "Zone radar sur $distance." else "Zone de danger sur $distance."
+        return "Zone de danger sur $distance."
     }
 
-    override fun dangerZoneEnd(radar: Boolean) = if (radar) "Fin de la zone radar." else "Fin de la zone de danger."
+    override fun dangerZoneEnd() = "Fin de la zone de danger."
 
     override fun lanes(advice: LaneAdvice): String {
         val side = when (advice.side) {
@@ -132,7 +132,7 @@ object EnglishPhrases : Phrases {
     override fun rerouting() = "New route."
     override fun arrived() = "You have arrived."
     override fun overSpeed(limitKmh: Int) = "Caution, speed limit $limitKmh."
-    override fun dangerZone(lengthMeters: Double, radar: Boolean): String {
+    override fun dangerZone(lengthMeters: Double): String {
         val rounded = roundedDistance(lengthMeters)
         val distance = if (rounded >= KM) {
             val km = rounded / KM
@@ -140,10 +140,10 @@ object EnglishPhrases : Phrases {
         } else {
             "${rounded.toInt()} meters"
         }
-        return if (radar) "Speed camera zone for $distance." else "Danger zone for $distance."
+        return "Danger zone for $distance."
     }
 
-    override fun dangerZoneEnd(radar: Boolean) = if (radar) "End of speed camera zone." else "End of danger zone."
+    override fun dangerZoneEnd() = "End of danger zone."
 
     override fun lanes(advice: LaneAdvice): String {
         val side = when (advice.side) {

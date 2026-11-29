@@ -174,8 +174,8 @@
     <string name="night_mode_auto">تلقائي (الشمس، الأنفاق)</string>
     <string name="night_mode_day">نهار دائمًا</string>
     <string name="night_mode_night">ليل دائمًا</string>
-    <string name="settings_danger_zones">مناطق الخطر (الرادارات)</string>
-    <string name="settings_danger_zones_hint">وفق القانون الفرنسي: يُعلَن عن منطقة من 300 م إلى 4 كم، وليس الموقع الدقيق للرادار. بيانات OpenStreetMap وقد تكون غير مكتملة.</string>
+    <string name="settings_danger_zones">مناطق الخطر</string>
+    <string name="settings_danger_zones_hint">وفق القانون الفرنسي: يُعلَن عن مناطق خطر من 300 م إلى 4 كم دون تحديد ما بداخلها. بيانات OpenStreetMap وقد تكون غير مكتملة.</string>
     <plurals name="navigation_lanes">
         <item quantity="zero">%d مسار</item>
         <item quantity="one">مسار واحد</item>
@@ -200,10 +200,6 @@
     <string name="maneuver_roundabout_exit">في الدوّار، المخرج رقم %1$d</string>
     <string name="maneuver_ferry">استقل العبّارة</string>
     <string name="maneuver_destination">الوصول</string>
-    <string name="navigation_radar_zone">منطقة رادار · متبقٍ %1$s</string>
-    <string name="settings_zone_label">تسمية المناطق</string>
-    <string name="zone_label_radar">منطقة رادار</string>
-    <string name="zone_label_danger">منطقة خطر (الصيغة القانونية في فرنسا)</string>
     <string name="settings_tunnel_beacons">منارات البلوتوث في الأنفاق</string>
     <string name="settings_clear_beacons">حذف المنارات المتعلَّمة</string>
     <string name="navigation_beacon_position">موقع مصحَّح بالمنارة</string>
@@ -219,11 +215,11 @@
     <string name="layers_title">الطبقات</string>
     <string name="layers_need_pack">تعتمد الطبقات على البيانات دون اتصال. نزّل منطقتك أولًا.</string>
     <string name="layers_street_parking">الوقوف في الشارع (الأسعار)</string>
-    <string name="layers_hint">بيانات OpenStreetMap تُحدَّث أسبوعيًا. لا تُعرض الرادارات أبدًا.</string>
+    <string name="layers_hint">بيانات OpenStreetMap تُحدَّث أسبوعيًا.</string>
     <string name="close">إغلاق</string>
     <string name="offline_open">فتح البيانات دون اتصال</string>
     <string name="offline_title">بيانات دون اتصال</string>
-    <string name="offline_hint">مواقف وسيارات ومحطات ومساحات تجارية ومخابز وصيدليات ومستشفيات ومساجد ورادارات ومناطق الوقوف على الهاتف: بحث فوري حتى دون اتصال.</string>
+    <string name="offline_hint">مواقف ومحطات ومساحات تجارية ومخابز وصيدليات ومستشفيات ومساجد ومناطق خطر ومناطق الوقوف على الهاتف: بحث فوري حتى دون اتصال.</string>
     <string name="offline_loading">جارٍ تحميل قائمة المناطق…</string>
     <string name="offline_installed">مثبّت · %1$s م.ب · %2$s</string>
     <string name="offline_available">متاح · %1$s م.ب · %2$s</string>
@@ -354,16 +350,16 @@
     <string name="settings_vehicle_standard">سيارة</string>
     <string name="settings_vehicle_meters">%1$s م</string>
     <string name="settings_vehicle_hint">تُستبعد المواقف ذات الارتفاع الأقل من الاقتراحات.</string>
-    <string name="settings_haptics">الاهتزاز (المناورات ومناطق الرادار)</string>
+    <string name="settings_haptics">الاهتزاز (المناورات ومناطق الخطر)</string>
     <string name="onboarding_welcome_title">مرحبًا بك في مسار</string>
-    <string name="onboarding_welcome_text">توجيه واضح، مناطق الرادار، مواقف بأسعارها، أسعار الوقود، المساجد ومواقيت الصلاة. كل شيء يبقى على هاتفك.</string>
+    <string name="onboarding_welcome_text">توجيه واضح، مناطق الخطر، مواقف بأسعارها، أسعار الوقود، المساجد ومواقيت الصلاة. كل شيء يبقى على هاتفك.</string>
     <string name="onboarding_allow_location">السماح بالموقع</string>
     <string name="onboarding_places_title">المنزل والعمل</string>
     <string name="onboarding_places_text">احفظهما للانطلاق بلمسة ورؤية مدة الرحلة.</string>
     <string name="onboarding_set_home">تحديد المنزل</string>
     <string name="onboarding_set_work">تحديد العمل</string>
     <string name="onboarding_offline_title">بيانات دون اتصال</string>
-    <string name="onboarding_offline_text">نزّل منطقتك: المواقف والمحطات والمساجد والرادارات والخريطة، حتى دون شبكة.</string>
+    <string name="onboarding_offline_text">نزّل منطقتك: المواقف والمحطات والمساجد ومناطق الخطر والخريطة، حتى دون شبكة.</string>
     <string name="onboarding_skip">تخطي</string>
     <string name="onboarding_next">التالي</string>
     <string name="onboarding_start">هيا بنا</string>
@@ -488,4 +484,7 @@
     <string name="route_choose">اختيار هذا الطريق</string>
     <string name="widget_trip">%1$s · الوصول %2$s</string>
     <string name="car_trip_cost">التكلفة التقديرية: ≈ %1$s (وقود ورسوم)</string>
+    <string name="settings_sources">المصادر والتراخيص</string>
+    <string name="settings_sources_text">الخرائط والأماكن © مساهمو OpenStreetMap (ODbL) · الخريطة الأساسية OpenFreeMap وOpenMapTiles وProtomaps · المسارات Valhalla (FOSSGIS) · العناوين Base Adresse Nationale · أسعار الوقود ومناطق الانبعاثات المنخفضة والمواقف: بيانات عامة مفتوحة · حركة المرور Bison Futé ومدينة باريس وTomTom (بمفتاحك). مسار برنامج حر بترخيص GNU GPL v3.</string>
+    <string name="places_attribution">الأماكن © مساهمو OpenStreetMap</string>
 </resources>

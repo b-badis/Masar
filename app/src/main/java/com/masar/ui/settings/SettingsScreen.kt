@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
@@ -79,7 +80,6 @@ import com.masar.data.prayer.PrayerMethod
 import com.masar.data.prefs.AppSettings
 import com.masar.data.prefs.NightMode
 import com.masar.data.prefs.SpeedDisplay
-import com.masar.data.prefs.ZoneLabel
 import com.masar.ui.components.IconBadge
 import com.masar.ui.components.ScreenHeader
 import com.masar.ui.places.label
@@ -284,12 +284,6 @@ fun SettingsScreen(
                 ) { v ->
                     onUpdate { it.copy(dangerZonesEnabled = v) }
                 }
-                if (settings.dangerZonesEnabled) {
-                    Text(stringResource(R.string.settings_zone_label), style = MaterialTheme.typography.labelLarge)
-                    ChoiceRow(ZoneLabel.entries, settings.zoneLabel, label = { stringResource(it.label()) }) { v ->
-                        onUpdate { it.copy(zoneLabel = v) }
-                    }
-                }
                 Text(
                     stringResource(R.string.settings_danger_zones_hint),
                     style = MaterialTheme.typography.bodySmall,
@@ -471,6 +465,7 @@ fun SettingsScreen(
                 stringResource(R.string.offline_title),
                 stringResource(R.string.settings_my_data),
                 stringResource(R.string.settings_crash_log),
+                stringResource(R.string.settings_sources),
             ),
             query = query,
             expandedByDefault = false,
@@ -484,6 +479,15 @@ fun SettingsScreen(
                 Label(Icons.Rounded.CloudDownload, stringResource(R.string.offline_title))
                 OfflineDataSection(offlineData, onDownloadPack, onDeletePack, onImportPack)
                 OfflineMapsSection(offlineMaps, onDownloadMap, onDeleteMap)
+            }
+
+            Section {
+                Label(Icons.Rounded.Info, stringResource(R.string.settings_sources))
+                Text(
+                    stringResource(R.string.settings_sources_text),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             Section {
@@ -697,11 +701,6 @@ private fun SpeedDisplay.label(): Int = when (this) {
     SpeedDisplay.ALWAYS -> R.string.speed_display_always
     SpeedDisplay.SMART -> R.string.speed_display_smart
     SpeedDisplay.NEVER -> R.string.speed_display_never
-}
-
-private fun ZoneLabel.label(): Int = when (this) {
-    ZoneLabel.RADAR -> R.string.zone_label_radar
-    ZoneLabel.DANGER -> R.string.zone_label_danger
 }
 
 private fun NightMode.label(): Int = when (this) {

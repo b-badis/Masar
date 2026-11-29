@@ -38,9 +38,9 @@ class LaneAdvisorTest {
 
     @Test
     fun `zone wording`() {
-        assertEquals("Zone radar sur 2 kilomètres.", FrenchPhrases.dangerZone(2_000.0, radar = true))
-        assertEquals("Zone de danger sur 300 mètres.", FrenchPhrases.dangerZone(300.0, radar = false))
-        assertEquals("Fin de la zone radar.", FrenchPhrases.dangerZoneEnd(radar = true))
+        assertEquals("Zone de danger sur 2 kilomètres.", FrenchPhrases.dangerZone(2_000.0))
+        assertEquals("Zone de danger sur 300 mètres.", FrenchPhrases.dangerZone(300.0))
+        assertEquals("Fin de la zone de danger.", FrenchPhrases.dangerZoneEnd())
     }
 
     @Test

@@ -93,7 +93,6 @@ fun NavigationScreen(
     nextPrayer: NextPrayer?,
     actions: NavigationActions,
     modifier: Modifier = Modifier,
-    radarLabel: Boolean = true,
     onEnableBluetooth: (() -> Unit)? = null,
     prayerStop: com.masar.ui.app.PrayerStopSuggestion? = null,
     routeChoices: com.masar.ui.app.RouteChoices? = null,
@@ -106,7 +105,6 @@ fun NavigationScreen(
                 speedDisplay,
                 nextPrayer,
                 actions,
-                radarLabel,
                 onEnableBluetooth,
                 prayerStop,
             )
@@ -264,7 +262,6 @@ private fun ActiveGuidance(
     speedDisplay: SpeedDisplay,
     nextPrayer: NextPrayer?,
     actions: NavigationActions,
-    radarLabel: Boolean,
     onEnableBluetooth: (() -> Unit)?,
     prayerStop: com.masar.ui.app.PrayerStopSuggestion?,
 ) {
@@ -342,7 +339,6 @@ private fun ActiveGuidance(
             state.dangerZoneRemainingMeters?.let { remainingMeters ->
                 DangerZoneBanner(
                     Formatters.distance(context, remainingMeters),
-                    radarLabel,
                     Modifier.padding(top = 8.dp),
                 )
             }
@@ -518,7 +514,7 @@ private const val NEAR_LIMIT_KMH = 10
 
 /** Zone de danger (FEATURES G1) : jamais la position d'un radar, seulement la longueur restante de la zone. */
 @Composable
-private fun DangerZoneBanner(remaining: String, radar: Boolean, modifier: Modifier = Modifier) {
+private fun DangerZoneBanner(remaining: String, modifier: Modifier = Modifier) {
     Surface(color = GuidanceColors.Alert, shape = CircleShape, shadowElevation = 6.dp, modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -526,15 +522,12 @@ private fun DangerZoneBanner(remaining: String, radar: Boolean, modifier: Modifi
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Icon(
-                if (radar) Icons.Rounded.PhotoCamera else Icons.Rounded.Warning,
+                Icons.Rounded.Warning,
                 contentDescription = null,
                 tint = Color.White,
             )
             Text(
-                stringResource(
-                    if (radar) R.string.navigation_radar_zone else R.string.navigation_danger_zone,
-                    remaining,
-                ),
+                stringResource(R.string.navigation_danger_zone, remaining),
                 color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
             )

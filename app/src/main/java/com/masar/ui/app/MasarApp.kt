@@ -52,7 +52,6 @@ import com.masar.data.external.ExternalDestinationParser
 import com.masar.data.notes.RoadNoteType
 import com.masar.data.places.PoiCategory
 import com.masar.data.prefs.NightMode
-import com.masar.data.prefs.ZoneLabel
 import com.masar.navigation.NavigationState
 import com.masar.navigation.RouteProgress
 import com.masar.navigation.tunnel.BeaconStatus
@@ -497,7 +496,6 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
             Screen.Navigation -> NavigationScreen(
                 state = navigation,
                 speedDisplay = settings.speedDisplay,
-                radarLabel = settings.zoneLabel == ZoneLabel.RADAR,
                 onEnableBluetooth = tunnelBluetooth,
                 prayerStop = prayerStop,
                 routeChoices = routeChoices,

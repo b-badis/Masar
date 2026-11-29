@@ -181,8 +181,8 @@
     <string name="night_mode_auto">Automatique (soleil, tunnels)</string>
     <string name="night_mode_day">Toujours jour</string>
     <string name="night_mode_night">Toujours nuit</string>
-    <string name="settings_danger_zones">Zones de danger (radars)</string>
-    <string name="settings_danger_zones_hint">Conforme à la loi française : une zone de 300 m à 4 km est annoncée, jamais l\'emplacement exact d\'un radar. Données OpenStreetMap, sans garantie d\'exhaustivité.</string>
+    <string name="settings_danger_zones">Zones de danger</string>
+    <string name="settings_danger_zones_hint">Conforme à la loi française : des zones de danger de 300 m à 4 km sont annoncées, sans préciser ce qu\'elles contiennent. Données OpenStreetMap, sans garantie d\'exhaustivité.</string>
     <plurals name="navigation_lanes">
         <item quantity="one">%d voie</item>
         <item quantity="many">%d voies</item>
@@ -204,10 +204,6 @@
     <string name="maneuver_roundabout_exit">Au rond-point, sortie n° %1$d</string>
     <string name="maneuver_ferry">Prenez le ferry</string>
     <string name="maneuver_destination">Arrivée</string>
-    <string name="navigation_radar_zone">Zone radar · encore %1$s</string>
-    <string name="settings_zone_label">Libellé des zones</string>
-    <string name="zone_label_radar">Zone radar</string>
-    <string name="zone_label_danger">Zone de danger (formulation légale en France)</string>
     <string name="settings_tunnel_beacons">Balises Bluetooth dans les tunnels</string>
     <string name="settings_clear_beacons">Effacer les balises apprises</string>
     <string name="navigation_beacon_position">Position recalée par balise</string>
@@ -220,11 +216,11 @@
     <string name="layers_title">Calques</string>
     <string name="layers_need_pack">Les calques utilisent les données hors ligne. Téléchargez d\'abord la région (Île-de-France, Tunisie…).</string>
     <string name="layers_street_parking">Stationnement en rue (tarifs)</string>
-    <string name="layers_hint">Données OpenStreetMap, mises à jour chaque semaine. Les radars ne sont jamais affichés.</string>
+    <string name="layers_hint">Données OpenStreetMap, mises à jour chaque semaine.</string>
     <string name="close">Fermer</string>
     <string name="offline_open">Ouvrir les données hors ligne</string>
     <string name="offline_title">Données hors ligne</string>
-    <string name="offline_hint">Parkings, stations, grandes surfaces, boulangeries, pharmacies, hôpitaux, mosquées, radars et zones de stationnement, sur le téléphone : recherches instantanées, même sans réseau.</string>
+    <string name="offline_hint">Parkings, stations, grandes surfaces, boulangeries, pharmacies, hôpitaux, mosquées, zones de danger et zones de stationnement, sur le téléphone : recherches instantanées, même sans réseau.</string>
     <string name="offline_loading">Chargement de la liste des régions…</string>
     <string name="offline_installed">Installé · %1$s Mo · %2$s</string>
     <string name="offline_available">Disponible · %1$s Mo · %2$s</string>
@@ -349,16 +345,16 @@
     <string name="settings_vehicle_standard">Voiture</string>
     <string name="settings_vehicle_meters">%1$s m</string>
     <string name="settings_vehicle_hint">Les parkings dont la hauteur maximale est plus basse sont écartés des suggestions.</string>
-    <string name="settings_haptics">Vibrations (manœuvres, zones radar)</string>
+    <string name="settings_haptics">Vibrations (manœuvres, zones de danger)</string>
     <string name="onboarding_welcome_title">Bienvenue dans Masar</string>
-    <string name="onboarding_welcome_text">Guidage clair, radars en zones, parkings avec leurs prix, prix des carburants, mosquées et horaires de prière. Tout reste sur votre téléphone.</string>
+    <string name="onboarding_welcome_text">Guidage clair, zones de danger, parkings avec leurs prix, prix des carburants, mosquées et horaires de prière. Tout reste sur votre téléphone.</string>
     <string name="onboarding_allow_location">Autoriser la position</string>
     <string name="onboarding_places_title">Maison et Travail</string>
     <string name="onboarding_places_text">Enregistrez-les pour partir en un toucher, voir le temps de trajet sur l\'accueil et dans le widget.</string>
     <string name="onboarding_set_home">Choisir Maison</string>
     <string name="onboarding_set_work">Choisir Travail</string>
     <string name="onboarding_offline_title">Données hors ligne</string>
-    <string name="onboarding_offline_text">Téléchargez votre région (Île-de-France, Tunisie) : parkings, stations, mosquées, radars et la carte elle-même, même sans réseau.</string>
+    <string name="onboarding_offline_text">Téléchargez votre région (Île-de-France, Tunisie) : parkings, stations, mosquées, zones de danger et la carte elle-même, même sans réseau.</string>
     <string name="onboarding_skip">Passer</string>
     <string name="onboarding_next">Suivant</string>
     <string name="onboarding_start">C\'est parti</string>
@@ -477,4 +473,7 @@
     <string name="route_choose">Choisir cet itinéraire</string>
     <string name="widget_trip">%1$s · arrivée %2$s</string>
     <string name="car_trip_cost">Coût estimé : ≈ %1$s (carburant et péage)</string>
+    <string name="settings_sources">Sources et licences</string>
+    <string name="settings_sources_text">Cartes et lieux © contributeurs OpenStreetMap (ODbL) · fond de carte OpenFreeMap, OpenMapTiles, Protomaps · itinéraires Valhalla (FOSSGIS) · adresses Base Adresse Nationale · prix des carburants, zones à faibles émissions, stationnement : données publiques (Licence Ouverte) · trafic Bison Futé, Ville de Paris, TomTom (avec votre clé). Masar est un logiciel libre sous licence GNU GPL v3.</string>
+    <string name="places_attribution">Lieux © contributeurs OpenStreetMap</string>
 </resources>

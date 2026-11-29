@@ -102,7 +102,6 @@ class NavigationEngine(
     private val speedCameras: suspend (List<GeoPoint>) -> List<GeoPoint>,
     private val dangerZonesEnabled: () -> Boolean,
     /** Libellé « zone radar » (sinon « zone de danger »). */
-    private val radarLabel: () -> Boolean,
     private val beaconStore: BeaconStore,
     private val beaconScanner: BeaconScanner,
     private val beaconsEnabled: () -> Boolean,
@@ -522,9 +521,9 @@ class NavigationEngine(
             zone != null -> {
                 haptic(com.masar.HapticKind.ALERT)
                 tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_DURATION_MS)
-                voice?.speak(phrases.dangerZone(zone.endMeters - alongMeters, radarLabel()))
+                voice?.speak(phrases.dangerZone(zone.endMeters - alongMeters))
             }
-            currentZone != null -> voice?.speak(phrases.dangerZoneEnd(radarLabel()))
+            currentZone != null -> voice?.speak(phrases.dangerZoneEnd())
         }
         currentZone = zone
     }

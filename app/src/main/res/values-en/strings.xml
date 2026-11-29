@@ -174,8 +174,8 @@
     <string name="night_mode_auto">Automatic (sun, tunnels)</string>
     <string name="night_mode_day">Always day</string>
     <string name="night_mode_night">Always night</string>
-    <string name="settings_danger_zones">Danger zones (speed cameras)</string>
-    <string name="settings_danger_zones_hint">Compliant with French law: a 300 m to 4 km zone is announced, never the exact position of a camera. OpenStreetMap data, may be incomplete.</string>
+    <string name="settings_danger_zones">Danger zones</string>
+    <string name="settings_danger_zones_hint">Compliant with French law: danger zones of 300 m to 4 km are announced, without saying what they contain. OpenStreetMap data, may be incomplete.</string>
     <plurals name="navigation_lanes">
         <item quantity="one">%d lane</item>
         <item quantity="other">%d lanes</item>
@@ -196,10 +196,6 @@
     <string name="maneuver_roundabout_exit">At the roundabout, exit %1$d</string>
     <string name="maneuver_ferry">Take the ferry</string>
     <string name="maneuver_destination">Arrival</string>
-    <string name="navigation_radar_zone">Speed camera zone · %1$s left</string>
-    <string name="settings_zone_label">Zone label</string>
-    <string name="zone_label_radar">Speed camera zone</string>
-    <string name="zone_label_danger">Danger zone (legal wording in France)</string>
     <string name="settings_tunnel_beacons">Bluetooth beacons in tunnels</string>
     <string name="settings_clear_beacons">Clear learned beacons</string>
     <string name="navigation_beacon_position">Position corrected by beacon</string>
@@ -211,11 +207,11 @@
     <string name="layers_title">Layers</string>
     <string name="layers_need_pack">Layers use offline data. Download your region first (Île-de-France, Tunisia…).</string>
     <string name="layers_street_parking">Street parking (rates)</string>
-    <string name="layers_hint">OpenStreetMap data, updated weekly. Speed cameras are never shown.</string>
+    <string name="layers_hint">OpenStreetMap data, updated weekly.</string>
     <string name="close">Close</string>
     <string name="offline_open">Open offline data</string>
     <string name="offline_title">Offline data</string>
-    <string name="offline_hint">Parking, fuel, supermarkets, bakeries, pharmacies, hospitals, mosques, cameras and parking zones on the phone: instant searches, even offline.</string>
+    <string name="offline_hint">Parking, fuel, supermarkets, bakeries, pharmacies, hospitals, mosques, danger zones and parking zones on the phone: instant searches, even offline.</string>
     <string name="offline_loading">Loading regions…</string>
     <string name="offline_installed">Installed · %1$s MB · %2$s</string>
     <string name="offline_available">Available · %1$s MB · %2$s</string>
@@ -338,16 +334,16 @@
     <string name="settings_vehicle_standard">Car</string>
     <string name="settings_vehicle_meters">%1$s m</string>
     <string name="settings_vehicle_hint">Car parks with a lower height limit are left out of suggestions.</string>
-    <string name="settings_haptics">Vibrations (maneuvers, camera zones)</string>
+    <string name="settings_haptics">Vibrations (maneuvers, danger zones)</string>
     <string name="onboarding_welcome_title">Welcome to Masar</string>
-    <string name="onboarding_welcome_text">Clear guidance, camera zones, car parks with prices, fuel prices, mosques and prayer times. Everything stays on your phone.</string>
+    <string name="onboarding_welcome_text">Clear guidance, danger zones, car parks with prices, fuel prices, mosques and prayer times. Everything stays on your phone.</string>
     <string name="onboarding_allow_location">Allow location</string>
     <string name="onboarding_places_title">Home and Work</string>
     <string name="onboarding_places_text">Save them to leave in one tap and see the travel time on the home screen and in the widget.</string>
     <string name="onboarding_set_home">Set Home</string>
     <string name="onboarding_set_work">Set Work</string>
     <string name="onboarding_offline_title">Offline data</string>
-    <string name="onboarding_offline_text">Download your region: car parks, stations, mosques, cameras and the map itself, even without network.</string>
+    <string name="onboarding_offline_text">Download your region: car parks, stations, mosques, danger zones and the map itself, even without network.</string>
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_start">Let\'s go</string>
@@ -464,4 +460,7 @@
     <string name="route_choose">Choose this route</string>
     <string name="widget_trip">%1$s · arriving %2$s</string>
     <string name="car_trip_cost">Estimated cost: ≈ %1$s (fuel and tolls)</string>
+    <string name="settings_sources">Sources and licences</string>
+    <string name="settings_sources_text">Maps and places © OpenStreetMap contributors (ODbL) · basemap OpenFreeMap, OpenMapTiles, Protomaps · routing Valhalla (FOSSGIS) · addresses Base Adresse Nationale · fuel prices, low-emission zones, parking: French public open data (Licence Ouverte) · traffic Bison Futé, Ville de Paris, TomTom (with your key). Masar is free software under the GNU GPL v3.</string>
+    <string name="places_attribution">Places © OpenStreetMap contributors</string>
 </resources>
