@@ -1,3 +1,5 @@
+@file:Suppress("MaxLineLength")
+
 package com.masar.ui
 
 import androidx.compose.foundation.background
@@ -65,10 +67,12 @@ class ScreenshotsTest {
     @Before
     fun onlyWhenRequested() = assumeTrue(System.getProperty("masar.screenshots") == "true")
 
-    private fun capture(name: String, content: @Composable () -> Unit) {
+    /** [dark] : thème sombre ; [arabic] : textes arabes, écran de droite à gauche. */
+    private fun capture(name: String, dark: Boolean = false, arabic: Boolean = false, content: @Composable () -> Unit) {
+        if (arabic) org.robolectric.RuntimeEnvironment.setQualifiers("+ar")
         compose.setContent {
-            MasarTheme(darkTheme = false) {
-                Box(Modifier.fillMaxSize().background(Color(0xFFE9E4DA))) { content() }
+            MasarTheme(darkTheme = dark) {
+                Box(Modifier.fillMaxSize().background(if (dark) Color(0xFF1B2230) else Color(0xFFE9E4DA))) { content() }
             }
         }
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
@@ -119,8 +123,23 @@ class ScreenshotsTest {
 
     private val noop: () -> Unit = {}
 
+    private val sampleIncident = com.masar.data.traffic.TrafficIncident(
+        id = "a",
+        kind = com.masar.data.traffic.IncidentKind.JAM,
+        points = listOf(GeoPoint(48.85, 2.31)),
+        description = "Bouchon · Porte Maillot → Défense",
+        road = "A14",
+        delaySeconds = 420,
+        start = null,
+        end = null,
+        source = com.masar.data.traffic.IncidentSource.TOMTOM,
+    )
+
     @Test
-    fun home() = capture("01-accueil") {
+    fun home() = capture("01-accueil") { HomeContent() }
+
+    @Composable
+    private fun HomeContent() {
         HomeScreen(
             hasLocationPermission = true,
             locationEnabled = true,
@@ -139,7 +158,10 @@ class ScreenshotsTest {
     }
 
     @Test
-    fun search() = capture("02-recherche") {
+    fun search() = capture("02-recherche") { SearchContent() }
+
+    @Composable
+    private fun SearchContent() {
         SearchScreen(
             target = SearchTarget.DESTINATION,
             state = SearchUiState(
@@ -160,7 +182,10 @@ class ScreenshotsTest {
     }
 
     @Test
-    fun preview() = capture("03-apercu") {
+    fun preview() = capture("03-apercu") { PreviewContent() }
+
+    @Composable
+    private fun PreviewContent() {
         PreviewScreen(
             state = Screen.Preview(
                 destination = destination,
@@ -170,6 +195,39 @@ class ScreenshotsTest {
                 ),
                 isLoading = false,
                 countdown = 7,
+                traffic = com.masar.data.traffic.TrafficReport(
+                    listOf(
+                        com.masar.data.traffic.RouteIncident(sampleIncident, 3_200.0),
+                        com.masar.data.traffic.RouteIncident(
+                            sampleIncident.copy(
+                                id = "b",
+                                kind = com.masar.data.traffic.IncidentKind.ROADWORKS,
+                                road = "N118",
+                                delaySeconds = null,
+                            ),
+                            5_100.0,
+                        ),
+                    ),
+                    com.masar.data.traffic.IncidentSource.TOMTOM,
+                ),
+                nearbyParkings = PlaceRanking.around(
+                    listOf(
+                        Poi(
+                            10,
+                            PoiCategory.PARKING,
+                            "Parking Quai Branly",
+                            GeoPoint(48.861, 2.299),
+                            mapOf(
+                                "price:1h" to "4.80",
+                                "price:24h" to "36.20",
+                                "capacity" to "543",
+                            ),
+                        ),
+                        Poi(11, PoiCategory.PARKING, "Parking Suffren", GeoPoint(48.856, 2.297), mapOf("fee" to "yes")),
+                    ),
+                    GeoPoint(48.858, 2.294),
+                    LocalDateTime.of(2026, 12, 2, 10, 0),
+                ),
             ),
             options = RouteOptions(avoidTolls = true),
             onSelectRoute = {},
@@ -182,7 +240,10 @@ class ScreenshotsTest {
     }
 
     @Test
-    fun navigation() = capture("04-guidage") {
+    fun navigation() = capture("04-guidage") { NavigationContent() }
+
+    @Composable
+    private fun NavigationContent() {
         NavigationScreen(
             speedDisplay = com.masar.data.prefs.SpeedDisplay.ALWAYS,
             state = NavigationState.Active(
@@ -206,7 +267,9 @@ class ScreenshotsTest {
                 isMuted = false,
                 options = RouteOptions(),
                 lanes = 3,
-                dangerZoneRemainingMeters = 1200.0,
+                nextIncident = com.masar.data.traffic.RouteIncident(sampleIncident, 4_000.0),
+                nextIncidentMeters = 1_800.0,
+                trafficDelaySeconds = 420,
             ),
             nextPrayer = null,
             actions = NavigationActions(noop, noop, noop, noop, {}, noop, {}, noop, {}, {}),
@@ -214,7 +277,10 @@ class ScreenshotsTest {
     }
 
     @Test
-    fun places() = capture("05-lieux") {
+    fun places() = capture("05-lieux") { PlacesContent() }
+
+    @Composable
+    private fun PlacesContent() {
         val here = GeoPoint(48.85, 2.35)
         val pois = listOf(
             Poi(
@@ -248,7 +314,10 @@ class ScreenshotsTest {
     }
 
     @Test
-    fun settings() = capture("06-reglages") {
+    fun settings() = capture("06-reglages") { SettingsContent() }
+
+    @Composable
+    private fun SettingsContent() {
         SettingsScreen(
             settings = AppSettings(),
             beaconsCount = 4,
@@ -271,4 +340,25 @@ class ScreenshotsTest {
             onBack = noop,
         )
     }
+
+    @Test
+    fun homeDark() = capture("11-accueil-sombre", dark = true) { HomeContent() }
+
+    @Test
+    fun previewDark() = capture("13-apercu-sombre", dark = true) { PreviewContent() }
+
+    @Test
+    fun navigationDark() = capture("14-guidage-sombre", dark = true) { NavigationContent() }
+
+    @Test
+    fun placesDark() = capture("15-lieux-sombre", dark = true) { PlacesContent() }
+
+    @Test
+    fun homeArabic() = capture("21-accueil-arabe", arabic = true) { HomeContent() }
+
+    @Test
+    fun previewArabic() = capture("23-apercu-arabe", arabic = true) { PreviewContent() }
+
+    @Test
+    fun navigationArabic() = capture("24-guidage-arabe", arabic = true) { NavigationContent() }
 }

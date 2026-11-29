@@ -216,27 +216,32 @@ private fun LaneStrip(lanes: List<Lane>, maneuverType: ManeuverType?) {
             .fillMaxWidth()
             .testTag("lanes"),
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        // Les voies restent dans leur ordre réel (gauche → droite), même quand l'écran est en arabe.
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
         ) {
-            lanes.forEach { lane ->
-                val direction = laneArrow(lane, maneuverType)
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(width = 40.dp, height = 44.dp)
-                        .background(
-                            if (lane.valid) Color.White.copy(alpha = 0.18f) else Color.Transparent,
-                            RoundedCornerShape(10.dp),
-                        ),
-                ) {
-                    Icon(
-                        direction.icon(),
-                        contentDescription = null,
-                        tint = if (lane.valid) Color.White else Color.White.copy(alpha = 0.35f),
-                        modifier = Modifier.size(30.dp),
-                    )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                lanes.forEach { lane ->
+                    val direction = laneArrow(lane, maneuverType)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(width = 40.dp, height = 44.dp)
+                            .background(
+                                if (lane.valid) Color.White.copy(alpha = 0.18f) else Color.Transparent,
+                                RoundedCornerShape(10.dp),
+                            ),
+                    ) {
+                        Icon(
+                            direction.icon(),
+                            contentDescription = null,
+                            tint = if (lane.valid) Color.White else Color.White.copy(alpha = 0.35f),
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
                 }
             }
         }

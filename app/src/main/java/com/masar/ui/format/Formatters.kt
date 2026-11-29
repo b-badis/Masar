@@ -17,7 +17,7 @@ object Formatters {
     private const val MILLIS_PER_SECOND = 1000L
 
     fun distance(context: Context, meters: Double): String = if (meters >= KM) {
-        val format = NumberFormat.getNumberInstance().apply {
+        val format = numbers(context).apply {
             maximumFractionDigits = if (meters >= ROUND_KM_FROM) 0 else 1
         }
         context.getString(R.string.distance_km, format.format(meters / KM))
@@ -25,6 +25,10 @@ object Formatters {
         val rounded = ((meters / SHORT_DISTANCE_ROUNDING).roundToInt() * SHORT_DISTANCE_ROUNDING).coerceAtLeast(0)
         context.getString(R.string.distance_m, rounded)
     }
+
+    /** Nombres dans la langue de l'appli (chiffres arabes en arabe), comme les textes qui les entourent. */
+    fun numbers(context: Context): NumberFormat =
+        NumberFormat.getNumberInstance(context.resources.configuration.locales[0] ?: java.util.Locale.getDefault())
 
     fun duration(context: Context, seconds: Double): String {
         val totalMinutes = (seconds / SECONDS_PER_MINUTE).roundToInt().coerceAtLeast(1)

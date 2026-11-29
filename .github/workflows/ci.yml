@@ -95,14 +95,37 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # Émulateur mis en cache (instantané prêt à l'emploi) : démarrage en quelques secondes aux exécutions suivantes.
+      - name: Cache de l'émulateur
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-30-x86_64-default-v1
+      - name: Préparer l'émulateur (première fois)
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          force-avd-creation: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Instantané de l'émulateur créé."
       - name: Tests instrumentés (LeakCanary fait échouer le test en cas de fuite)
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 30
           arch: x86_64
-          target: google_apis
+          target: default
+          force-avd-creation: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: ./gradlew connectedDebugAndroidTest
       - name: Rapports
         if: always()
@@ -111,6 +134,29 @@ jobs:
           name: rapports-instrumentes
           path: app/build/reports/androidTests/
           retention-days: 14
+
+  screenshots:
+    name: Captures des écrans (clair, sombre, arabe)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Captures (Robolectric + Roborazzi)
+        run: ./gradlew testDebugUnitTest -Pmasar.screenshots=true --tests '*ScreenshotsTest*'
+      - name: Publier les captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-ecrans
+          path: app/build/screenshots/
+          retention-days: 30
 
   publish-dev:
     name: Publier la version de test (Releases)

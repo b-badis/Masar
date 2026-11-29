@@ -14,7 +14,6 @@ import com.masar.data.prayer.MosquePrayers
 import com.masar.data.prayer.MosqueSchedule
 import com.masar.data.prayer.PrayerMethod
 import com.masar.data.prayer.forPlace
-import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -46,7 +45,7 @@ fun placeExtras(poi: Poi, details: PlaceDetailsContext): String = when (poi.cate
 @Composable
 private fun fuelLine(poi: Poi, mine: FuelType): String {
     val context = LocalContext.current
-    val format = NumberFormat.getNumberInstance().apply {
+    val format = com.masar.ui.format.Formatters.numbers(LocalContext.current).apply {
         minimumFractionDigits = 3
         maximumFractionDigits = 3
     }
@@ -68,7 +67,7 @@ private fun fuelLine(poi: Poi, mine: FuelType): String {
 
 @Composable
 private fun parkingLine(poi: Poi): String {
-    val format = NumberFormat.getNumberInstance().apply {
+    val format = com.masar.ui.format.Formatters.numbers(LocalContext.current).apply {
         minimumFractionDigits = 2
         maximumFractionDigits = 2
     }

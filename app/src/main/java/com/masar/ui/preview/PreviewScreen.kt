@@ -65,7 +65,7 @@ import com.masar.ui.traffic.icon
 import com.masar.ui.traffic.label
 
 /** Hauteur réservée au panneau du bas : la carte cadre l'itinéraire au-dessus. */
-val PreviewPanelHeight = 360.dp
+val PreviewPanelHeight = 440.dp
 
 private const val AUTO_START_SECONDS = 10f
 
@@ -409,7 +409,7 @@ private fun ParkingSuggestions(
 private fun ParkingSuggestionRow(ranked: com.masar.data.places.RankedPoi, onClick: () -> Unit) {
     val context = LocalContext.current
     val poi = ranked.poi
-    val format = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }
+    val format = com.masar.ui.format.Formatters.numbers(LocalContext.current).apply { maximumFractionDigits = 2 }
     val price = when {
         poi.hourlyPrice != null -> stringResource(R.string.parking_hourly, format.format(poi.hourlyPrice))
         poi.isFree == true -> stringResource(R.string.parking_free)
@@ -457,7 +457,7 @@ private const val WALK_SECONDS_PER_METER = 0.8 * 1.3
 @Composable
 private fun StreetParkingLine(info: com.masar.data.offline.StreetParkingInfo) {
     val context = LocalContext.current
-    val format = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }
+    val format = com.masar.ui.format.Formatters.numbers(LocalContext.current).apply { maximumFractionDigits = 2 }
     val main = stringResource(R.string.street_parking_zone, info.zone.zone, format.format(info.zone.eurosPerHour))
     val cheaper = info.cheaper?.let { zone ->
         stringResource(
