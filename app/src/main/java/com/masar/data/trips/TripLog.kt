@@ -1,0 +1,133 @@
+package com.masar.data.trips
+
+import android.content.Context
+import com.masar.navigation.NavigationState
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+/** Un trajet guidé : départ, durée, distance réellement parcourue, destination. */
+@Serializable
+data class TripRecord(
+    val startEpochMs: Long,
+    val durationSeconds: Long,
+    val distanceMeters: Double,
+    val destination: String,
+) {
+    val start: Instant get() = Instant.ofEpochMilli(startEpochMs)
+}
+
+/** Totaux d'un mois (FEATURES N3). */
+data class MonthSummary(val month: YearMonth, val trips: Int, val distanceMeters: Double, val durationSeconds: Long)
+
+/** Carnet de trajets, gardé sur le téléphone (500 derniers trajets au plus). */
+class TripLogStore(context: Context, private val io: CoroutineDispatcher) {
+
+    private val file = File(context.applicationContext.filesDir, FILE_NAME)
+    private val json = Json { ignoreUnknownKeys = true }
+    private val serializer = ListSerializer(TripRecord.serializer())
+    private val mutex = Mutex()
+    private val _trips = MutableStateFlow<List<TripRecord>>(emptyList())
+    val trips: StateFlow<List<TripRecord>> = _trips.asStateFlow()
+
+    suspend fun load() = mutex.withLock {
+        _trips.value = withContext(io) {
+            try {
+                if (file.exists()) json.decodeFromString(serializer, file.readText()) else emptyList()
+            } catch (ignored: IOException) {
+                emptyList()
+            } catch (ignored: SerializationException) {
+                emptyList()
+            } catch (ignored: IllegalArgumentException) {
+                emptyList()
+            }
+        }
+    }
+
+    suspend fun add(trip: TripRecord) = update { (it + trip).takeLast(MAX_TRIPS) }
+
+    suspend fun clear() = update { emptyList() }
+
+    private suspend fun update(transform: (List<TripRecord>) -> List<TripRecord>) = mutex.withLock {
+        _trips.value = transform(_trips.value)
+        withContext(io) {
+            runCatching {
+                val tmp = File(file.parentFile, "$FILE_NAME.tmp")
+                tmp.writeText(json.encodeToString(serializer, _trips.value))
+                tmp.renameTo(file)
+            }
+        }
+    }
+
+    private companion object {
+        const val FILE_NAME = "trips.json"
+        const val MAX_TRIPS = 500
+    }
+}
+
+fun List<TripRecord>.monthSummary(month: YearMonth, zone: ZoneId = ZoneId.systemDefault()): MonthSummary {
+    val inMonth = filter { YearMonth.from(it.start.atZone(zone)) == month }
+    return MonthSummary(month, inMonth.size, inMonth.sumOf { it.distanceMeters }, inMonth.sumOf { it.durationSeconds })
+}
+
+/**
+ * Mesure un trajet pendant le guidage : distance parcourue (avancées le long des itinéraires successifs, recalculs
+ * compris) et durée. Logique pure, testée unitairement.
+ */
+class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
+    private var startMs = 0L
+    private var destination = ""
+    private var traveled = 0.0
+    private var lastRouteLength = -1.0
+    private var lastAlong = 0.0
+    private var active = false
+
+    fun start(destinationName: String) {
+        startMs = clock()
+        destination = destinationName
+        traveled = 0.0
+        lastRouteLength = -1.0
+        lastAlong = 0.0
+        active = true
+    }
+
+    fun onState(state: NavigationState) {
+        val nav = state as? NavigationState.Active ?: return
+        val along = nav.progress?.distanceAlongMeters ?: return
+        val length = nav.route.distanceMeters
+        if (length != lastRouteLength) {
+            // Nouvel itinéraire (recalcul) : on repart de sa position actuelle.
+            lastRouteLength = length
+            lastAlong = along
+            return
+        }
+        if (along > lastAlong) traveled += along - lastAlong
+        lastAlong = along
+    }
+
+    /** Fin du trajet : l'enregistrement, ou null pour un trajet trop court (essai, demi-tour). */
+    fun finish(): TripRecord? {
+        if (!active) return null
+        active = false
+        val duration = (clock() - startMs) / MS_PER_SECOND
+        return TripRecord(startMs, duration, traveled, destination).takeIf { traveled >= MIN_TRIP_M }
+    }
+
+    private companion object {
+        const val MS_PER_SECOND = 1_000L
+        const val MIN_TRIP_M = 200.0
+    }
+}

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mosque
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material.icons.rounded.Warning
@@ -73,6 +74,8 @@ fun SettingsScreen(
     onDownloadPack: (com.masar.data.offline.PackInfo) -> Unit,
     onDeletePack: (String) -> Unit,
     onImportPack: () -> Unit,
+    trips: List<com.masar.data.trips.TripRecord>,
+    onClearTrips: () -> Unit,
     voiceEnabled: Boolean,
     notesCount: Int,
     crashLog: () -> String,
@@ -149,6 +152,11 @@ fun SettingsScreen(
                     onUpdate { it.copy(asrMadhab = v) }
                 }
             }
+        }
+
+        Section {
+            Label(Icons.Rounded.Route, stringResource(R.string.trips_title))
+            TripLogSection(trips, onClearTrips)
         }
 
         Section {

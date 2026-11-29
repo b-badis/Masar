@@ -332,6 +332,8 @@ class ScreenshotsTest {
             onDownloadPack = {},
             onDeletePack = {},
             onImportPack = noop,
+            trips = emptyList(),
+            onClearTrips = noop,
             voiceEnabled = true,
             notesCount = 2,
             crashLog = { "" },

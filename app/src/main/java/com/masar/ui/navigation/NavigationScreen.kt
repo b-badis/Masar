@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -84,6 +85,7 @@ fun NavigationScreen(
     modifier: Modifier = Modifier,
     radarLabel: Boolean = true,
     onEnableBluetooth: (() -> Unit)? = null,
+    prayerStop: com.masar.ui.app.PrayerStopSuggestion? = null,
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         when (state) {
@@ -94,6 +96,7 @@ fun NavigationScreen(
                 actions,
                 radarLabel,
                 onEnableBluetooth,
+                prayerStop,
             )
             is NavigationState.Arrived -> ArrivalCard(state, actions.onFinish, Modifier.align(Alignment.BottomCenter))
             NavigationState.Idle -> Unit
@@ -113,6 +116,8 @@ data class NavigationActions(
     val onAlongRoute: () -> Unit,
     val onMosqueBeforePrayer: (NextPrayer) -> Unit,
     val onShareArrival: (String) -> Unit,
+    val onCheapestFuel: () -> Unit = {},
+    val onPrayerStop: (Boolean) -> Unit = {},
 )
 
 @Composable
@@ -123,6 +128,7 @@ private fun ActiveGuidance(
     actions: NavigationActions,
     radarLabel: Boolean,
     onEnableBluetooth: (() -> Unit)?,
+    prayerStop: com.masar.ui.app.PrayerStopSuggestion?,
 ) {
     val context = LocalContext.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
@@ -196,6 +202,7 @@ private fun ActiveGuidance(
             }
             state.lastReported?.let { UndoBanner(it.type, actions.onUndoReport, Modifier.padding(horizontal = 12.dp)) }
             onEnableBluetooth?.let { BluetoothBanner(it, Modifier.padding(horizontal = 12.dp)) }
+            prayerStop?.let { PrayerStopCard(it, actions.onPrayerStop, Modifier.padding(horizontal = 12.dp)) }
             Row(
                 verticalAlignment = Alignment.Bottom,
                 modifier = Modifier
@@ -251,6 +258,10 @@ private fun ActiveGuidance(
             )
             Sheet.MORE -> MoreSheet(
                 prayerDuringTrip = prayerDuringTrip,
+                onCheapestFuel = {
+                    sheet = Sheet.NONE
+                    actions.onCheapestFuel()
+                },
                 onAlongRoute = {
                     sheet = Sheet.NONE
                     actions.onAlongRoute()
@@ -493,6 +504,7 @@ private fun ReportSheet(onSelect: (RoadNoteType) -> Unit, onDismiss: () -> Unit,
 @Composable
 private fun MoreSheet(
     prayerDuringTrip: NextPrayer?,
+    onCheapestFuel: () -> Unit,
     onAlongRoute: () -> Unit,
     onMosque: (NextPrayer) -> Unit,
     onShare: () -> Unit,
@@ -501,6 +513,7 @@ private fun MoreSheet(
 ) {
     SheetSurface(modifier) {
         SheetAction(Icons.Rounded.Route, stringResource(R.string.navigation_along_route_long), onAlongRoute)
+        SheetAction(Icons.Rounded.LocalGasStation, stringResource(R.string.navigation_cheapest_fuel), onCheapestFuel)
         prayerDuringTrip?.let { prayer ->
             SheetAction(
                 Icons.Rounded.Mosque,
@@ -576,6 +589,56 @@ private fun UndoBanner(type: RoadNoteType, onUndo: () -> Unit, modifier: Modifie
             )
             TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.undo), color = MaterialTheme.colorScheme.inversePrimary)
+            }
+        }
+    }
+}
+
+/** « Asr dans 25 min · Mosquée Al-Fath à 3 min du trajet » : Y aller / Non merci. */
+@Composable
+private fun PrayerStopCard(
+    suggestion: com.masar.ui.app.PrayerStopSuggestion,
+    onAnswer: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val time = suggestion.prayer.time.toLocalTime()
+        .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
+    val mosque = suggestion.mosque
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = 6.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Rounded.Mosque, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        stringResource(
+                            R.string.prayer_stop_title,
+                            stringResource(suggestion.prayer.prayer.label()),
+                            time,
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        stringResource(
+                            R.string.prayer_stop_detail,
+                            mosque.poi.name ?: stringResource(R.string.prayer_stop_mosque),
+                            Formatters.duration(context, mosque.detourSeconds ?: 0.0),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.End)) {
+                TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.prayer_stop_no)) }
+                androidx.compose.material3.Button(onClick = {
+                    onAnswer(true)
+                }) { Text(stringResource(R.string.prayer_stop_go)) }
             }
         }
     }

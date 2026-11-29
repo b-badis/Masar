@@ -103,8 +103,24 @@ object PlaceRanking {
             }, { it.distanceMeters }),
         )
         ParkingSort.CLOSEST -> ranked.sortedBy { it.aheadMeters ?: it.distanceMeters }
-        ParkingSort.RECOMMENDED -> ranked
+        // Meilleur rapport : le plein (40 L) plus le temps perdu en détour (0,30 € la minute).
+        ParkingSort.RECOMMENDED -> {
+            val known = ranked.mapNotNull { price(it.poi) }.sorted()
+            if (known.isEmpty()) {
+                ranked
+            } else {
+                val median = known[known.size / 2]
+                ranked.sortedBy {
+                    (price(it.poi) ?: median) * FULL_TANK_L +
+                        (it.detourSeconds ?: 0.0) / SECONDS_PER_MIN * EUROS_PER_DETOUR_MIN
+                }
+            }
+        }
     }
+
+    private const val FULL_TANK_L = 40.0
+    private const val SECONDS_PER_MIN = 60.0
+    private const val EUROS_PER_DETOUR_MIN = 0.30
 
     private const val WALK_WEIGHT = 0.5
     private const val PRICE_WEIGHT = 0.35

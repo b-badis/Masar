@@ -293,4 +293,25 @@
     <string name="mosque_times_hint">وقت الصلاة في المسجد (مثل 13:45) أو مدة بعد الأذان المحسوب (مثل ‎+10، تتبع الفصول). اتركه فارغًا: الوقت المحسوب.</string>
     <string name="map_price_hour">%1$s €/س</string>
     <string name="map_price_fuel">%1$s €</string>
+    <string name="navigation_cheapest_fuel">أرخص محطة على الطريق</string>
+    <string name="prayer_stop_title">%1$s على %2$s</string>
+    <string name="prayer_stop_detail">%1$s، على بعد %2$s من الطريق</string>
+    <string name="prayer_stop_mosque">مسجد</string>
+    <string name="prayer_stop_go">اذهب</string>
+    <string name="prayer_stop_no">لا شكرًا</string>
+    <string name="trips_title">سجل الرحلات</string>
+    <string name="trips_none">لا رحلات هذا الشهر.</string>
+    <string name="trips_clear">مسح السجل</string>
+    <plurals name="trips_month">
+        <item quantity="zero">%1$d رحلة هذا الشهر · %2$s · %3$s</item>
+        <item quantity="one">%1$d رحلة هذا الشهر · %2$s · %3$s</item>
+        <item quantity="two">%1$d رحلة هذا الشهر · %2$s · %3$s</item>
+        <item quantity="few">%1$d رحلة هذا الشهر · %2$s · %3$s</item>
+        <item quantity="many">%1$d رحلة هذا الشهر · %2$s · %3$s</item>
+        <item quantity="other">%1$d رحلة هذا الشهر · %2$s · %3$s</item>
+    </plurals>
+    <string name="toll_estimate_eur">رسوم ≈ %1$s € (تقدير، %2$s بطريق برسوم)</string>
+    <string name="toll_estimate_tnd">رسوم ≈ %1$s د.ت (تقدير، %2$s بطريق برسوم)</string>
+    <string name="widget_name">مسار · المنزل والعمل</string>
+    <string name="widget_description">انطلق إلى المنزل أو العمل بلمسة واحدة مع مدة الرحلة.</string>
 </resources>

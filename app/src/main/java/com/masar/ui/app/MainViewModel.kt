@@ -36,6 +36,8 @@ import com.masar.data.routing.TravelMode
 import com.masar.data.search.Place
 import com.masar.data.search.PlaceKind
 import com.masar.data.traffic.TrafficReport
+import com.masar.data.trips.TripMeter
+import com.masar.data.trips.TripRecord
 import com.masar.navigation.NavigationState
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -90,6 +92,8 @@ sealed interface Screen {
         val nearbyParkings: List<RankedPoi> = emptyList(),
         /** Circulation sur l'itinéraire choisi : accidents, travaux, bouchons (FEATURES I2). */
         val traffic: TrafficReport? = null,
+        /** Péage estimé de l'itinéraire choisi (FEATURES E1). */
+        val toll: com.masar.data.routing.TollEstimate? = null,
     ) : Screen
 
     data object Navigation : Screen
@@ -493,7 +497,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun selectRoute(index: Int) {
         cancelCountdown()
-        updatePreview { it.copy(selected = index, traffic = null) }
+        updatePreview { it.copy(selected = index, traffic = null, toll = null) }
         loadPreviewTraffic()
     }
 
@@ -504,6 +508,16 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val route = preview.routes.getOrNull(preview.selected) ?: return
         if (preview.mode != TravelMode.CAR || !settings.value.trafficEnabled) return
         trafficJob?.cancel()
+        if (route.hasTolls) {
+            viewModelScope.launch {
+                val attributes = container.routing.roadAttributes(route)
+                val toll = com.masar.data.routing.TollEstimator.estimate(
+                    attributes.tollMeters,
+                    route.geometry.points.first(),
+                )
+                updatePreview { if (it.routes.getOrNull(it.selected) === route) it.copy(toll = toll) else it }
+            }
+        }
         trafficJob = viewModelScope.launch {
             val geometry = route.geometry
             val step = (geometry.lengthMeters / TRAFFIC_SAMPLES).coerceAtLeast(TRAFFIC_STEP_M)
@@ -538,6 +552,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun startNavigation() {
         val preview = _screen.value as? Screen.Preview ?: return
         val route = preview.routes.getOrNull(preview.selected) ?: return
+        tripMeter.start(preview.destination.name)
         countdownJob?.cancel()
         engine.start(
             destination = preview.destination,
@@ -551,14 +566,27 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     // --- Lieux : sur la route, autour de moi, autour de la destination ----------------------------
 
-    fun openPlaces(mode: PlacesMode, category: PoiCategory, beforePrayer: NextPrayer? = null) {
+    fun openPlaces(
+        mode: PlacesMode,
+        category: PoiCategory,
+        beforePrayer: NextPrayer? = null,
+        sort: ParkingSort = ParkingSort.RECOMMENDED,
+    ) {
         val returnTo = _screen.value
         val reference = when (mode) {
             PlacesMode.AROUND_ME, PlacesMode.ALONG_ROUTE -> userLocation.value?.toGeoPoint()
             PlacesMode.AROUND_DESTINATION -> (returnTo as? Screen.Preview)?.destination?.location
         }
         cancelCountdown()
-        _screen.value = Screen.Places(mode, category, reference, beforePrayer = beforePrayer, returnTo = returnTo)
+        _screen.value =
+            Screen.Places(
+                mode,
+                category,
+                reference,
+                beforePrayer = beforePrayer,
+                returnTo = returnTo,
+                parkingSort = sort,
+            )
         loadPlaces()
     }
 
@@ -578,6 +606,55 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             PoiCategory.FUEL -> PlaceRanking.fuel(list, sort) { it.fuelPrice(settings.value.fuelType) }
             else -> list
         }
+
+    // --- Carnet de trajets (N3) et rappel de prière en route (O5) -----------------------------------
+
+    private val tripMeter = TripMeter()
+    private val prayerAdvisor = PrayerStopAdvisor(container.places)
+    val trips: StateFlow<List<TripRecord>> = container.trips.trips
+
+    private val _prayerStop = MutableStateFlow<PrayerStopSuggestion?>(null)
+    val prayerStop: StateFlow<PrayerStopSuggestion?> = _prayerStop.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            var previous: NavigationState = NavigationState.Idle
+            engine.state.collect { state ->
+                tripMeter.onState(state)
+                if (previous is NavigationState.Active && state !is NavigationState.Active) {
+                    tripMeter.finish()?.let { container.trips.add(it) }
+                    _prayerStop.value = null
+                    prayerAdvisor.reset()
+                }
+                previous = state
+            }
+        }
+        viewModelScope.launch {
+            while (true) {
+                (engine.state.value as? NavigationState.Active)?.let { active ->
+                    prayerAdvisor.check(active, prayer.value?.next, java.time.ZonedDateTime.now())?.let {
+                        _prayerStop.value =
+                            it
+                    }
+                }
+                delay(PRAYER_CHECK_MS)
+            }
+        }
+    }
+
+    /** « Y aller » : la mosquée devient une étape ; « Non merci » : plus de proposition pour cette prière. */
+    fun answerPrayerStop(accept: Boolean) {
+        val suggestion = _prayerStop.value ?: return
+        _prayerStop.value = null
+        if (accept) {
+            val poi = suggestion.mosque.poi
+            engine.addStop(Place.of(poi.name ?: poi.brand.orEmpty(), "", poi.location, PlaceKind.POI))
+        }
+    }
+
+    fun clearTrips() {
+        viewModelScope.launch { container.trips.clear() }
+    }
 
     /** Horaires saisis pour les mosquées (FEATURES O5). */
     val mosqueSchedules: StateFlow<List<MosqueSchedule>> = container.mosqueTimes.schedules
@@ -804,6 +881,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val ETA_REFRESH_MS = 600_000L
+        const val PRAYER_CHECK_MS = 60_000L
         const val ETA_GRID = 100.0 // ~1 km
         const val MIN_ETA_DISTANCE_M = 300.0
         const val SEARCH_DEBOUNCE_MS = 300L

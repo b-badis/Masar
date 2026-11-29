@@ -66,6 +66,8 @@ data class RoadAttributes(
     val speedLimits: List<SpeedLimitSpan> = emptyList(),
     val tunnels: List<ShapeSpan> = emptyList(),
     val lanes: List<LaneSpan> = emptyList(),
+    /** Longueur des tronçons à péage (FEATURES E1). */
+    val tollMeters: Double = 0.0,
 )
 
 data class Route(

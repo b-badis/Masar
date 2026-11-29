@@ -113,6 +113,7 @@ fun PreviewScreen(
                     state.error != null -> ErrorBlock(state.error, onRetry)
                     else -> RoutesBlock(state, onSelectRoute, onStart)
                 }
+                state.toll?.let { TollLine(it) }
                 state.traffic?.takeIf { it.incidents.isNotEmpty() }?.let { TrafficSummary(it) }
                 if (state.streetParking != null || state.nearbyParkings.isNotEmpty()) {
                     ParkingSuggestions(state, onParkAt = {
@@ -340,6 +341,27 @@ private fun OptionChip(label: String, icon: ImageVector, selected: Boolean, onCl
         ),
         modifier = Modifier.heightIn(min = 48.dp),
     )
+}
+
+/** « Péage ≈ 7 € (estimation, 56 km à péage) ». */
+@Composable
+private fun TollLine(toll: com.masar.data.routing.TollEstimate) {
+    val context = LocalContext.current
+    val amount = com.masar.ui.format.Formatters.numbers(context).apply {
+        minimumFractionDigits = if (toll.currency == "TND") 1 else 0
+        maximumFractionDigits = if (toll.currency == "TND") 1 else 0
+    }.format(toll.amount)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        IconBadge(Icons.Rounded.Toll, size = 36.dp)
+        Text(
+            stringResource(
+                if (toll.currency == "TND") R.string.toll_estimate_tnd else R.string.toll_estimate_eur,
+                amount,
+                Formatters.distance(context, toll.tollMeters),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
 }
 
 /** Événements sur l'itinéraire : les deux premiers en clair, puis le nombre restant, et le retard total. */

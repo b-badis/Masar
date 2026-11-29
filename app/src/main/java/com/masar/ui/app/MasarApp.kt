@@ -110,6 +110,19 @@ fun MasarApp(viewModel: MainViewModel) {
     val mosqueSchedules by viewModel.mosqueSchedules.collectAsStateWithLifecycle()
     val poiLabel = rememberPoiPriceLabel(settings.fuelType)
     val favoriteEtas by viewModel.favoriteEtas.collectAsStateWithLifecycle()
+    // Le widget d'écran d'accueil reprend les derniers temps de trajet calculés.
+    LaunchedEffect(favoriteEtas) {
+        val (homeSeconds, workSeconds) = favoriteEtas
+        if (homeSeconds != null || workSeconds != null) {
+            com.masar.widget.FavoritesWidget.update(
+                context,
+                homeSeconds?.let { Formatters.duration(context, it) },
+                workSeconds?.let { Formatters.duration(context, it) },
+            )
+        }
+    }
+    val prayerStop by viewModel.prayerStop.collectAsStateWithLifecycle()
+    val trips by viewModel.trips.collectAsStateWithLifecycle()
     var showLayers by rememberSaveable { mutableStateOf(false) }
     val importPack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::importPack)
@@ -334,6 +347,7 @@ fun MasarApp(viewModel: MainViewModel) {
                 speedDisplay = settings.speedDisplay,
                 radarLabel = settings.zoneLabel == ZoneLabel.RADAR,
                 onEnableBluetooth = tunnelBluetooth,
+                prayerStop = prayerStop,
                 nextPrayer = prayer?.next,
                 actions = NavigationActions(
                     onRecenter = onMyLocation,
@@ -345,6 +359,14 @@ fun MasarApp(viewModel: MainViewModel) {
                     onNoteAnswer = viewModel::answerNotePrompt,
                     onAlongRoute = { viewModel.openPlaces(PlacesMode.ALONG_ROUTE, PoiCategory.FUEL) },
                     onMosqueBeforePrayer = { viewModel.openPlaces(PlacesMode.ALONG_ROUTE, PoiCategory.MOSQUE, it) },
+                    onCheapestFuel = {
+                        viewModel.openPlaces(
+                            PlacesMode.ALONG_ROUTE,
+                            PoiCategory.FUEL,
+                            sort = com.masar.data.places.ParkingSort.CHEAPEST,
+                        )
+                    },
+                    onPrayerStop = viewModel::answerPrayerStop,
                     onShareArrival = share,
                 ),
             )
@@ -371,6 +393,8 @@ fun MasarApp(viewModel: MainViewModel) {
                 offlineData = OfflineDataState(packCatalog, installedPacks, downloadingPack, packError),
                 onDownloadPack = viewModel::downloadPack,
                 onDeletePack = viewModel::deletePack,
+                trips = trips,
+                onClearTrips = viewModel::clearTrips,
                 onImportPack = {
                     importPack.launch(arrayOf("application/gzip", "application/x-gzip", "application/octet-stream"))
                 },

@@ -29,6 +29,7 @@ class MasarApplication : Application() {
             container.notes.load()
             container.beacons.load()
             container.mosqueTimes.load()
+            container.trips.load()
             container.offlinePacks.load()
         }
     }

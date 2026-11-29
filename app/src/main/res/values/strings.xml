@@ -291,4 +291,22 @@
     <string name="mosque_times_hint">Heure de la prière à la mosquée (ex. 13:45), ou délai après l\'adhan calculé (ex. +10, suit les saisons). Laisser vide : horaire calculé.</string>
     <string name="map_price_hour">%1$s €/h</string>
     <string name="map_price_fuel">%1$s €</string>
+    <string name="navigation_cheapest_fuel">Station la moins chère sur le trajet</string>
+    <string name="prayer_stop_title">%1$s à %2$s</string>
+    <string name="prayer_stop_detail">%1$s, à %2$s du trajet</string>
+    <string name="prayer_stop_mosque">Mosquée</string>
+    <string name="prayer_stop_go">Y aller</string>
+    <string name="prayer_stop_no">Non merci</string>
+    <string name="trips_title">Carnet de trajets</string>
+    <string name="trips_none">Aucun trajet ce mois-ci.</string>
+    <string name="trips_clear">Effacer le carnet</string>
+    <plurals name="trips_month">
+        <item quantity="one">%1$d trajet ce mois-ci · %2$s · %3$s</item>
+        <item quantity="many">%1$d trajets ce mois-ci · %2$s · %3$s</item>
+        <item quantity="other">%1$d trajets ce mois-ci · %2$s · %3$s</item>
+    </plurals>
+    <string name="toll_estimate_eur">Péage ≈ %1$s € (estimation, %2$s à péage)</string>
+    <string name="toll_estimate_tnd">Péage ≈ %1$s DT (estimation, %2$s à péage)</string>
+    <string name="widget_name">Masar · Maison et Travail</string>
+    <string name="widget_description">Partir vers la maison ou le travail en un toucher, avec le temps de trajet.</string>
 </resources>

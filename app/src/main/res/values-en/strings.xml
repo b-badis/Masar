@@ -281,4 +281,21 @@
     <string name="mosque_times_hint">Prayer time at the mosque (e.g. 13:45), or delay after the calculated adhan (e.g. +10, follows the seasons). Leave empty: calculated time.</string>
     <string name="map_price_hour">€%1$s/h</string>
     <string name="map_price_fuel">€%1$s</string>
+    <string name="navigation_cheapest_fuel">Cheapest fuel on the route</string>
+    <string name="prayer_stop_title">%1$s at %2$s</string>
+    <string name="prayer_stop_detail">%1$s, %2$s off the route</string>
+    <string name="prayer_stop_mosque">Mosque</string>
+    <string name="prayer_stop_go">Go there</string>
+    <string name="prayer_stop_no">No thanks</string>
+    <string name="trips_title">Trip log</string>
+    <string name="trips_none">No trips this month.</string>
+    <string name="trips_clear">Clear the log</string>
+    <plurals name="trips_month">
+        <item quantity="one">%1$d trip this month · %2$s · %3$s</item>
+        <item quantity="other">%1$d trips this month · %2$s · %3$s</item>
+    </plurals>
+    <string name="toll_estimate_eur">Toll ≈ €%1$s (estimate, %2$s of toll road)</string>
+    <string name="toll_estimate_tnd">Toll ≈ %1$s TND (estimate, %2$s of toll road)</string>
+    <string name="widget_name">Masar · Home and Work</string>
+    <string name="widget_description">Go home or to work in one tap, with the travel time.</string>
 </resources>

@@ -23,6 +23,7 @@ import com.masar.data.search.PlaceKind
 import com.masar.data.search.SearchRepository
 import com.masar.data.traffic.TrafficReport
 import com.masar.data.traffic.TrafficRepository
+import com.masar.data.trips.TripLogStore
 import com.masar.navigation.InstructionLanguage
 import com.masar.navigation.NavigationEngine
 import com.masar.navigation.NavigationService
@@ -54,6 +55,7 @@ class AppContainer(context: Context) {
     val shortLinks = ShortLinkResolver(httpClient, io)
     val beacons = BeaconStore(appContext, io)
     val mosqueTimes = MosqueTimesStore(appContext, io)
+    val trips = TripLogStore(appContext, io)
     private val beaconScanner = BeaconScanner(appContext)
 
     val search = SearchRepository(

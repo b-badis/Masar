@@ -186,6 +186,7 @@ class ValhallaRoutingRepository(
     internal fun parseAttributes(response: ValhallaTraceResponse): RoadAttributes {
         val edges = response.edges.filter { it.beginShapeIndex != null && it.endShapeIndex != null }
         return RoadAttributes(
+            tollMeters = response.edges.filter { it.toll == true }.sumOf { (it.length ?: 0.0) * METERS_PER_KM },
             speedLimits = edges.mapNotNull { edge ->
                 val kmh = (edge.speedLimit as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
                 if (kmh in VALID_SPEED_LIMITS) SpeedLimitSpan(edge.begin(), edge.end(), kmh) else null
