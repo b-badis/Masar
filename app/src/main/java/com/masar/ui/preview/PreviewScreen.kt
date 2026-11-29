@@ -1,7 +1,11 @@
 package com.masar.ui.preview
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +48,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +61,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.masar.R
@@ -73,6 +82,54 @@ import com.masar.ui.traffic.label
 
 /** Hauteur réservée au panneau du bas : la carte cadre l'itinéraire au-dessus. */
 val PreviewPanelHeight = 440.dp
+
+/** Panneau déplié : 85 % de la hauteur de l'écran. */
+private const val EXPANDED_SHARE = 0.85f
+private const val DRAG_THRESHOLD = 24f
+
+/** Réglage Android « Supprimer les animations » (accessibilité) : pas d'animation du panneau. */
+@Composable
+internal fun reduceMotion(): Boolean {
+    val context = LocalContext.current
+    return androidx.compose.runtime.remember {
+        android.provider.Settings.Global.getFloat(
+            context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        ) == 0f
+    }
+}
+
+/** Poignée du panneau : glisser vers le haut pour déplier, vers le bas pour replier, ou toucher. */
+@Composable
+private fun SheetHandle(expanded: Boolean, onToggle: (Boolean) -> Unit) {
+    val label = stringResource(if (expanded) R.string.panel_collapse else R.string.panel_expand)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 32.dp)
+            .draggable(
+                orientation = Orientation.Vertical,
+                state = rememberDraggableState { delta ->
+                    if (delta < -DRAG_THRESHOLD) {
+                        onToggle(true)
+                    } else if (delta > DRAG_THRESHOLD) {
+                        onToggle(false)
+                    }
+                },
+            )
+            .clickable(onClickLabel = label) { onToggle(!expanded) }
+            .semantics { contentDescription = label },
+    ) {
+        Box(
+            Modifier
+                .padding(vertical = 12.dp)
+                .size(width = 40.dp, height = 5.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(3.dp)),
+        )
+    }
+}
 
 private const val AUTO_START_SECONDS = 10f
 
@@ -96,6 +153,9 @@ fun PreviewScreen(
     onAlongRoute: (com.masar.data.places.PoiCategory) -> Unit = {},
     onRemoveStop: () -> Unit = {},
     onAvoidZfe: () -> Unit = {},
+    /** Astuce « touchez une ligne de la carte » pas encore vue. */
+    showMapTip: Boolean = false,
+    onMapTipSeen: () -> Unit = {},
     /** Autonomie avec un plein (km) : conseil de pause carburant sur les longs trajets. */
     autonomyKm: Int? = null,
     carPhotoVersion: Int = 0,
@@ -112,6 +172,17 @@ fun PreviewScreen(
                 .align(Alignment.BottomEnd)
                 .padding(end = 16.dp, bottom = PreviewPanelHeight + 16.dp),
         )
+        // Panneau déplaçable : replié (itinéraires, Démarrer) ou déplié (coût, étapes, parkings…).
+        var expanded by rememberSaveable { mutableStateOf(false) }
+        val screenHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
+            androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()
+        }
+        val target = if (expanded) screenHeight * EXPANDED_SHARE else PreviewPanelHeight
+        val panelHeight = if (reduceMotion()) {
+            target
+        } else {
+            androidx.compose.animation.core.animateDpAsState(target, label = "panel").value
+        }
         Surface(
             shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -119,7 +190,7 @@ fun PreviewScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .heightIn(max = PreviewPanelHeight)
+                .heightIn(max = panelHeight)
                 // Toucher ou faire défiler le panneau (parkings, options…) arrête le départ automatique.
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
@@ -130,68 +201,81 @@ fun PreviewScreen(
                     }
                 },
         ) {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                when {
-                    state.isLoading -> LoadingBlock()
-                    state.error != null -> ErrorBlock(state.error, onRetry)
-                    else -> RoutesBlock(state, onSelectRoute, onStart)
-                }
-                carPhoto?.let { CarPhoto(it, carPhotoVersion) }
-                state.stop?.let { StopLine(it, onRemoveStop) }
-                val selectedRoute = state.routes.getOrNull(state.selected)
-                if (state.mode == TravelMode.CAR && selectedRoute != null && needsFuelStop(selectedRoute, autonomyKm)) {
-                    FuelStopTip(selectedRoute.distanceMeters) { onAlongRoute(com.masar.data.places.PoiCategory.FUEL) }
-                }
-                state.zfe?.let {
-                    ZfeLine(
-                        it,
-                        onAvoid = onAvoidZfe.takeIf { _ ->
-                            it.zone.avoidable &&
-                                !it.destinationInside
-                        },
-                    )
-                }
-                if (state.mode == TravelMode.CAR && !state.isLoading && state.error == null) {
-                    state.selectedCost?.let { CostDetails(it, state) }
-                }
-                state.routes.getOrNull(state.selected)?.let { route ->
-                    if (!state.isLoading) {
-                        StepsList(route)
-                        ShareRouteButton(state, route)
+            Column {
+                SheetHandle(expanded = expanded, onToggle = { expanded = it })
+                Column(
+                    modifier = Modifier.verticalScroll(
+                        rememberScrollState(),
+                    ).padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    when {
+                        state.isLoading -> LoadingBlock()
+                        state.error != null -> ErrorBlock(state.error, onRetry)
+                        else -> RoutesBlock(state, onSelectRoute, onStart)
                     }
-                }
-                state.traffic?.takeIf { it.incidents.isNotEmpty() }?.let { TrafficSummary(it) }
-                if (state.streetParking != null || state.nearbyParkings.isNotEmpty()) {
-                    ParkingSuggestions(state, onParkAt = {
-                        onInteraction()
-                        onParkAt(it)
-                    }, onSeeAll = onParking)
-                }
-                if (state.mode == TravelMode.CAR && !state.isLoading && state.routes.isNotEmpty()) {
-                    AlongRouteRow { category ->
-                        onInteraction()
-                        onAlongRoute(category)
+                    if (showMapTip && state.routes.size > 1) {
+                        OneTimeTip(stringResource(R.string.tip_map_routes), onMapTipSeen)
                     }
-                }
-                if (state.mode == TravelMode.CAR) {
-                    OptionsRow(options = options, onParking = onParking, onChange = {
-                        onInteraction()
-                        onOptionsChange(it)
-                    })
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    carPhoto?.let { CarPhoto(it, carPhotoVersion) }
+                    state.stop?.let { StopLine(it, onRemoveStop) }
+                    val selectedRoute = state.routes.getOrNull(state.selected)
+                    if (state.mode == TravelMode.CAR &&
+                        selectedRoute != null &&
+                        needsFuelStop(selectedRoute, autonomyKm)
                     ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.DirectionsWalk,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
+                        FuelStopTip(selectedRoute.distanceMeters) {
+                            onAlongRoute(com.masar.data.places.PoiCategory.FUEL)
+                        }
+                    }
+                    state.zfe?.let {
+                        ZfeLine(
+                            it,
+                            onAvoid = onAvoidZfe.takeIf { _ ->
+                                it.zone.avoidable &&
+                                    !it.destinationInside
+                            },
                         )
-                        Text(stringResource(R.string.preview_walking), color = MaterialTheme.colorScheme.secondary)
+                    }
+                    if (state.mode == TravelMode.CAR && !state.isLoading && state.error == null) {
+                        state.selectedCost?.let { CostDetails(it, state) }
+                    }
+                    state.routes.getOrNull(state.selected)?.let { route ->
+                        if (!state.isLoading) {
+                            StepsList(route)
+                            ShareRouteButton(state, route)
+                        }
+                    }
+                    state.traffic?.takeIf { it.incidents.isNotEmpty() }?.let { TrafficSummary(it) }
+                    if (state.streetParking != null || state.nearbyParkings.isNotEmpty()) {
+                        ParkingSuggestions(state, onParkAt = {
+                            onInteraction()
+                            onParkAt(it)
+                        }, onSeeAll = onParking)
+                    }
+                    if (state.mode == TravelMode.CAR && !state.isLoading && state.routes.isNotEmpty()) {
+                        AlongRouteRow { category ->
+                            onInteraction()
+                            onAlongRoute(category)
+                        }
+                    }
+                    if (state.mode == TravelMode.CAR) {
+                        OptionsRow(options = options, onParking = onParking, onChange = {
+                            onInteraction()
+                            onOptionsChange(it)
+                        })
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.DirectionsWalk,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                            )
+                            Text(stringResource(R.string.preview_walking), color = MaterialTheme.colorScheme.secondary)
+                        }
                     }
                 }
             }
@@ -348,12 +432,18 @@ private fun RouteCard(
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
+    val chooseLabel = stringResource(R.string.route_choose)
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         color = with(MaterialTheme.colorScheme) { if (selected) secondaryContainer else surfaceVariant },
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.secondary) else null,
-        modifier = Modifier.widthIn(min = 150.dp),
+        modifier = Modifier.widthIn(min = 150.dp).semantics {
+            onClick(label = chooseLabel) {
+                onClick()
+                true
+            }
+        },
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(

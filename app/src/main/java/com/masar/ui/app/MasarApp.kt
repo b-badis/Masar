@@ -11,11 +11,14 @@ import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -96,6 +101,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     val screen by viewModel.screen.collectAsStateWithLifecycle()
     val walkAfterParking by viewModel.walkAfterParking.collectAsStateWithLifecycle()
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
+    val online by viewModel.online.collectAsStateWithLifecycle()
     val hasPermission by viewModel.locationPermission.collectAsStateWithLifecycle()
     val userLocation by viewModel.userLocation.collectAsStateWithLifecycle()
     val navigation by viewModel.navigationState.collectAsStateWithLifecycle()
@@ -477,6 +483,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 onAlongRoute = { category -> viewModel.openPlaces(PlacesMode.ALONG_ROUTE, category) },
                 onRemoveStop = viewModel::removePreviewStop,
                 onAvoidZfe = viewModel::avoidZfe,
+                showMapTip = TIP_MAP_ROUTES !in settings.tipsSeen,
+                onMapTipSeen = { viewModel.tipSeen(TIP_MAP_ROUTES) },
                 autonomyKm = settings.autonomyKm,
                 carPhoto = viewModel.carPhoto.file.takeIf {
                     current.mode == com.masar.data.routing.TravelMode.WALK &&
@@ -516,6 +524,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     onRepeat = viewModel::repeatInstruction,
                     leftHanded = settings.leftHanded,
                     simpleMode = settings.simpleMode,
+                    showRepeatTip = TIP_REPEAT !in settings.tipsSeen,
+                    onRepeatTipSeen = { viewModel.tipSeen(TIP_REPEAT) },
                     onOtherRoutes = viewModel::showRouteChoices,
                     onChangeDestination = viewModel::changeDestination,
                     onChooseRoute = viewModel::chooseRoute,
@@ -672,6 +682,9 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     .padding(top = 140.dp, end = 12.dp),
             )
         }
+        if (!online && showsOfflineBanner(screen)) {
+            OfflineBanner(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 76.dp))
+        }
         androidx.compose.material3.SnackbarHost(
             snackbar,
             modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 96.dp),
@@ -751,3 +764,37 @@ private class PickPostalAddress : androidx.activity.result.contract.ActivityResu
 /** En-tête du rapport de plantage : version de Masar et d'Android, rien de personnel. */
 private fun crashHeader() =
     "Masar ${com.masar.BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.RELEASE}\n\n"
+
+/** Hors connexion : ce qui marche encore, au lieu d'une erreur. */
+@Composable
+private fun OfflineBanner(modifier: Modifier = Modifier) {
+    androidx.compose.material3.Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.inverseSurface,
+        modifier = modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Rounded.CloudOff,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.inverseOnSurface,
+            )
+            Text(
+                stringResource(R.string.offline_banner),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.inverseOnSurface,
+            )
+        }
+    }
+}
+
+private const val TIP_MAP_ROUTES = "map_routes"
+private const val TIP_REPEAT = "repeat_instruction"
+
+/** Écrans où le réseau compte (recherche, itinéraires) : le bandeau « Hors connexion » y est utile. */
+private fun showsOfflineBanner(screen: Screen) =
+    screen is Screen.Home || screen is Screen.Preview || screen is Screen.Search

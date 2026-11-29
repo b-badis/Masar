@@ -463,6 +463,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         if (target == SearchTarget.DESTINATION) showPreview(place) else _screen.value = Screen.Home
     }
 
+    /** Connexion à Internet (bandeau « Hors connexion » sinon). */
+    val online: StateFlow<Boolean> = com.masar.core.network.onlineFlow(container.appContext)
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), true)
+
     /** Lieux favoris en plus de Maison et Travail. */
     val favorites: StateFlow<List<Place>> = prefs.favorites
 
@@ -1183,6 +1187,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun repeatInstruction() = engine.repeatInstruction()
+
+    /** Astuce vue : elle ne revient plus. */
+    fun tipSeen(id: String) = updateSettings { it.copy(tipsSeen = it.tipsSeen + id) }
 
     /** Contourne la petite ZFE traversée par l'itinéraire (le serveur refuse les grandes zones). */
     fun avoidZfe() {

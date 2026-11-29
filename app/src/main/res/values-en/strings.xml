@@ -455,4 +455,11 @@
     <string name="along_route_charging">Charging</string>
     <string name="along_route_rest">Rest area</string>
     <string name="zfe_avoid">Avoid the zone</string>
+    <string name="panel_expand">Expand the panel</string>
+    <string name="panel_collapse">Collapse the panel</string>
+    <string name="offline_banner">Offline · the map and offline data are still available</string>
+    <string name="tip_ok">Got it</string>
+    <string name="tip_map_routes">Tip: touch a line on the map to choose that route.</string>
+    <string name="tip_repeat">Tip: touch the arrow banner to hear the instruction again.</string>
+    <string name="route_choose">Choose this route</string>
 </resources>

@@ -479,4 +479,11 @@
     <string name="along_route_charging">شحن</string>
     <string name="along_route_rest">استراحة</string>
     <string name="zfe_avoid">تجنب المنطقة</string>
+    <string name="panel_expand">توسيع اللوحة</string>
+    <string name="panel_collapse">طي اللوحة</string>
+    <string name="offline_banner">غير متصل · الخريطة والبيانات دون اتصال متاحة</string>
+    <string name="tip_ok">فهمت</string>
+    <string name="tip_map_routes">نصيحة: المس خطًا على الخريطة لاختيار هذا الطريق.</string>
+    <string name="tip_repeat">نصيحة: المس شريط السهم لإعادة سماع التعليمات.</string>
+    <string name="route_choose">اختيار هذا الطريق</string>
 </resources>

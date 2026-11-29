@@ -58,6 +58,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.masar.R
@@ -249,6 +253,9 @@ data class NavigationActions(
     val leftHanded: Boolean = false,
     /** Guidage simplifié : grande flèche, distance, heure d'arrivée. */
     val simpleMode: Boolean = false,
+    /** Astuce « touchez la flèche pour réentendre » pas encore vue. */
+    val showRepeatTip: Boolean = false,
+    val onRepeatTipSeen: () -> Unit = {},
 )
 
 @Composable
@@ -306,7 +313,16 @@ private fun ActiveGuidance(
         ) {
             val repeatLabel = stringResource(R.string.navigation_repeat)
             GuidanceHeader(
-                modifier = Modifier.clickable(onClickLabel = repeatLabel, onClick = actions.onRepeat),
+                // TalkBack : la nouvelle manœuvre est lue d'elle-même (zone « live »), et un toucher la répète.
+                modifier = Modifier
+                    .clickable(onClickLabel = repeatLabel, onClick = actions.onRepeat)
+                    .semantics(mergeDescendants = true) {
+                        liveRegion = LiveRegionMode.Polite
+                        contentDescription = listOfNotNull(
+                            progress?.let { Formatters.distance(context, it.distanceToNextManeuverMeters) },
+                            maneuver?.instruction,
+                        ).joinToString(", ")
+                    },
                 maneuver = maneuver,
                 distanceMeters = progress?.distanceToNextManeuverMeters,
                 distanceText = progress?.let { Formatters.distance(context, it.distanceToNextManeuverMeters) },
@@ -316,6 +332,13 @@ private fun ActiveGuidance(
                 isEstimated = progress?.isEstimated == true,
                 beaconAssisted = state.beaconAssisted,
             )
+            if (actions.showRepeatTip) {
+                com.masar.ui.preview.OneTimeTip(
+                    stringResource(R.string.tip_repeat),
+                    actions.onRepeatTipSeen,
+                    Modifier.padding(top = 8.dp),
+                )
+            }
             state.dangerZoneRemainingMeters?.let { remainingMeters ->
                 DangerZoneBanner(
                     Formatters.distance(context, remainingMeters),

@@ -468,4 +468,11 @@
     <string name="along_route_charging">Recharge</string>
     <string name="along_route_rest">Aire</string>
     <string name="zfe_avoid">Contourner la zone</string>
+    <string name="panel_expand">Déplier le panneau</string>
+    <string name="panel_collapse">Replier le panneau</string>
+    <string name="offline_banner">Hors connexion · la carte et les données hors ligne restent disponibles</string>
+    <string name="tip_ok">Compris</string>
+    <string name="tip_map_routes">Astuce : touchez une ligne sur la carte pour choisir cet itinéraire.</string>
+    <string name="tip_repeat">Astuce : touchez le bandeau de la flèche pour réentendre l\'instruction.</string>
+    <string name="route_choose">Choisir cet itinéraire</string>
 </resources>
