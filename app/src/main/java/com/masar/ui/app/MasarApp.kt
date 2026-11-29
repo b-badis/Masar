@@ -48,12 +48,17 @@ import com.masar.data.prefs.ZoneLabel
 import com.masar.navigation.NavigationState
 import com.masar.navigation.RouteProgress
 import com.masar.navigation.tunnel.BeaconStatus
+import com.masar.ui.format.Formatters
 import com.masar.ui.home.HomeActions
 import com.masar.ui.home.HomeCards
 import com.masar.ui.home.HomeScreen
 import com.masar.ui.layers.LayersSheet
 import com.masar.ui.map.MapCamera
 import com.masar.ui.map.MasarMap
+import com.masar.ui.map.OPEN_FREE_MAP_DARK_STYLE
+import com.masar.ui.map.OPEN_FREE_MAP_STYLE
+import com.masar.ui.map.maneuverArrowPoints
+import com.masar.ui.map.rememberPoiPriceLabel
 import com.masar.ui.navigation.NavigationActions
 import com.masar.ui.navigation.NavigationScreen
 import com.masar.ui.navigation.rememberTunnelBluetooth
@@ -103,6 +108,8 @@ fun MasarApp(viewModel: MainViewModel) {
     val packError by viewModel.packError.collectAsStateWithLifecycle()
     val mapLayers by viewModel.mapLayers.collectAsStateWithLifecycle()
     val mosqueSchedules by viewModel.mosqueSchedules.collectAsStateWithLifecycle()
+    val poiLabel = rememberPoiPriceLabel(settings.fuelType)
+    val favoriteEtas by viewModel.favoriteEtas.collectAsStateWithLifecycle()
     var showLayers by rememberSaveable { mutableStateOf(false) }
     val importPack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::importPack)
@@ -221,6 +228,11 @@ fun MasarApp(viewModel: MainViewModel) {
             navigationMode = isNavigating,
             poiLayer = mapLayers.pois,
             parkingZones = mapLayers.zones,
+            poiLabel = poiLabel,
+            maneuverArrow = activeNavigation?.takeIf { isNavigating }?.let { maneuverArrowPoints(it) }.orEmpty(),
+            incidents = (if (isNavigating) activeNavigation?.incidents else preview?.traffic?.incidents)
+                .orEmpty().map { it.incident },
+            styleUrl = if (isNight) OPEN_FREE_MAP_DARK_STYLE else OPEN_FREE_MAP_STYLE,
             // Nuit : selon le soleil, ou automatiquement dans un tunnel / sans GPS (FEATURES C5, H1).
             night = isNight ||
                 (
@@ -245,6 +257,8 @@ fun MasarApp(viewModel: MainViewModel) {
                     )
                 },
                 cards = HomeCards(
+                    homeEta = favoriteEtas.first?.let { Formatters.duration(context, it) },
+                    workEta = favoriteEtas.second?.let { Formatters.duration(context, it) },
                     nextPrayerLabel = prayer?.next?.let { next ->
                         stringResource(
                             R.string.home_next_prayer,

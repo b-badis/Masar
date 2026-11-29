@@ -56,6 +56,9 @@ data class HomeCards(
     val appointmentLabel: String? = null,
     val hasParkedCar: Boolean = false,
     val clipboardAddress: String? = null,
+    /** Temps de trajet actuel vers Maison / Travail (« 18 min »), si connu. */
+    val homeEta: String? = null,
+    val workEta: String? = null,
 )
 
 /** Actions de l'accueil (hors raccourcis de l'en-tête). */
@@ -101,6 +104,8 @@ fun HomeScreen(
             onHomeLongClick = onHomeLongClick,
             onWorkLongClick = onWorkLongClick,
             onSettings = actions.onSettings,
+            homeEta = cards.homeEta,
+            workEta = cards.workEta,
             extraChips = {
                 if (cards.hasParkedCar) {
                     ShortcutChip(
@@ -253,6 +258,8 @@ fun HomeOverlay(
     onWorkLongClick: () -> Unit = {},
     onSettings: (() -> Unit)? = null,
     extraChips: @Composable () -> Unit = {},
+    homeEta: String? = null,
+    workEta: String? = null,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SearchBar(onClick = onSearchClick, onSettings = onSettings)
@@ -260,8 +267,19 @@ fun HomeOverlay(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
-            ShortcutChip(stringResource(R.string.shortcut_home), Icons.Rounded.Home, onHomeClick, onHomeLongClick)
-            ShortcutChip(stringResource(R.string.shortcut_work), Icons.Rounded.Work, onWorkClick, onWorkLongClick)
+            // « Maison · 18 min » : un toucher et c'est parti.
+            ShortcutChip(
+                listOfNotNull(stringResource(R.string.shortcut_home), homeEta).joinToString(" · "),
+                Icons.Rounded.Home,
+                onHomeClick,
+                onHomeLongClick,
+            )
+            ShortcutChip(
+                listOfNotNull(stringResource(R.string.shortcut_work), workEta).joinToString(" · "),
+                Icons.Rounded.Work,
+                onWorkClick,
+                onWorkLongClick,
+            )
             extraChips()
         }
     }

@@ -28,7 +28,7 @@ import com.masar.core.geo.GeoPoint
 import com.masar.core.geo.RouteGeometry
 import com.masar.data.offline.ParkingZone
 import com.masar.data.places.Poi
-import com.masar.data.places.PoiCategory
+import com.masar.data.traffic.TrafficIncident
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -98,6 +98,12 @@ fun MasarMap(
     poiLayer: List<Poi> = emptyList(),
     parkingZones: List<ParkingZone> = emptyList(),
     styleUrl: String = OPEN_FREE_MAP_STYLE,
+    /** Portion du tracé autour de la prochaine manœuvre, dessinée en flèche (vide : aucune). */
+    maneuverArrow: List<GeoPoint> = emptyList(),
+    /** Événements de circulation sur le trajet : tronçons colorés et icônes. */
+    incidents: List<TrafficIncident> = emptyList(),
+    /** Texte sous l'icône d'un lieu (prix du parking, de mon carburant). */
+    poiLabel: (Poi) -> String? = { null },
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -138,11 +144,8 @@ fun MasarMap(
                             currentOnUserMovedMap()
                         }
                     }
-                    map.setStyle(Style.Builder().fromUri(styleUrl)) { style ->
-                        style.addImage(ARROW_IMAGE, navigationArrow(resources.displayMetrics.density))
-                        addLayers(style)
-                        holder.attach(map, style)
-                    }
+                    holder.loadedStyle = styleUrl
+                    loadStyle(map, styleUrl, resources.displayMetrics.density, holder)
                 }
             }
         },
@@ -163,7 +166,20 @@ fun MasarMap(
     LaunchedEffect(holder.ready, routes, selectedRoute, destination) {
         holder.style?.let { updateRoutes(it, routes, selectedRoute, destination) }
     }
-    LaunchedEffect(holder.ready, poiLayer) { holder.style?.let { updatePoiLayer(it, poiLayer) } }
+    // Nuit : vrai fond de carte sombre (les calques de l'appli sont recréés).
+    LaunchedEffect(styleUrl) {
+        val map = holder.map ?: return@LaunchedEffect
+        if (holder.loadedStyle == styleUrl) return@LaunchedEffect
+        holder.loadedStyle = styleUrl
+        holder.detachStyle()
+        loadStyle(map, styleUrl, density.density, holder)
+    }
+    val currentPoiLabel by rememberUpdatedState(poiLabel)
+    LaunchedEffect(holder.ready, poiLayer, poiLabel) {
+        holder.style?.let { updatePoiIcons(it, poiLayer, currentPoiLabel) }
+    }
+    LaunchedEffect(holder.ready, maneuverArrow) { holder.style?.let { updateManeuverArrow(it, maneuverArrow) } }
+    LaunchedEffect(holder.ready, incidents) { holder.style?.let { updateTraffic(it, incidents) } }
     LaunchedEffect(holder.ready, parkingZones) { holder.style?.let { updateZones(it, parkingZones) } }
     LaunchedEffect(holder.ready, night) {
         holder.style?.getLayer(NIGHT_LAYER)?.setProperties(
@@ -242,12 +258,31 @@ private class MapHolder {
         ready = true
     }
 
+    /** Adresse du fond de carte affiché (le changer recrée les calques). */
+    var loadedStyle: String? = null
+
+    fun detachStyle() {
+        style = null
+        ready = false
+    }
+
     fun clear() {
         map = null
         style = null
         ready = false
     }
 }
+
+private fun loadStyle(map: MapLibreMap, url: String, density: Float, holder: MapHolder) {
+    map.setStyle(Style.Builder().fromUri(url)) { style ->
+        style.addImage(ARROW_IMAGE, navigationArrow(density))
+        addLayers(style, density)
+        holder.attach(map, style)
+    }
+}
+
+/** Fonds de carte OpenFreeMap : clair le jour, sombre la nuit. */
+const val OPEN_FREE_MAP_DARK_STYLE = "https://tiles.openfreemap.org/styles/dark"
 
 private const val ROUTES_SOURCE = "masar-routes"
 private const val DESTINATION_SOURCE = "masar-destination"
@@ -259,7 +294,7 @@ private const val PROPERTY_NAVIGATION = "navigation"
 private const val ARROW_IMAGE = "masar-arrow"
 
 @Suppress("MagicNumber", "LongMethod") // Épaisseurs et couleurs du style de carte.
-private fun addLayers(style: Style) {
+private fun addLayers(style: Style, density: Float) {
     addNightLayer(style)
     addOptionalLayers(style)
     style.addSource(GeoJsonSource(ROUTES_SOURCE))
@@ -300,6 +335,8 @@ private fun addLayers(style: Style) {
         ),
     )
     // Position de l'utilisateur : halo de précision puis point, au-dessus de tout le reste.
+    // Circulation, flèche de manœuvre et lieux : au-dessus du tracé, sous la position.
+    addOverlayLayers(style, density)
     style.addLayer(
         CircleLayer("masar-user-accuracy", USER_SOURCE).withProperties(
             PropertyFactory.circleRadius(
@@ -340,32 +377,12 @@ private fun addLayers(style: Style) {
     )
 }
 
-private const val POI_SOURCE = "masar-pois"
 private const val ZONES_SOURCE = "masar-zones"
-private const val PROPERTY_CATEGORY = "cat"
-private const val PROPERTY_NAME = "name"
 private const val PROPERTY_PRICE = "price"
 private const val PROPERTY_LABEL = "label"
 
-/** Couleur de chaque catégorie sur la carte (accompagnée du nom au zoom rapproché). */
-private val CATEGORY_COLORS = mapOf(
-    PoiCategory.PARKING to "#1565C0",
-    PoiCategory.FUEL to "#E06A43",
-    PoiCategory.SUPERMARKET to "#2E7D32",
-    PoiCategory.BAKERY to "#A1662F",
-    PoiCategory.PHARMACY to "#00897B",
-    PoiCategory.HOSPITAL to "#C62828",
-    PoiCategory.MOSQUE to "#057277",
-    PoiCategory.REST_AREA to "#6D4C41",
-    PoiCategory.FOOD to "#8E24AA",
-    PoiCategory.ATM to "#455A64",
-    PoiCategory.CHARGING to "#43A047",
-    PoiCategory.TOILETS to "#546E7A",
-)
-
 private fun addOptionalLayers(style: Style) {
     addZoneLayers(style)
-    addPoiLayers(style)
 }
 
 @Suppress("MagicNumber")
@@ -401,56 +418,6 @@ private fun addZoneLayers(style: Style) {
             PropertyFactory.textHaloWidth(2f),
         ).withProperties(PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_POINT)),
     )
-}
-
-@Suppress("MagicNumber", "SpreadOperator")
-private fun addPoiLayers(style: Style) {
-    style.addSource(GeoJsonSource(POI_SOURCE))
-    val stops = CATEGORY_COLORS.flatMap { (category, color) ->
-        listOf(Expression.literal(category.name), Expression.color(color.toColorInt()))
-    }.toTypedArray()
-    style.addLayer(
-        CircleLayer("masar-pois", POI_SOURCE).withProperties(
-            PropertyFactory.circleRadius(
-                Expression.interpolate(
-                    Expression.linear(),
-                    Expression.zoom(),
-                    Expression.stop(10, 2.5f),
-                    Expression.stop(16, 7f),
-                ),
-            ),
-            PropertyFactory.circleColor(
-                Expression.match(
-                    Expression.get(PROPERTY_CATEGORY),
-                    Expression.color(android.graphics.Color.GRAY),
-                    *stops,
-                ),
-            ),
-            PropertyFactory.circleStrokeColor("#FFFFFF"),
-            PropertyFactory.circleStrokeWidth(1.5f),
-        ),
-    )
-    val label = SymbolLayer("masar-pois-label", POI_SOURCE).withProperties(
-        PropertyFactory.textField(Expression.get(PROPERTY_NAME)),
-        PropertyFactory.textSize(12f),
-        PropertyFactory.textOffset(arrayOf(0f, 1.2f)),
-        PropertyFactory.textColor("#122140"),
-        PropertyFactory.textHaloColor("#FFFFFF"),
-        PropertyFactory.textHaloWidth(1.5f),
-        PropertyFactory.textOptional(true),
-    )
-    label.minZoom = 15f
-    style.addLayer(label)
-}
-
-private fun updatePoiLayer(style: Style, pois: List<Poi>) {
-    val features = pois.map { poi ->
-        Feature.fromGeometry(Point.fromLngLat(poi.location.longitude, poi.location.latitude)).apply {
-            addStringProperty(PROPERTY_CATEGORY, poi.category.name)
-            addStringProperty(PROPERTY_NAME, poi.name ?: poi.brand.orEmpty())
-        }
-    }
-    style.getSourceAs<GeoJsonSource>(POI_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
 private fun updateZones(style: Style, zones: List<ParkingZone>) {

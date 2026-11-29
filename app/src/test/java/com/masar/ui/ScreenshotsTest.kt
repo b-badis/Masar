@@ -145,7 +145,12 @@ class ScreenshotsTest {
             locationEnabled = true,
             waitingForFix = false,
             onOpenLocationSettings = noop,
-            cards = HomeCards(nextPrayerLabel = "Asr à 15:42 · dans 1 h 12", hasParkedCar = true),
+            cards = HomeCards(
+                nextPrayerLabel = "Asr à 15:42 · dans 1 h 12",
+                hasParkedCar = true,
+                homeEta = "18 min",
+                workEta = "25 min",
+            ),
             actions = HomeActions(noop, noop, noop, noop, noop, noop, noop, noop, noop),
             onSearchClick = noop,
             onHomeClick = noop,

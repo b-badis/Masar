@@ -279,4 +279,6 @@
     <string name="mosque_jumua_label">Jumu\'ah</string>
     <string name="mosque_times">Times</string>
     <string name="mosque_times_hint">Prayer time at the mosque (e.g. 13:45), or delay after the calculated adhan (e.g. +10, follows the seasons). Leave empty: calculated time.</string>
+    <string name="map_price_hour">€%1$s/h</string>
+    <string name="map_price_fuel">€%1$s</string>
 </resources>

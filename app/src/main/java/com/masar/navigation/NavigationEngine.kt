@@ -74,6 +74,8 @@ sealed interface NavigationState {
         val trafficDelaySeconds: Int = 0,
         /** Source des informations de circulation (null : aucune donnée). */
         val trafficSource: IncidentSource? = null,
+        /** Tous les événements de circulation sur le trajet (affichés sur la carte). */
+        val incidents: List<RouteIncident> = emptyList(),
     ) : NavigationState
 
     data class Arrived(val destination: Place) : NavigationState
@@ -289,7 +291,7 @@ class NavigationEngine(
                 val report = traffic(geometry, geometry.sample(along, geometry.lengthMeters, step))
                 if (tracker?.route?.geometry !== geometry) break
                 incidentAlerts.update(report.incidents)
-                updateActive { it.copy(trafficSource = report.source) }
+                updateActive { it.copy(trafficSource = report.source, incidents = report.incidents) }
                 delay(TRAFFIC_REFRESH_MS)
             }
         }

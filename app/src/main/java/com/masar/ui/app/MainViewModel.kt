@@ -154,6 +154,40 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val work = prefs.work
     val history = prefs.history
     val parkedCar = prefs.parkedCar
+
+    /**
+     * Temps de trajet vers Maison et Travail, affichés sur l'accueil : recalculés quand je me suis déplacé
+     * d'1 km ou toutes les 10 minutes, seulement sur l'accueil (deux requêtes Valhalla au plus).
+     */
+    val favoriteEtas: StateFlow<Pair<Double?, Double?>> = combine(
+        screen.map { it is Screen.Home }.distinctUntilChanged(),
+        userLocation.map {
+            it?.toGeoPoint()?.let { p -> GeoPoint(round2(p.latitude), round2(p.longitude)) }
+        }.distinctUntilChanged(),
+        prefs.home,
+        prefs.work,
+        tenMinuteTicker(),
+    ) { onHome, here, home, work, _ -> if (onHome && here != null) Triple(here, home, work) else null }
+        .mapLatest { input ->
+            val (here, home, work) = input ?: return@mapLatest null to null
+            suspend fun eta(place: Place?): Double? {
+                val target = place?.location ?: return null
+                if (com.masar.core.geo.GeoMath.distanceMeters(here, target) < MIN_ETA_DISTANCE_M) return null
+                return (container.routing.routes(here, target, routeOptions.value, null) as? Outcome.Success)
+                    ?.value?.firstOrNull()?.durationSeconds
+            }
+            eta(home) to eta(work)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null to null)
+
+    private fun round2(value: Double) = kotlin.math.round(value * ETA_GRID) / ETA_GRID
+
+    private fun tenMinuteTicker() = flow {
+        while (true) {
+            emit(Unit)
+            delay(ETA_REFRESH_MS)
+        }
+    }
     val settings = prefs.settings
     val navigationState = engine.state
     val voiceEnabled = prefs.voiceEnabled
@@ -173,8 +207,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             if (selected.isEmpty()) return@mapLatest MapLayersData()
             val packs = container.offlinePacks.allLoaded()
             val categories = PoiCategory.entries.filter { it.name in selected }
+            val pois = packs.flatMap { pack -> categories.flatMap { pack.inBounds(it, WORLD) } }
+            // Stations : prix officiels du jour (France), affichés sous l'icône.
+            val (fuel, others) = pois.partition { it.category == PoiCategory.FUEL }
             MapLayersData(
-                pois = packs.flatMap { pack -> categories.flatMap { pack.inBounds(it, WORLD) } },
+                pois = others + if (fuel.isEmpty()) emptyList() else container.fuelPrices.enrich(fuel),
                 zones = if (ZONES_LAYER in selected) packs.flatMap { it.parkingZones } else emptyList(),
             )
         }
@@ -766,6 +803,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+        const val ETA_REFRESH_MS = 600_000L
+        const val ETA_GRID = 100.0 // ~1 km
+        const val MIN_ETA_DISTANCE_M = 300.0
         const val SEARCH_DEBOUNCE_MS = 300L
         const val MIN_QUERY_LENGTH = 3
         const val AUTO_START_SECONDS = 10

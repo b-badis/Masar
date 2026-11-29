@@ -291,4 +291,6 @@
     <string name="mosque_jumua_label">الجمعة</string>
     <string name="mosque_times">المواقيت</string>
     <string name="mosque_times_hint">وقت الصلاة في المسجد (مثل 13:45) أو مدة بعد الأذان المحسوب (مثل ‎+10، تتبع الفصول). اتركه فارغًا: الوقت المحسوب.</string>
+    <string name="map_price_hour">%1$s €/س</string>
+    <string name="map_price_fuel">%1$s €</string>
 </resources>

@@ -289,4 +289,6 @@
     <string name="mosque_jumua_label">Joumoua</string>
     <string name="mosque_times">Horaires</string>
     <string name="mosque_times_hint">Heure de la prière à la mosquée (ex. 13:45), ou délai après l\'adhan calculé (ex. +10, suit les saisons). Laisser vide : horaire calculé.</string>
+    <string name="map_price_hour">%1$s €/h</string>
+    <string name="map_price_fuel">%1$s €</string>
 </resources>
