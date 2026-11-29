@@ -18,6 +18,8 @@ d'usage si vous réutilisez ce code ; pour un usage important, hébergez vos pro
 | Trafic (sans clé TomTom) | [Bison Futé](https://www.bison-fute.gouv.fr/) (DATEX II), [Open Data Paris](https://opendata.paris.fr/) (chantiers) | Licence Ouverte 2.0 / ODbL | Bison Futé, Ville de Paris |
 | Parkings de Paris (tarifs en direct) | [Open Data Paris](https://opendata.paris.fr/) | ODbL | Ville de Paris |
 | Trafic (avec clé TomTom) | [TomTom Traffic API](https://developer.tomtom.com/) | Clé personnelle de l'utilisateur, conditions TomTom | TomTom |
+| Météo sur le trajet | [Open-Meteo](https://open-meteo.com/) | Gratuit pour un usage non commercial ; données CC BY 4.0 | Météo : Open-Meteo (affiché dans l'aperçu) |
+| Signaler une erreur de carte | [Notes OpenStreetMap](https://wiki.openstreetmap.org/wiki/Notes) (API 0.6, anonyme) | Texte et position publics, à la demande de l'utilisateur | — |
 | Horaires de prière | Calcul sur le téléphone (méthodes de calcul publiques) ; horaires des mosquées saisis à la main | — | — |
 
 ## Zones de danger

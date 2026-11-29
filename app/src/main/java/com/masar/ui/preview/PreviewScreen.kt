@@ -151,7 +151,7 @@ fun PreviewScreen(
     carPhoto: java.io.File? = null,
     /** Chercher un lieu sur le trajet avant de partir (station, recharge, aire). */
     onAlongRoute: (com.masar.data.places.PoiCategory) -> Unit = {},
-    onRemoveStop: () -> Unit = {},
+    onRemoveStop: (Int) -> Unit = {},
     onAvoidZfe: () -> Unit = {},
     /** Astuce « touchez une ligne de la carte » pas encore vue. */
     showMapTip: Boolean = false,
@@ -159,7 +159,61 @@ fun PreviewScreen(
     /** Autonomie avec un plein (km) : conseil de pause carburant sur les longs trajets. */
     autonomyKm: Int? = null,
     carPhotoVersion: Int = 0,
+    helpers: PreviewHelpers = PreviewHelpers(),
 ) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalPreviewHelpers provides helpers) {
+        PreviewContent(
+            state, options, onSelectRoute, onOptionsChange, onStart, onRetry, onBack, onInteraction, modifier,
+            PreviewCallbacks(onParking, onMyLocation, onParkAt, onAlongRoute, onRemoveStop, onAvoidZfe, onMapTipSeen),
+            PreviewInfo(carPhoto, showMapTip, autonomyKm, carPhotoVersion),
+        )
+    }
+}
+
+internal data class PreviewCallbacks(
+    val onParking: () -> Unit,
+    val onMyLocation: () -> Unit,
+    val onParkAt: (com.masar.data.places.Poi) -> Unit,
+    val onAlongRoute: (com.masar.data.places.PoiCategory) -> Unit,
+    val onRemoveStop: (Int) -> Unit,
+    val onAvoidZfe: () -> Unit,
+    val onMapTipSeen: () -> Unit,
+)
+
+internal data class PreviewInfo(
+    val carPhoto: java.io.File?,
+    val showMapTip: Boolean,
+    val autonomyKm: Int?,
+    val carPhotoVersion: Int,
+)
+
+@Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
+@Composable
+private fun PreviewContent(
+    state: Screen.Preview,
+    options: RouteOptions,
+    onSelectRoute: (Int) -> Unit,
+    onOptionsChange: (RouteOptions) -> Unit,
+    onStart: () -> Unit,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    onInteraction: () -> Unit,
+    modifier: Modifier,
+    callbacks: PreviewCallbacks,
+    info: PreviewInfo,
+) {
+    val onParking = callbacks.onParking
+    val onMyLocation = callbacks.onMyLocation
+    val onParkAt = callbacks.onParkAt
+    val onAlongRoute = callbacks.onAlongRoute
+    val onRemoveStop = callbacks.onRemoveStop
+    val onAvoidZfe = callbacks.onAvoidZfe
+    val onMapTipSeen = callbacks.onMapTipSeen
+    val carPhoto = info.carPhoto
+    val showMapTip = info.showMapTip
+    val autonomyKm = info.autonomyKm
+    val carPhotoVersion = info.carPhotoVersion
+    val electric = LocalPreviewHelpers.current.electric
     val currentOnInteraction by androidx.compose.runtime.rememberUpdatedState(onInteraction)
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         DestinationHeader(state, onBack, Modifier.align(Alignment.TopCenter))
@@ -218,14 +272,27 @@ fun PreviewScreen(
                         OneTimeTip(stringResource(R.string.tip_map_routes), onMapTipSeen)
                     }
                     carPhoto?.let { CarPhoto(it, carPhotoVersion) }
-                    state.stop?.let { StopLine(it, onRemoveStop) }
+                    if (state.mode == TravelMode.CAR && !state.isLoading && state.error == null) {
+                        StopsBlock(state.stops) {
+                            onInteraction()
+                            onRemoveStop(it)
+                        }
+                    }
+                    state.weather?.let { WeatherLine(it) }
+                    state.download?.let { RouteDownloadLine(it) }
                     val selectedRoute = state.routes.getOrNull(state.selected)
                     if (state.mode == TravelMode.CAR &&
                         selectedRoute != null &&
                         needsFuelStop(selectedRoute, autonomyKm)
                     ) {
-                        FuelStopTip(selectedRoute.distanceMeters) {
-                            onAlongRoute(com.masar.data.places.PoiCategory.FUEL)
+                        FuelStopTip(selectedRoute.distanceMeters, electric) {
+                            onAlongRoute(
+                                if (electric) {
+                                    com.masar.data.places.PoiCategory.CHARGING
+                                } else {
+                                    com.masar.data.places.PoiCategory.FUEL
+                                },
+                            )
                         }
                     }
                     state.zfe?.let {
@@ -254,7 +321,7 @@ fun PreviewScreen(
                         }, onSeeAll = onParking)
                     }
                     if (state.mode == TravelMode.CAR && !state.isLoading && state.routes.isNotEmpty()) {
-                        AlongRouteRow { category ->
+                        AlongRouteRow(electric) { category ->
                             onInteraction()
                             onAlongRoute(category)
                         }
@@ -472,7 +539,8 @@ private fun CostText(cost: com.masar.data.cost.TripCost?, loading: Boolean) {
     val context = LocalContext.current
     when {
         cost != null -> Text(
-            stringResource(R.string.cost_about, Formatters.money(context, cost.total, cost.currency)),
+            stringResource(R.string.cost_about, Formatters.money(context, cost.total, cost.currency)) +
+                co2Suffix(cost),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
         )

@@ -140,6 +140,9 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     val overviewRequest by viewModel.overviewRequest.collectAsStateWithLifecycle()
     val arrivalParking by viewModel.arrivalParking.collectAsStateWithLifecycle()
     val backupMessage by viewModel.backupMessage.collectAsStateWithLifecycle()
+    val restStop by viewModel.restStop.collectAsStateWithLifecycle()
+    val tripSummary by viewModel.tripSummary.collectAsStateWithLifecycle()
+    val mapErrorSent by viewModel.mapErrorSent.collectAsStateWithLifecycle()
     // Sauvegarde : fichier choisi par l'utilisateur (Drive, téléchargements…), écrit et lu hors du fil principal.
     val backupScope = rememberCoroutineScope()
     // Bandeau « Supprimé · Annuler » après une suppression.
@@ -147,6 +150,13 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     val undoLabel = stringResource(R.string.undo)
     val carForgotten = stringResource(R.string.car_forgotten)
     val favoriteRemoved = stringResource(R.string.favorite_removed, "\u0000")
+    val mapErrorText = stringResource(if (mapErrorSent == true) R.string.map_error_sent else R.string.map_error_failed)
+    LaunchedEffect(mapErrorSent) {
+        if (mapErrorSent != null) {
+            snackbar.showSnackbar(mapErrorText)
+            viewModel.mapErrorShown()
+        }
+    }
     fun undoable(message: String, onUndo: () -> Unit, onConfirm: () -> Unit = {}) {
         backupScope.launch {
             snackbar.currentSnackbarData?.dismiss()
@@ -492,6 +502,15 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 },
                 carPhotoVersion = carPhotoVersion,
                 onMyLocation = onMyLocation,
+                helpers = com.masar.ui.preview.PreviewHelpers(
+                    electric = settings.electric,
+                    showCo2 = settings.shows(com.masar.data.prefs.OptionalFeature.CO2),
+                    showStops = settings.shows(com.masar.data.prefs.OptionalFeature.STOPS),
+                    canOptimize = viewModel.canOptimize(current),
+                    onAddStop = viewModel::searchStop,
+                    onOptimize = viewModel::optimizeStops,
+                    onDownload = viewModel::downloadForRoute,
+                ),
             )
             Screen.Navigation -> NavigationScreen(
                 state = navigation,
@@ -509,12 +528,17 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     onReport = viewModel::report,
                     onUndoReport = viewModel::undoReport,
                     onNoteAnswer = viewModel::answerNotePrompt,
-                    onAlongRoute = { viewModel.openPlaces(PlacesMode.ALONG_ROUTE, PoiCategory.FUEL) },
+                    onAlongRoute = {
+                        viewModel.openPlaces(
+                            PlacesMode.ALONG_ROUTE,
+                            if (settings.electric) PoiCategory.CHARGING else PoiCategory.FUEL,
+                        )
+                    },
                     onMosqueBeforePrayer = { viewModel.openPlaces(PlacesMode.ALONG_ROUTE, PoiCategory.MOSQUE, it) },
                     onCheapestFuel = {
                         viewModel.openPlaces(
                             PlacesMode.ALONG_ROUTE,
-                            PoiCategory.FUEL,
+                            if (settings.electric) PoiCategory.CHARGING else PoiCategory.FUEL,
                             sort = com.masar.data.places.ParkingSort.CHEAPEST,
                         )
                     },
@@ -538,6 +562,16 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                         RoadNoteType.entries.firstOrNull { it.name == name }
                     },
                     onShareArrival = share,
+                    restStop = restStop,
+                    onRestStop = viewModel::answerRestStop,
+                    summary = tripSummary.takeIf { settings.shows(com.masar.data.prefs.OptionalFeature.TRIP_SUMMARY) },
+                    showCo2 = settings.shows(com.masar.data.prefs.OptionalFeature.CO2),
+                    showParkingPay = settings.shows(com.masar.data.prefs.OptionalFeature.PARKING_PAYMENT) &&
+                        (navigation as? com.masar.navigation.NavigationState.Arrived)?.destination?.location
+                            ?.let { !com.masar.data.cost.DefaultPrices.isTunisia(it) } == true,
+                    onMapError = viewModel::reportMapError.takeIf {
+                        settings.shows(com.masar.data.prefs.OptionalFeature.MAP_NOTES)
+                    },
                 ),
             )
             is Screen.Places -> PlacesScreen(
@@ -599,6 +633,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 onLanguage = onLanguage,
                 onDownloadPackGroup = viewModel::downloadPackGroup,
                 onDeletePackGroup = viewModel::deletePackGroup,
+                onMapError = viewModel::reportMapError,
                 onBack = { viewModel.back() },
             )
             Screen.Prayer -> PrayerScreen(

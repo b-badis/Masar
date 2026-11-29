@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.SystemClock
 import com.masar.core.common.Outcome
+import com.masar.core.geo.GeoMath
 import com.masar.core.geo.GeoPoint
 import com.masar.core.geo.RouteGeometry
 import com.masar.data.location.LocationRepository
@@ -51,8 +52,8 @@ sealed interface NavigationState {
         val isRerouting: Boolean,
         val isMuted: Boolean,
         val options: RouteOptions,
-        /** Étape intermédiaire ajoutée en route (station, mosquée…). */
-        val stop: Place? = null,
+        /** Étapes intermédiaires restantes, dans l'ordre (station, mosquée, ami à déposer…). */
+        val stops: List<Place> = emptyList(),
         /** Note de route que je viens de dépasser : « Toujours là ? ». */
         val notePrompt: RoadNote? = null,
         /** Dernière note créée, pour le bandeau « Annuler » (5 s). */
@@ -76,7 +77,10 @@ sealed interface NavigationState {
         val trafficSource: IncidentSource? = null,
         /** Tous les événements de circulation sur le trajet (affichés sur la carte). */
         val incidents: List<RouteIncident> = emptyList(),
-    ) : NavigationState
+    ) : NavigationState {
+        /** Prochaine étape. */
+        val stop: Place? get() = stops.firstOrNull()
+    }
 
     data class Arrived(val destination: Place) : NavigationState
 }
@@ -139,8 +143,14 @@ class NavigationEngine(
     private var trafficJob: Job? = null
     private val phrases = InstructionLanguage.phrases()
 
-    /** [stop] : étape déjà incluse dans [route] (choisie avant le départ), gardée lors des recalculs. */
-    fun start(destination: Place, route: Route, routeOptions: RouteOptions, muted: Boolean, stop: Place? = null) {
+    /** [stops] : étapes déjà incluses dans [route] (choisies avant le départ), gardées lors des recalculs. */
+    fun start(
+        destination: Place,
+        route: Route,
+        routeOptions: RouteOptions,
+        muted: Boolean,
+        stops: List<Place> = emptyList(),
+    ) {
         stop()
         val newScope = CoroutineScope(SupervisorJob() + worker)
         scope = newScope
@@ -158,7 +168,7 @@ class NavigationEngine(
             isRerouting = false,
             isMuted = muted,
             options = routeOptions,
-            stop = stop,
+            stops = stops,
         )
         newScope.launch {
             useRoute(route, announceDeparture = true)
@@ -222,7 +232,7 @@ class NavigationEngine(
             options = active.options,
             headingDegrees = active.progress.bearingDegrees?.toDouble(),
             alternatives = if (active.stop == null) MAX_ALTERNATIVES else 0,
-            via = listOfNotNull(active.stop?.location),
+            via = active.stops.map { it.location },
         )
         return (result as? Outcome.Success)?.value.orEmpty()
     }
@@ -242,7 +252,7 @@ class NavigationEngine(
                 alternatives = 0,
             )
             if (result is Outcome.Success) {
-                updateActive { it.copy(destination = place, stop = null) }
+                updateActive { it.copy(destination = place, stops = emptyList()) }
                 useRoute(result.value.first(), announceDeparture = false)
                 voice?.speak(phrases.rerouting())
             }
@@ -262,7 +272,8 @@ class NavigationEngine(
     fun addStop(stop: Place) {
         val active = _state.value as? NavigationState.Active ?: return
         val from = active.progress?.position ?: return
-        updateActive { it.copy(isRerouting = true, stop = stop) }
+        val stops = (active.stops + stop).take(MAX_STOPS)
+        updateActive { it.copy(isRerouting = true, stops = stops) }
         rerouteJob?.cancel()
         rerouteJob = scope?.launch {
             val result = routing.routes(
@@ -271,13 +282,13 @@ class NavigationEngine(
                 options = active.options,
                 headingDegrees = active.progress.bearingDegrees?.toDouble(),
                 alternatives = 0,
-                via = listOf(stop.location),
+                via = stops.map { it.location },
             )
             if (result is Outcome.Success) {
                 useRoute(result.value.first(), announceDeparture = false)
                 voice?.speak(phrases.rerouting())
             } else {
-                updateActive { it.copy(stop = null) }
+                updateActive { it.copy(stops = active.stops) }
             }
             updateActive { it.copy(isRerouting = false) }
         }
@@ -337,7 +348,7 @@ class NavigationEngine(
             val lanes = routing.laneGuidance(
                 current,
                 active?.options ?: RouteOptions(),
-                listOfNotNull(active?.stop?.location),
+                active?.stops.orEmpty().map { it.location },
             )
             if (lanes.isNotEmpty() && tracker?.route === current) {
                 current = current.copy(laneGuidance = lanes)
@@ -407,6 +418,7 @@ class NavigationEngine(
             onArrived(active)
             return
         }
+        passStop(active, progress)
         val route = activeTracker.route
         val limit = route.speedLimitAt(progress.shapeIndex)
         val now = SystemClock.elapsedRealtime()
@@ -563,7 +575,7 @@ class NavigationEngine(
                 options = active.options,
                 headingDegrees = fix.bearingDegrees?.toDouble(),
                 alternatives = 0,
-                via = listOfNotNull(active.stop?.location),
+                via = active.stops.map { it.location },
             )
             when (result) {
                 is Outcome.Success -> {
@@ -588,6 +600,14 @@ class NavigationEngine(
         withContext(main) { if (_state.value is NavigationState.Arrived) releaseResources() }
     }
 
+    /** Étape atteinte : retirée de la liste (les recalculs ne m'y renvoient plus), annoncée. */
+    private fun passStop(active: NavigationState.Active, progress: RouteProgress) {
+        val next = active.stop ?: return
+        if (GeoMath.distanceMeters(progress.position, next.location) > STOP_REACHED_M) return
+        updateActive { it.copy(stops = it.stops.drop(1)) }
+        voice?.speak(phrases.stopReached(next.name))
+    }
+
     private fun releaseResources() {
         val arrived = _state.value
         stop()
@@ -604,29 +624,32 @@ class NavigationEngine(
         if (current is NavigationState.Active) _state.value = transform(current)
     }
 
-    private companion object {
-        const val BEEP_VOLUME = 80
-        const val BEEP_DURATION_MS = 200
-        const val ARRIVAL_ANNOUNCE_DELAY_MS = 4_000L
-        const val UNDO_WINDOW_MS = 5_000L
-        const val NOTE_PROMPT_MS = 8_000L
-        const val DEAD_RECKONING_TICK_MS = 1_000L
-        const val MS_PER_SECOND = 1_000.0
-        const val GPS_LOST_AFTER_MS = 3_000L
-        const val MAX_ESTIMATION_MS = 120_000L
-        const val MIN_ESTIMATION_SPEED = 2.0
-        const val LIMIT_CHANGE_DISPLAY_MS = 15_000L
-        const val TUNNEL_MAX_ACCURACY_METERS = 30f
-        const val TUNNEL_ENTRY_MARGIN_M = 30.0
-        const val TUNNEL_EXIT_MARGIN_M = 20.0
-        const val TUNNEL_ABANDON_M = 2_000.0
-        const val RELIABLE_EXIT_ACCURACY_M = 20f
-        const val MAX_CAMERA_SAMPLES = 400
-        const val CAMERA_SAMPLE_STEP_M = 500.0
-        const val MAX_TRAFFIC_SAMPLES = 300
-        const val TRAFFIC_SAMPLE_STEP_M = 1_000.0
-        const val TRAFFIC_REFRESH_MS = 180_000L
-        const val MAX_ALTERNATIVES = 2
+    companion object {
+        /** Étapes au plus (le serveur d'itinéraires et la lisibilité limitent). */
+        const val MAX_STOPS = 5
+        private const val STOP_REACHED_M = 80.0
+        private const val BEEP_VOLUME = 80
+        private const val BEEP_DURATION_MS = 200
+        private const val ARRIVAL_ANNOUNCE_DELAY_MS = 4_000L
+        private const val UNDO_WINDOW_MS = 5_000L
+        private const val NOTE_PROMPT_MS = 8_000L
+        private const val DEAD_RECKONING_TICK_MS = 1_000L
+        private const val MS_PER_SECOND = 1_000.0
+        private const val GPS_LOST_AFTER_MS = 3_000L
+        private const val MAX_ESTIMATION_MS = 120_000L
+        private const val MIN_ESTIMATION_SPEED = 2.0
+        private const val LIMIT_CHANGE_DISPLAY_MS = 15_000L
+        private const val TUNNEL_MAX_ACCURACY_METERS = 30f
+        private const val TUNNEL_ENTRY_MARGIN_M = 30.0
+        private const val TUNNEL_EXIT_MARGIN_M = 20.0
+        private const val TUNNEL_ABANDON_M = 2_000.0
+        private const val RELIABLE_EXIT_ACCURACY_M = 20f
+        private const val MAX_CAMERA_SAMPLES = 400
+        private const val CAMERA_SAMPLE_STEP_M = 500.0
+        private const val MAX_TRAFFIC_SAMPLES = 300
+        private const val TRAFFIC_SAMPLE_STEP_M = 1_000.0
+        private const val TRAFFIC_REFRESH_MS = 180_000L
+        private const val MAX_ALTERNATIVES = 2
     }
 }
 

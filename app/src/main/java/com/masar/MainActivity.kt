@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
     /** Liens d'adresse (geo:, cartes) et textes partagés depuis une autre appli (FEATURES M2, M3). */
     private fun handleIntent(intent: Intent?) {
-        if (handleShortcut(intent?.action)) return
+        if (handleShortcut(intent)) return
         val destination = when (intent?.action) {
             Intent.ACTION_VIEW -> intent.dataString?.let(ExternalDestinationParser::fromUri)
             Intent.ACTION_SEND -> intent.getStringExtra(
@@ -92,12 +92,13 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Widget et raccourcis de l'icône : true si l'action a été traitée. */
-    private fun handleShortcut(action: String?): Boolean {
-        when (action) {
+    private fun handleShortcut(intent: Intent?): Boolean {
+        when (intent?.action) {
             FavoritesWidget.ACTION_GO_HOME -> viewModel.onShortcut(SearchTarget.HOME)
             FavoritesWidget.ACTION_GO_WORK -> viewModel.onShortcut(SearchTarget.WORK)
             ACTION_AROUND_FUEL -> viewModel.openPlaces(PlacesMode.AROUND_ME, PoiCategory.FUEL)
             ACTION_GO_CAR -> viewModel.goToCar()
+            ACTION_SEARCH -> viewModel.goToQueryOrSearch(intent?.getStringExtra(EXTRA_QUERY))
             else -> return false
         }
         return true
@@ -106,5 +107,7 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val ACTION_AROUND_FUEL = "com.masar.action.AROUND_FUEL"
         const val ACTION_GO_CAR = "com.masar.action.GO_CAR"
+        const val ACTION_SEARCH = "com.masar.action.SEARCH"
+        const val EXTRA_QUERY = "query"
     }
 }

@@ -14,6 +14,7 @@ interface Phrases {
     fun inDistance(distanceMeters: Double, instruction: String): String
     fun rerouting(): String
     fun arrived(): String
+    fun stopReached(name: String): String
     fun overSpeed(limitKmh: Int): String
     fun noteAhead(type: RoadNoteType): String
     fun dangerZone(lengthMeters: Double): String
@@ -62,6 +63,7 @@ object FrenchPhrases : Phrases {
 
     override fun rerouting() = "Nouvel itinéraire."
     override fun arrived() = "Vous êtes arrivé."
+    override fun stopReached(name: String) = if (name.isBlank()) "Étape atteinte." else "Étape atteinte : $name."
     override fun overSpeed(limitKmh: Int) = "Attention, limitation à $limitKmh."
     override fun dangerZone(lengthMeters: Double): String {
         val rounded = roundedDistance(lengthMeters)
@@ -131,6 +133,7 @@ object EnglishPhrases : Phrases {
 
     override fun rerouting() = "New route."
     override fun arrived() = "You have arrived."
+    override fun stopReached(name: String) = if (name.isBlank()) "Stop reached." else "Stop reached: $name."
     override fun overSpeed(limitKmh: Int) = "Caution, speed limit $limitKmh."
     override fun dangerZone(lengthMeters: Double): String {
         val rounded = roundedDistance(lengthMeters)

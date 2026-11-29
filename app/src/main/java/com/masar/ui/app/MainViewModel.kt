@@ -29,6 +29,7 @@ import com.masar.data.prayer.PrayerSchedule
 import com.masar.data.prayer.PrayerTimesCalculator
 import com.masar.data.prefs.AppSettings
 import com.masar.data.prefs.NightMode
+import com.masar.data.prefs.OptionalFeature
 import com.masar.data.prefs.ZONES_LAYER
 import com.masar.data.routing.Route
 import com.masar.data.routing.RouteOptions
@@ -38,6 +39,7 @@ import com.masar.data.search.PlaceKind
 import com.masar.data.traffic.TrafficReport
 import com.masar.data.trips.TripMeter
 import com.masar.data.trips.TripRecord
+import com.masar.navigation.NavigationEngine
 import com.masar.navigation.NavigationState
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -66,7 +68,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Ce que l'utilisateur cherche : une destination, ou l'adresse de la maison / du travail. */
-enum class SearchTarget { DESTINATION, HOME, WORK, FAVORITE }
+enum class SearchTarget { DESTINATION, HOME, WORK, FAVORITE, STOP }
 
 /** Où chercher des lieux (FEATURES O2, O3, A6). */
 enum class PlacesMode { AROUND_ME, ALONG_ROUTE, AROUND_DESTINATION }
@@ -103,8 +105,12 @@ sealed interface Screen {
         val costs: List<com.masar.data.cost.TripCost?> = emptyList(),
         /** Badges de chaque itinéraire (le plus rapide, le moins cher…). */
         val tags: List<Set<com.masar.data.routing.RouteTag>> = emptyList(),
-        /** Étape choisie avant de partir (station sur le trajet…). */
-        val stop: Place? = null,
+        /** Étapes choisies avant de partir, dans l'ordre (station sur le trajet, ami à déposer…). */
+        val stops: List<Place> = emptyList(),
+        /** Météo sur l'itinéraire choisi, à l'heure de passage. */
+        val weather: com.masar.data.weather.RouteWeather? = null,
+        /** Cartes hors ligne des régions traversées encore absentes. */
+        val download: com.masar.data.offline.RouteDownload? = null,
         /** Zone à faibles émissions à contourner (petite zone seulement). */
         val avoidZone: com.masar.data.zfe.LowEmissionZone? = null,
     ) : Screen {
@@ -312,6 +318,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     // Déclarés avant les blocs init : leurs boucles démarrent tout de suite (Dispatchers.Main.immediate)
     // et liraient sinon un champ pas encore créé (plantage à l'ouverture de la version release).
+    // Utilisé dès les blocs init : déclaré avant eux (ordre d'initialisation Kotlin).
+    val companion = TripCompanion(container)
+    val restStop = companion.restStop
+    val tripSummary = companion.summary
+
     private val _arrivalParking = MutableStateFlow<RankedPoi?>(null)
 
     /** « Parking Quai Branly à 150 m de l'arrivée · 4,80 €/h » : proposé à 800 m de la destination. */
@@ -355,7 +366,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val place = when (target) {
             SearchTarget.HOME -> home.value
             SearchTarget.WORK -> work.value
-            SearchTarget.DESTINATION, SearchTarget.FAVORITE -> null
+            SearchTarget.DESTINATION, SearchTarget.FAVORITE, SearchTarget.STOP -> null
         }
         if (place == null) openSearch(target) else showPreview(place)
     }
@@ -395,6 +406,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun goToAppointment(appointment: Appointment) = goToQuery(appointment.location)
 
     /** Cherche [text] et ouvre directement l'aperçu du meilleur résultat ; sinon la recherche pré-remplie. */
+    /** Assistant Google (« cherche … sur Masar ») : destination trouvée directement, sinon la recherche. */
+    fun goToQueryOrSearch(query: String?) = if (query.isNullOrBlank()) openSearch() else goToQuery(query)
+
     fun goToQuery(text: String) {
         viewModelScope.launch {
             val near = userLocation.value?.toGeoPoint()
@@ -474,9 +488,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 SearchTarget.FAVORITE -> prefs.setFavorites(
                     prefs.favorites.value + place.copy(kind = PlaceKind.FAVORITE),
                 )
+                SearchTarget.STOP -> Unit
             }
         }
-        if (target == SearchTarget.DESTINATION) showPreview(place) else _screen.value = Screen.Home
+        when (target) {
+            SearchTarget.DESTINATION -> showPreview(place)
+            SearchTarget.STOP -> addPreviewStop(place)
+            else -> _screen.value = Screen.Home
+        }
     }
 
     /** Connexion à Internet (bandeau « Hors connexion » sinon). */
@@ -582,7 +601,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 } else {
                     null
                 },
-                via = listOfNotNull(preview.stop?.location),
+                via = preview.stops.map { it.location },
             )
             when (result) {
                 is Outcome.Success -> {
@@ -598,6 +617,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                     }
                     loadCosts(result.value, preview.mode)
                     loadPreviewTraffic()
+                    loadRouteExtras()
                     when {
                         preview.startImmediately -> startNavigation()
                         preview.autoStart -> startCountdown()
@@ -619,8 +639,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun selectRoute(index: Int) {
         cancelCountdown()
-        updatePreview { it.copy(selected = index, traffic = null, zfe = null) }
+        updatePreview { it.copy(selected = index, traffic = null, zfe = null, weather = null) }
         loadPreviewTraffic()
+        loadRouteExtras()
     }
 
     private var trafficJob: Job? = null
@@ -705,14 +726,16 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             cost?.total,
             cost?.currency,
             route.distanceMeters,
+            cost?.co2Kg,
         )
+        companion.clearSummary()
         countdownJob?.cancel()
         engine.start(
             destination = preview.destination,
             route = route,
             routeOptions = routeOptions.value.copy(mode = preview.mode),
             muted = !voiceEnabled.value,
-            stop = preview.stop,
+            stops = preview.stops,
         )
         container.startNavigationService()
         _screen.value = Screen.Navigation
@@ -781,15 +804,21 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 tripMeter.onState(state)
                 val active = state as? NavigationState.Active
                 val was = previous as? NavigationState.Active
-                val tripChanged = was?.destination != active?.destination || was?.stop != active?.stop
+                val tripChanged = was?.destination != active?.destination || was?.stops != active?.stops
                 if (active != null && tripChanged) {
                     container.activeTrips.save(
-                        com.masar.data.trips.ActiveTrip(active.destination, active.stop, System.currentTimeMillis()),
+                        com.masar.data.trips.ActiveTrip(
+                            active.destination,
+                            startedEpochMs = System.currentTimeMillis(),
+                            stops = active.stops,
+                        ),
                     )
                 }
                 if (previous is NavigationState.Active && state !is NavigationState.Active) {
                     container.activeTrips.clear()
-                    tripMeter.finish()?.let { container.trips.add(it) }
+                    val record = tripMeter.finish()
+                    record?.let { container.trips.add(it) }
+                    companion.onTripEnded(record, arrived = state is NavigationState.Arrived)
                     _prayerStop.value = null
                     prayerAdvisor.reset()
                 }
@@ -809,7 +838,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
         viewModelScope.launch {
             while (true) {
-                (engine.state.value as? NavigationState.Active)?.let { checkArrivalParking(it) }
+                (engine.state.value as? NavigationState.Active)?.let {
+                    checkArrivalParking(it)
+                    if (settings.value.shows(OptionalFeature.REST_REMINDER)) companion.checkRest(it)
+                }
                 if (engine.state.value !is NavigationState.Active) _arrivalParking.value = null
                 delay(ARRIVAL_CHECK_MS)
             }
@@ -836,13 +868,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 here,
                 trip.destination.location,
                 options,
-                via = listOfNotNull(trip.stop?.location),
+                via = trip.allStops.map { it.location },
             )
             val route = (result as? Outcome.Success)?.value?.firstOrNull() ?: return@launch
             if (engine.state.value !is NavigationState.Idle) return@launch
             tripMeter.start(trip.destination.name, trip.destination.location)
-            engine.start(trip.destination, route, options, muted = !voiceEnabled.value)
-            trip.stop?.let(engine::addStop)
+            engine.start(trip.destination, route, options, muted = !voiceEnabled.value, stops = trip.allStops)
             container.startNavigationService()
             _screen.value = Screen.Navigation
         }
@@ -1163,7 +1194,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             _screen.value = Screen.Navigation
         } else if (state.mode == PlacesMode.ALONG_ROUTE && fromPreview != null) {
             // Avant le départ : même destination, en passant par ce lieu.
-            _screen.value = fromPreview.copy(stop = place, autoStart = false, countdown = null)
+            _screen.value = fromPreview.copy(
+                stops = (fromPreview.stops + place).take(NavigationEngine.MAX_STOPS),
+                autoStart = false,
+                countdown = null,
+            )
             loadRoutes()
         } else {
             showPreview(place, suggestParkings = poi.category != PoiCategory.PARKING, autoStart = false)
@@ -1195,6 +1230,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun finishArrival() {
         engine.dismissArrival()
+        companion.clearSummary()
         _walkAfterParking.value = null
         _screen.value = Screen.Home
     }
@@ -1220,11 +1256,116 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         loadRoutes()
     }
 
-    /** Retire l'étape choisie avant de partir et recalcule. */
-    fun removePreviewStop() {
-        updatePreview { it.copy(stop = null) }
+    /** Retire une étape choisie avant de partir et recalcule. */
+    fun removePreviewStop(index: Int) {
+        updatePreview { it.copy(stops = it.stops.filterIndexed { i, _ -> i != index }) }
         loadRoutes()
     }
+
+    // --- Étapes, météo, cartes du trajet, pause, bilan, erreur de carte (lot H) -------------------
+
+    /** « Ajouter une étape » dans l'aperçu : recherche, puis retour à l'aperçu avec l'étape en plus. */
+    private var stopFor: Screen.Preview? = null
+
+    fun searchStop() {
+        val preview = _screen.value as? Screen.Preview ?: return
+        cancelCountdown()
+        stopFor = preview.copy(countdown = null)
+        openSearch(SearchTarget.STOP)
+    }
+
+    private fun addPreviewStop(place: Place) {
+        val preview = stopFor ?: return
+        stopFor = null
+        _screen.value = preview.copy(
+            stops = (preview.stops + place).take(NavigationEngine.MAX_STOPS),
+            autoStart = false,
+        )
+        loadRoutes()
+    }
+
+    /** Remet les étapes dans l'ordre le plus court (à vol d'oiseau), puis recalcule. */
+    fun optimizeStops() {
+        val preview = _screen.value as? Screen.Preview ?: return
+        val from = userLocation.value?.toGeoPoint() ?: return
+        val ordered = com.masar.data.routing.StopOrder.optimize(from, preview.stops, preview.destination.location) {
+            it.location
+        }
+        if (ordered == preview.stops) return
+        cancelCountdown()
+        updatePreview { it.copy(stops = ordered) }
+        loadRoutes()
+    }
+
+    /** Ordre déjà optimal ? (le bouton « Optimiser » ne s'affiche que s'il raccourcit le trajet). */
+    fun canOptimize(preview: Screen.Preview): Boolean {
+        if (preview.stops.size < 2) return false
+        val from = userLocation.value?.toGeoPoint() ?: return false
+        val to = preview.destination.location
+        val ordered = com.masar.data.routing.StopOrder.optimize(from, preview.stops, to) { it.location }
+        return ordered != preview.stops
+    }
+
+    private var extrasJob: Job? = null
+
+    /** Météo et cartes hors ligne de l'itinéraire choisi (discret : rien en cas d'échec). */
+    private fun loadRouteExtras() {
+        val preview = _screen.value as? Screen.Preview ?: return
+        val route = preview.routes.getOrNull(preview.selected) ?: return
+        if (preview.mode == TravelMode.CAR && settings.value.shows(OptionalFeature.ROUTE_DOWNLOAD)) {
+            val download = companion.downloadFor(route).takeUnless { it.isEmpty }
+            updatePreview { if (it.routes.getOrNull(it.selected) === route) it.copy(download = download) else it }
+        }
+        if (!settings.value.shows(OptionalFeature.WEATHER) || route.distanceMeters < MIN_WEATHER_DISTANCE_M) return
+        extrasJob?.cancel()
+        extrasJob = viewModelScope.launch {
+            val weather = companion.weather(route)
+            updatePreview { if (it.routes.getOrNull(it.selected) === route) it.copy(weather = weather) else it }
+        }
+    }
+
+    /** « Télécharger pour ce trajet » : cartes et lieux des régions traversées, l'un après l'autre. */
+    fun downloadForRoute() {
+        val download = (_screen.value as? Screen.Preview)?.download ?: return
+        updatePreview { it.copy(download = null) }
+        viewModelScope.launch {
+            download.maps.forEach { info ->
+                (container.basemaps.download(info) as? Outcome.Failure)?.let { _packError.value = it.error }
+            }
+            download.packs.forEach { info ->
+                (container.offlinePacks.download(info) as? Outcome.Failure)?.let { _packError.value = it.error }
+            }
+        }
+    }
+
+    /** Pause proposée : « Y aller » ajoute l'aire comme étape. */
+    fun answerRestStop(accept: Boolean) {
+        val area = companion.answerRest(accept) ?: return
+        val poi = area.poi
+        engine.addStop(Place.of(poi.name ?: poi.brand.orEmpty(), "", poi.location, PlaceKind.POI))
+    }
+
+    private val _mapErrorSent = MutableStateFlow<Boolean?>(null)
+
+    /** Résultat du dernier signalement d'erreur de carte (true : envoyé), pour le message de confirmation. */
+    val mapErrorSent: StateFlow<Boolean?> = _mapErrorSent.asStateFlow()
+
+    /** Erreur de carte à ma position (ou à la destination à l'arrivée), envoyée à OpenStreetMap. */
+    fun reportMapError(text: String) {
+        val arrived = (engine.state.value as? NavigationState.Arrived)?.destination?.location
+        val point = arrived ?: userLocation.value?.toGeoPoint() ?: run {
+            _mapErrorSent.value = false
+            return
+        }
+        viewModelScope.launch { _mapErrorSent.value = companion.reportMapError(point, text) }
+    }
+
+    fun mapErrorShown() {
+        _mapErrorSent.value = null
+    }
+
+    fun setCarBluetooth(address: String?, name: String?) =
+        updateSettings { it.copy(carBluetooth = address, carBluetoothName = name) }
 
     fun toggleVoice() {
         val enabled = !voiceEnabled.value
@@ -1373,7 +1514,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun back(): Boolean {
         when (val current = _screen.value) {
             Screen.Home, Screen.Navigation -> return false
-            is Screen.Search, Screen.Settings, Screen.Prayer -> _screen.value = homeOrGuidance()
+            is Screen.Search -> {
+                val preview = stopFor.takeIf { current.target == SearchTarget.STOP }
+                stopFor = null
+                _screen.value = preview ?: homeOrGuidance()
+            }
+            Screen.Settings, Screen.Prayer -> _screen.value = homeOrGuidance()
             is Screen.Preview -> {
                 routesJob?.cancel()
                 countdownJob?.cancel()
@@ -1441,6 +1587,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         const val ALONG_ROUTE_SAMPLE_STEP_M = 1_500.0
         const val DEFAULT_SUNRISE_HOUR = 7
         const val DEFAULT_SUNSET_HOUR = 20
+        const val MIN_WEATHER_DISTANCE_M = 20_000.0
     }
 }
 

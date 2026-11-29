@@ -254,6 +254,16 @@ data class NavigationActions(
     /** Astuce « touchez la flèche pour réentendre » pas encore vue. */
     val showRepeatTip: Boolean = false,
     val onRepeatTipSeen: () -> Unit = {},
+    /** Pause conseillée (2 h de route) et réponse. */
+    val restStop: com.masar.ui.app.RestSuggestion? = null,
+    val onRestStop: (Boolean) -> Unit = {},
+    /** Bilan du trajet à l'arrivée (null : option masquée ou trajet trop court). */
+    val summary: com.masar.data.trips.TripRecord? = null,
+    val showCo2: Boolean = true,
+    /** Boutons des applis de paiement du stationnement (France). */
+    val showParkingPay: Boolean = false,
+    /** Signaler une erreur de carte (null : option masquée). */
+    val onMapError: ((String) -> Unit)? = null,
 )
 
 @Composable
@@ -388,6 +398,7 @@ private fun ActiveGuidance(
             state.lastReported?.let { UndoBanner(it.type, actions.onUndoReport, Modifier.padding(horizontal = 12.dp)) }
             onEnableBluetooth?.let { BluetoothBanner(it, Modifier.padding(horizontal = 12.dp)) }
             prayerStop?.let { PrayerStopCard(it, actions.onPrayerStop, Modifier.padding(horizontal = 12.dp)) }
+            actions.restStop?.let { RestStopCard(it, actions.onRestStop, Modifier.padding(horizontal = 12.dp)) }
             Row(
                 verticalAlignment = Alignment.Bottom,
                 modifier = Modifier
@@ -904,8 +915,10 @@ private fun ArrivalCard(state: NavigationState.Arrived, actions: NavigationActio
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                actions.summary?.let { TripSummaryLine(it, actions.showCo2) }
             }
         }
+        if (actions.showParkingPay) ParkingPayRow()
         // Garé : photo de la place (étage, numéro) et rappel avant la fin du ticket.
         androidx.compose.material3.OutlinedButton(
             onClick = actions.onCarPhoto,
@@ -937,6 +950,7 @@ private fun ArrivalCard(state: NavigationState.Arrived, actions: NavigationActio
                 )
             }
         }
+        actions.onMapError?.let { MapErrorButton(it) }
         if (actions.walkTo == null) {
             Button(onClick = actions.onFinish, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(stringResource(R.string.arrived_done), style = MaterialTheme.typography.titleMedium)

@@ -35,6 +35,8 @@ data class TripCost(
     val fuelCost: Double,
     val toll: TollEstimate?,
     val currency: String,
+    /** Émissions de CO₂ estimées (kg), à la combustion ou à la production de l'électricité. */
+    val co2Kg: Double = 0.0,
 ) {
     val tollCost: Double get() = toll?.amount ?: 0.0
     val total: Double get() = fuelCost + tollCost
@@ -91,7 +93,29 @@ object TripCostEstimator {
             amount * profile.unitPrice,
             toll,
             toll?.currency ?: profile.currency,
+            amount * Co2.perUnit(vehicle, tunisia = profile.currency == "TND"),
         )
+    }
+}
+
+/**
+ * Facteurs d'émission (ADEME, Base Carbone) : kg de CO₂ par litre brûlé, ou par kWh produit
+ * (électricité française très décarbonée, tunisienne surtout au gaz).
+ */
+object Co2 {
+    private const val PETROL = 2.31
+    private const val DIESEL = 2.68
+    private const val LPG = 1.66
+    private const val E85 = 1.6
+    private const val ELECTRICITY_FR = 0.05
+    private const val ELECTRICITY_TN = 0.47
+
+    fun perUnit(vehicle: VehicleType, tunisia: Boolean): Double = when {
+        vehicle.energy == Energy.ELECTRIC -> if (tunisia) ELECTRICITY_TN else ELECTRICITY_FR
+        vehicle.fuel == FuelType.GAZOLE -> DIESEL
+        vehicle.fuel == FuelType.GPLC -> LPG
+        vehicle.fuel == FuelType.E85 -> E85
+        else -> PETROL
     }
 }
 

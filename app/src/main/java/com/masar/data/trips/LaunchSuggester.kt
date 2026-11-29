@@ -68,7 +68,15 @@ object LaunchSuggester {
 
 /** Trajet en cours, gardé pour reprendre le guidage si l'appli est fermée en route (appel, redémarrage). */
 @Serializable
-data class ActiveTrip(val destination: Place, val stop: Place? = null, val startedEpochMs: Long)
+data class ActiveTrip(
+    val destination: Place,
+    /** Ancien format (une seule étape), lu pour les trajets enregistrés avant les étapes multiples. */
+    val stop: Place? = null,
+    val startedEpochMs: Long,
+    val stops: List<Place> = emptyList(),
+) {
+    val allStops: List<Place> get() = stops.ifEmpty { listOfNotNull(stop) }
+}
 
 class ActiveTripStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("active_trip", Context.MODE_PRIVATE)

@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Appui long sur l'icône de Masar : partir sans ouvrir l'accueil. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Assistant Google : « Ok Google, cherche Gare de Lyon sur Masar » (App Actions, GET_THING). -->
+    <capability android:name="actions.intent.GET_THING">
+        <intent
+            android:action="com.masar.action.SEARCH"
+            android:targetClass="com.masar.MainActivity"
+            android:targetPackage="com.masar">
+            <parameter
+                android:name="thing.name"
+                android:key="query" />
+        </intent>
+    </capability>
     <shortcut
         android:enabled="true"
         android:icon="@drawable/shortcut_home"

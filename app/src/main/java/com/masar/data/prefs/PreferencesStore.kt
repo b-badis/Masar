@@ -112,6 +112,9 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             leftHanded = prefs.getBoolean(KEY_LEFT_HANDED, false),
             simpleMode = prefs.getBoolean(KEY_SIMPLE_MODE, false),
             tipsSeen = prefs.getStringSet(KEY_TIPS, emptySet()).orEmpty().toSet(),
+            hiddenFeatures = prefs.getStringSet(KEY_HIDDEN_FEATURES, null)?.toSet() ?: OptionalFeature.OFF_BY_DEFAULT,
+            carBluetooth = prefs.getString(KEY_CAR_BLUETOOTH, null),
+            carBluetoothName = prefs.getString(KEY_CAR_BLUETOOTH_NAME, null),
         )
         _favorites.value = prefs.getString(KEY_FAVORITES, null)?.let {
             runCatching { json.decodeFromString(ListSerializer(Place.serializer()), it) }.getOrNull()
@@ -156,6 +159,9 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putBoolean(KEY_LEFT_HANDED, updated.leftHanded)
             putBoolean(KEY_SIMPLE_MODE, updated.simpleMode)
             putStringSet(KEY_TIPS, updated.tipsSeen)
+            putStringSet(KEY_HIDDEN_FEATURES, updated.hiddenFeatures)
+            putString(KEY_CAR_BLUETOOTH, updated.carBluetooth)
+            putString(KEY_CAR_BLUETOOTH_NAME, updated.carBluetoothName)
         }
     }
 
@@ -277,6 +283,9 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_LEFT_HANDED = "left_handed"
         const val KEY_SIMPLE_MODE = "simple_mode"
         const val KEY_TIPS = "tips_seen"
+        const val KEY_HIDDEN_FEATURES = "hidden_features"
+        const val KEY_CAR_BLUETOOTH = "car_bluetooth"
+        const val KEY_CAR_BLUETOOTH_NAME = "car_bluetooth_name"
         const val MAX_FAVORITES = 12
         const val MAX_HISTORY_RESTORE = 50
         const val KEY_VOICE = "voice"
@@ -354,9 +363,51 @@ data class AppSettings(
     val simpleMode: Boolean = false,
     /** Astuces déjà montrées (une seule fois chacune). */
     val tipsSeen: Set<String> = emptySet(),
+    /** Options masquées (noms de [OptionalFeature]) : l'interface reste simple pour qui n'en veut pas. */
+    val hiddenFeatures: Set<String> = OptionalFeature.OFF_BY_DEFAULT,
+    /** Adresse Bluetooth de ma voiture : à la connexion, Masar propose la destination habituelle. */
+    val carBluetooth: String? = null,
+    val carBluetoothName: String? = null,
 ) {
     /** Consommation utilisée pour les calculs. */
     val effectiveConsumption: Double get() = consumption ?: vehicleType.consumption
+
+    /** Voiture électrique : bornes de recharge à la place des stations-service. */
+    val electric: Boolean get() = vehicleType.energy == com.masar.data.cost.Energy.ELECTRIC
+
+    fun shows(feature: OptionalFeature): Boolean = feature.name !in hiddenFeatures
+}
+
+/** Options affichables ou non (Réglages › Options affichées). */
+enum class OptionalFeature {
+    /** Pause conseillée toutes les 2 h de conduite, avec l'aire la plus proche. */
+    REST_REMINDER,
+
+    /** Météo sur le trajet à l'heure de passage. */
+    WEATHER,
+
+    /** Émissions de CO₂ de chaque itinéraire et du trajet. */
+    CO2,
+
+    /** Plusieurs étapes et ordre optimisé. */
+    STOPS,
+
+    /** Bilan à l'arrivée : distance, durée, coût, CO₂. */
+    TRIP_SUMMARY,
+
+    /** Boutons pour payer le stationnement (applis de paiement). */
+    PARKING_PAYMENT,
+
+    /** Signaler une erreur de carte à OpenStreetMap. */
+    MAP_NOTES,
+
+    /** Proposer les cartes hors ligne des régions traversées. */
+    ROUTE_DOWNLOAD,
+    ;
+
+    companion object {
+        val OFF_BY_DEFAULT: Set<String> = emptySet()
+    }
 }
 
 const val ZONES_LAYER = "STREET_PARKING_ZONES"

@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.AddLocation
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -20,7 +19,6 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AssistChip
@@ -297,23 +295,9 @@ internal fun ShareRouteButton(state: Screen.Preview, route: Route) {
     }
 }
 
-/** Étape choisie avant de partir : « Via Total Access · Retirer ». */
-@Composable
-internal fun StopLine(stop: com.masar.data.search.Place, onRemove: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        IconBadge(Icons.Rounded.AddLocation, size = 36.dp)
-        Text(
-            stringResource(R.string.navigation_via, stop.name),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
-        androidx.compose.material3.TextButton(onClick = onRemove) { Text(stringResource(R.string.stop_remove)) }
-    }
-}
-
 /** Trajet plus long que l'autonomie : prévoir un plein, dans la station la moins chère du trajet. */
 @Composable
-internal fun FuelStopTip(distanceMeters: Double, onFind: () -> Unit) {
+internal fun FuelStopTip(distanceMeters: Double, electric: Boolean, onFind: () -> Unit) {
     val context = LocalContext.current
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -326,31 +310,42 @@ internal fun FuelStopTip(distanceMeters: Double, onFind: () -> Unit) {
             modifier = Modifier.padding(12.dp),
         ) {
             Icon(
-                Icons.Rounded.LocalGasStation,
+                if (electric) Icons.Rounded.EvStation else Icons.Rounded.LocalGasStation,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onTertiaryContainer,
             )
             Text(
-                stringResource(R.string.fuel_stop_tip, Formatters.distance(context, distanceMeters)),
+                stringResource(
+                    if (electric) R.string.charge_stop_tip else R.string.fuel_stop_tip,
+                    Formatters.distance(context, distanceMeters),
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f),
             )
-            androidx.compose.material3.TextButton(onClick = onFind) { Text(stringResource(R.string.fuel_stop_find)) }
+            androidx.compose.material3.TextButton(onClick = onFind) {
+                Text(stringResource(if (electric) R.string.charge_stop_find else R.string.fuel_stop_find))
+            }
         }
     }
 }
 
 /** « Sur le trajet : Essence · Recharge · Aire » avant de partir. */
 @Composable
-internal fun AlongRouteRow(onSelect: (com.masar.data.places.PoiCategory) -> Unit) {
+internal fun AlongRouteRow(electric: Boolean, onSelect: (com.masar.data.places.PoiCategory) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.along_route_title), style = MaterialTheme.typography.labelLarge)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
-            ALONG_ROUTE_CATEGORIES.forEach { (category, icon, label) ->
+            // Électrique : bornes de recharge à la place des stations-service (et inversement).
+            val hidden = if (electric) {
+                com.masar.data.places.PoiCategory.FUEL
+            } else {
+                com.masar.data.places.PoiCategory.CHARGING
+            }
+            ALONG_ROUTE_CATEGORIES.filter { it.first != hidden }.forEach { (category, icon, label) ->
                 androidx.compose.material3.AssistChip(
                     onClick = { onSelect(category) },
                     label = { Text(stringResource(label)) },

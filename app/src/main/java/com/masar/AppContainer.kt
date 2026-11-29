@@ -77,6 +77,8 @@ class AppContainer(context: Context) {
     val routePlanner by lazy { com.masar.ui.app.RoutePlanner(routing) { fuelPrices } }
     val lowEmissionZones by lazy { com.masar.data.zfe.LowEmissionZoneRepository(appContext, httpClient, io) }
     val parisParkingPrices by lazy { com.masar.data.parking.ParisParkingPrices(httpClient) }
+    val weather by lazy { com.masar.data.weather.WeatherRepository(httpClient) }
+    val mapErrors by lazy { com.masar.data.notes.MapErrorReporter(httpClient) }
 
     val traffic = TrafficRepository(
         client = httpClient,

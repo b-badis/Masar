@@ -32,6 +32,8 @@ data class TripRecord(
     /** Coût estimé (carburant + péage), proportionnel à la distance réellement parcourue. */
     val cost: Double? = null,
     val currency: String? = null,
+    /** CO₂ estimé (kg), proportionnel à la distance parcourue. */
+    val co2Kg: Double? = null,
 ) {
     val start: Instant get() = Instant.ofEpochMilli(startEpochMs)
 }
@@ -119,6 +121,7 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
     private var destinationPoint: com.masar.core.geo.GeoPoint? = null
     private var costPerMeter: Double? = null
     private var currency: String? = null
+    private var co2PerMeter: Double? = null
     private var traveled = 0.0
     private var lastRouteLength = -1.0
     private var lastAlong = 0.0
@@ -131,8 +134,10 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
         cost: Double? = null,
         currency: String? = null,
         routeMeters: Double? = null,
+        co2Kg: Double? = null,
     ) {
         costPerMeter = if (cost != null && routeMeters != null && routeMeters > 0) cost / routeMeters else null
+        co2PerMeter = if (co2Kg != null && routeMeters != null && routeMeters > 0) co2Kg / routeMeters else null
         this.currency = currency
         startMs = clock()
         destination = destinationName
@@ -171,6 +176,7 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
             destinationPoint?.longitude,
             costPerMeter?.let { it * traveled },
             currency.takeIf { costPerMeter != null },
+            co2PerMeter?.let { it * traveled },
         )
             .takeIf { traveled >= MIN_TRIP_M }
     }

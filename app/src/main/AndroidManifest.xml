@@ -28,6 +28,12 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
+    <!-- Applis de paiement du stationnement, ouvertes depuis l'arrivée (sinon leur page du Play Store). -->
+    <queries>
+        <package android:name="com.paybyphone" />
+        <package android:name="net.easypark.android" />
+    </queries>
+
     <application
         android:name=".MasarApplication"
         android:allowBackup="false"
@@ -126,6 +132,15 @@
         <receiver
             android:name=".data.trips.DepartureAlertReceiver"
             android:exported="false" />
+
+        <!-- Bluetooth de ma voiture connecté : destination habituelle proposée (réglage, désactivé par défaut). -->
+        <receiver
+            android:name=".data.trips.CarBluetoothReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Rappel de fin de ticket de stationnement. -->
         <receiver

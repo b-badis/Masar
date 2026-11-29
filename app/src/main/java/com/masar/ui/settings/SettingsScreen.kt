@@ -118,6 +118,7 @@ fun SettingsScreen(
     onLanguage: (AppLanguage) -> Unit = {},
     onDownloadPackGroup: (String) -> Unit = {},
     onDeletePackGroup: (String) -> Unit = {},
+    onMapError: (String) -> Unit = {},
 ) {
     var showCrashLog by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -459,6 +460,8 @@ fun SettingsScreen(
             }
         }
 
+        FeaturesGroup(settings, query, onUpdate, onMapError)
+
         Group(
             title = stringResource(R.string.settings_group_data),
             icon = Icons.Rounded.Lock,
@@ -569,7 +572,7 @@ fun SettingsScreen(
 
 /** Groupe de réglages repliable ; déplié d'office quand la recherche le trouve. */
 @Composable
-private fun Group(
+internal fun Group(
     title: String,
     icon: ImageVector,
     keywords: List<String>,
@@ -639,7 +642,7 @@ private fun ConsumptionRow(settings: AppSettings, onChange: (Double?) -> Unit) {
 }
 
 @Composable
-private fun Section(content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -651,7 +654,7 @@ private fun Section(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Label(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
+internal fun Label(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -663,7 +666,7 @@ private fun Label(icon: ImageVector, text: String, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun SwitchRow(icon: ImageVector, label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+internal fun SwitchRow(icon: ImageVector, label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     // Toute la ligne est l'interrupteur : plus facile à toucher, et TalkBack lit « Vibrations, activé ».
     Row(
         verticalAlignment = Alignment.CenterVertically,
