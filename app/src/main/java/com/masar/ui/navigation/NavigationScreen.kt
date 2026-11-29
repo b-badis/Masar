@@ -1,6 +1,7 @@
 package com.masar.ui.navigation
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditLocationAlt
 import androidx.compose.material.icons.rounded.LocalGasStation
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -34,7 +36,6 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -111,6 +112,45 @@ fun NavigationScreen(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun ReportButton(lastReport: RoadNoteType?, onTap: () -> Unit, onLongPress: () -> Unit) {
+    val label = stringResource(R.string.navigation_report)
+    Surface(
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        shape = CircleShape,
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .size(68.dp)
+            .testTag("report")
+            .combinedClickable(onClick = onTap, onLongClick = onLongPress, onClickLabel = label),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                lastReport?.icon() ?: Icons.Rounded.Warning,
+                contentDescription = label,
+                modifier = Modifier.size(32.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MapRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.surface,
+        shape = CircleShape,
+        shadowElevation = 6.dp,
+        modifier = Modifier.size(52.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
 /** « Autres itinéraires » : durée et écart avec l'itinéraire actuel ; toucher pour en changer. */
 @Composable
 private fun RouteChoicesSheet(
@@ -182,6 +222,10 @@ data class NavigationActions(
     val onOtherRoutes: () -> Unit = {},
     val onChangeDestination: () -> Unit = {},
     val onChooseRoute: (com.masar.data.routing.Route?) -> Unit = {},
+    val onOverview: () -> Unit = {},
+    val onVoice: (() -> Unit)? = null,
+    /** Dernier type signalé : un toucher le signale à nouveau, un appui long ouvre le choix. */
+    val lastReport: RoadNoteType? = null,
     val onPrayerStop: (Boolean) -> Unit = {},
 )
 
@@ -284,22 +328,21 @@ private fun ActiveGuidance(
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     MyLocationButton(onClick = actions.onRecenter)
-                    // Bouton « Signaler » : grand, orange, sous le pouce (FEATURES F1).
-                    FloatingActionButton(
-                        onClick = { sheet = Sheet.REPORT },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .size(68.dp)
-                            .testTag("report"),
-                    ) {
-                        Icon(
-                            Icons.Rounded.Warning,
-                            contentDescription = stringResource(R.string.navigation_report),
-                            modifier = Modifier.size(32.dp),
-                        )
+                    actions.onVoice?.let { onVoice ->
+                        MapRoundButton(Icons.Rounded.Mic, stringResource(R.string.voice_command), onVoice)
                     }
+                    MapRoundButton(
+                        Icons.Rounded.Route,
+                        stringResource(R.string.navigation_overview),
+                        actions.onOverview,
+                    )
+                    // Bouton « Signaler » : grand, orange, sous le pouce (FEATURES F1). Un toucher signale de nouveau
+                    // le dernier type choisi (avec « Annuler ») ; un appui long ouvre la liste.
+                    ReportButton(
+                        lastReport = actions.lastReport,
+                        onTap = { actions.lastReport?.let(actions.onReport) ?: run { sheet = Sheet.REPORT } },
+                        onLongPress = { sheet = Sheet.REPORT },
+                    )
                 }
             }
             BottomBar(

@@ -334,4 +334,10 @@
     <string name="shortcut_fuel">محطات</string>
     <string name="shortcut_fuel_long">محطات قريبة</string>
     <string name="shortcut_car_long">العثور على سيارتي</string>
+    <string name="voice_command">أمر صوتي</string>
+    <string name="voice_prompt">«أرخص محطة»، «حادث»، «المنزل»…</string>
+    <string name="navigation_overview">نظرة عامة على المسار</string>
+    <string name="settings_keep_screen_on">إبقاء الشاشة مضاءة أثناء التوجيه</string>
+    <string name="settings_keep_screen_on_hint">عند الإيقاف: قد تنطفئ الشاشة ويستمر الصوت والإشعار، وتدوم البطارية أطول.</string>
+    <string name="navigation_notification_text">%1$s · %2$s · الوصول %3$s</string>
 </resources>

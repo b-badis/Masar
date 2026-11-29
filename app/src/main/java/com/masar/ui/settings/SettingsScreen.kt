@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material.icons.rounded.Warning
@@ -167,6 +168,21 @@ fun SettingsScreen(
             ChoiceRow(FuelType.entries, settings.fuelType, label = { stringResource(it.label()) }) { v ->
                 onUpdate { it.copy(fuelType = v) }
             }
+        }
+
+        Section {
+            SwitchRow(
+                Icons.Rounded.Smartphone,
+                stringResource(R.string.settings_keep_screen_on),
+                settings.keepScreenOn,
+            ) { v ->
+                onUpdate { it.copy(keepScreenOn = v) }
+            }
+            Text(
+                stringResource(R.string.settings_keep_screen_on_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         Section {

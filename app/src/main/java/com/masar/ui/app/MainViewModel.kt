@@ -759,6 +759,48 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         suggestionDismissed.value = true
     }
 
+    // --- Commandes vocales (B) --------------------------------------------------------------------
+
+    private val _overviewRequest = MutableStateFlow(0)
+
+    /** Incrémenté à chaque demande de vue d'ensemble (bouton ou voix) : l'écran cadre le trajet restant. */
+    val overviewRequest: StateFlow<Int> = _overviewRequest.asStateFlow()
+
+    fun showOverview() {
+        _overviewRequest.value++
+    }
+
+    /** Phrase reconnue par le micro : action correspondante, sinon recherche de destination. */
+    fun onVoice(spoken: String) {
+        val command = VoiceCommandParser.parse(spoken) ?: return
+        if (engine.state.value is NavigationState.Active && onGuidanceVoice(command)) return
+        when (command) {
+            is VoiceCommand.Places -> openPlaces(
+                mode = if (engine.state.value is NavigationState.Active) PlacesMode.ALONG_ROUTE else PlacesMode.AROUND_ME,
+                category = command.category,
+                sort = if (command.cheapest) ParkingSort.CHEAPEST else ParkingSort.RECOMMENDED,
+            )
+            VoiceCommand.GoHome -> onShortcut(SearchTarget.HOME)
+            VoiceCommand.GoWork -> onShortcut(SearchTarget.WORK)
+            VoiceCommand.Mute -> if (voiceEnabled.value) toggleVoice()
+            VoiceCommand.Unmute -> if (!voiceEnabled.value) toggleVoice()
+            is VoiceCommand.Search -> openSearch(SearchTarget.DESTINATION, command.text)
+            else -> Unit
+        }
+    }
+
+    /** Commandes propres au guidage ; false si la commande ne le concerne pas. */
+    private fun onGuidanceVoice(command: VoiceCommand): Boolean {
+        when (command) {
+            is VoiceCommand.Report -> report(command.type)
+            VoiceCommand.Stop -> stopNavigation()
+            VoiceCommand.OtherRoutes -> showRouteChoices()
+            VoiceCommand.Overview -> showOverview()
+            else -> return false
+        }
+        return true
+    }
+
     /** « Autres itinéraires » pendant le guidage : null fermé, liste vide en cours de calcul. */
     private val _routeChoices = MutableStateFlow<RouteChoices?>(null)
     val routeChoices: StateFlow<RouteChoices?> = _routeChoices.asStateFlow()
@@ -949,7 +991,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         engine.setMuted(!enabled)
     }
 
-    fun report(type: RoadNoteType) = engine.report(type)
+    fun report(type: RoadNoteType) {
+        engine.report(type)
+        if (settings.value.lastReport != type.name) updateSettings { it.copy(lastReport = type.name) }
+    }
     fun undoReport() = engine.undoReport()
     fun answerNotePrompt(stillThere: Boolean) = engine.answerNotePrompt(stillThere)
 

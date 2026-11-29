@@ -329,4 +329,10 @@
     <string name="shortcut_fuel">Stations</string>
     <string name="shortcut_fuel_long">Stations autour de moi</string>
     <string name="shortcut_car_long">Retrouver ma voiture</string>
+    <string name="voice_command">Commande vocale</string>
+    <string name="voice_prompt">« station la moins chère », « signale un accident », « maison »…</string>
+    <string name="navigation_overview">Vue d\'ensemble du trajet</string>
+    <string name="settings_keep_screen_on">Écran allumé pendant le guidage</string>
+    <string name="settings_keep_screen_on_hint">Désactivé : l\'écran peut s\'éteindre ; la voix et la notification (prochaine manœuvre, arrivée) continuent, et la batterie dure plus longtemps.</string>
+    <string name="navigation_notification_text">%1$s · %2$s · arrivée %3$s</string>
 </resources>

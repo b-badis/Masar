@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.LocationSearching
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Search
@@ -78,6 +79,7 @@ data class HomeActions(
     val onLayers: () -> Unit = {},
     val onSuggestion: () -> Unit = {},
     val onDismissSuggestion: () -> Unit = {},
+    val onVoice: (() -> Unit)? = null,
 )
 
 /**
@@ -111,6 +113,7 @@ fun HomeScreen(
             onSettings = actions.onSettings,
             homeEta = cards.homeEta,
             workEta = cards.workEta,
+            onVoice = actions.onVoice,
             extraChips = {
                 if (cards.hasParkedCar) {
                     ShortcutChip(
@@ -274,9 +277,10 @@ fun HomeOverlay(
     extraChips: @Composable () -> Unit = {},
     homeEta: String? = null,
     workEta: String? = null,
+    onVoice: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SearchBar(onClick = onSearchClick, onSettings = onSettings)
+        SearchBar(onClick = onSearchClick, onSettings = onSettings, onVoice = onVoice)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -300,7 +304,7 @@ fun HomeOverlay(
 }
 
 @Composable
-private fun SearchBar(onClick: () -> Unit, onSettings: (() -> Unit)?) {
+private fun SearchBar(onClick: () -> Unit, onSettings: (() -> Unit)?, onVoice: (() -> Unit)? = null) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(30.dp),
@@ -329,6 +333,15 @@ private fun SearchBar(onClick: () -> Unit, onSettings: (() -> Unit)?) {
                     .weight(1f)
                     .padding(start = 12.dp),
             )
+            if (onVoice != null) {
+                IconButton(onClick = onVoice, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Rounded.Mic,
+                        contentDescription = stringResource(R.string.voice_command),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
             if (onSettings != null) {
                 IconButton(onClick = onSettings, modifier = Modifier.size(48.dp).testTag("open_settings")) {
                     Icon(

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,6 +43,7 @@ import com.masar.core.crash.CrashLog
 import com.masar.core.geo.GeoPoint
 import com.masar.core.geo.RouteGeometry
 import com.masar.data.external.ExternalDestinationParser
+import com.masar.data.notes.RoadNoteType
 import com.masar.data.places.PoiCategory
 import com.masar.data.prefs.NightMode
 import com.masar.data.prefs.ZoneLabel
@@ -125,6 +127,26 @@ fun MasarApp(viewModel: MainViewModel) {
     }
     val prayerStop by viewModel.prayerStop.collectAsStateWithLifecycle()
     val routeChoices by viewModel.routeChoices.collectAsStateWithLifecycle()
+    val overviewRequest by viewModel.overviewRequest.collectAsStateWithLifecycle()
+    // Micro : reconnaissance vocale d'Android (hors ligne si la langue est téléchargée sur le téléphone).
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.getStringArrayListExtra(
+            android.speech.RecognizerIntent.EXTRA_RESULTS,
+        )?.firstOrNull()?.let(viewModel::onVoice)
+    }
+    val voicePrompt = stringResource(R.string.voice_prompt)
+    val startVoice: () -> Unit = {
+        runCatching {
+            voiceLauncher.launch(
+                Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(
+                        android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                    )
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, voicePrompt),
+            )
+        }
+    }
     val trips by viewModel.trips.collectAsStateWithLifecycle()
     val mapCatalog by viewModel.mapCatalog.collectAsStateWithLifecycle()
     val installedMaps by viewModel.installedMaps.collectAsStateWithLifecycle()
@@ -204,8 +226,24 @@ fun MasarApp(viewModel: MainViewModel) {
         userLocation
     }
 
+    // Écran allumé pendant le guidage (réglage) ; sinon la voix et la notification continuent écran éteint.
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(isNavigating, settings.keepScreenOn) {
+        view.keepScreenOn = isNavigating && settings.keepScreenOn
+        onDispose { view.keepScreenOn = false }
+    }
+    // Vue d'ensemble : tout le trajet restant pendant 10 s, puis retour au guidage.
+    var overview by remember { mutableStateOf(false) }
+    LaunchedEffect(overviewRequest) {
+        if (overviewRequest == 0) return@LaunchedEffect
+        overview = true
+        kotlinx.coroutines.delay(OVERVIEW_MS)
+        overview = false
+    }
+
     val camera = when {
         !following -> MapCamera.Free
+        isNavigating && overview -> MapCamera.FitRoutes
         isNavigating -> MapCamera.Navigation(navigationZoom(activeNavigation?.progress))
         preview != null && preview.routes.isNotEmpty() -> MapCamera.FitRoutes
         userLocation != null -> MapCamera.FollowUser
@@ -328,6 +366,7 @@ fun MasarApp(viewModel: MainViewModel) {
                     onLayers = { showLayers = true },
                     onSuggestion = viewModel::acceptSuggestion,
                     onDismissSuggestion = viewModel::dismissSuggestion,
+                    onVoice = startVoice,
                 ),
                 onSearchClick = { viewModel.openSearch() },
                 onHomeClick = { viewModel.onShortcut(SearchTarget.HOME) },
@@ -391,6 +430,11 @@ fun MasarApp(viewModel: MainViewModel) {
                     onOtherRoutes = viewModel::showRouteChoices,
                     onChangeDestination = viewModel::changeDestination,
                     onChooseRoute = viewModel::chooseRoute,
+                    onOverview = viewModel::showOverview,
+                    onVoice = startVoice,
+                    lastReport = settings.lastReport?.let { name ->
+                        RoadNoteType.entries.firstOrNull { it.name == name }
+                    },
                     onShareArrival = share,
                 ),
             )
@@ -491,6 +535,7 @@ private fun navigationZoom(progress: RouteProgress?): Double {
     return if (nearManeuver) maxOf(base, MANEUVER_ZOOM) else base
 }
 
+private const val OVERVIEW_MS = 10_000L
 private const val HIGHWAY_KMH = 90
 private const val ROAD_KMH = 50
 private const val HIGHWAY_ZOOM = 14.8

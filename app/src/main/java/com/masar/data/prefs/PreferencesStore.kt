@@ -76,6 +76,8 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             trafficEnabled = prefs.getBoolean(KEY_TRAFFIC, true),
             tomTomKey = prefs.getString(KEY_TOMTOM_KEY, null).orEmpty(),
             fuelType = enumOrDefault(prefs.getString(KEY_FUEL_TYPE, null), FuelType.GAZOLE),
+            keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
+            lastReport = prefs.getString(KEY_LAST_REPORT, null),
         )
     }
 
@@ -103,6 +105,8 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putBoolean(KEY_TRAFFIC, updated.trafficEnabled)
             putString(KEY_TOMTOM_KEY, updated.tomTomKey.trim())
             putString(KEY_FUEL_TYPE, updated.fuelType.name)
+            putBoolean(KEY_KEEP_SCREEN_ON, updated.keepScreenOn)
+            putString(KEY_LAST_REPORT, updated.lastReport)
         }
     }
 
@@ -225,6 +229,8 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_TRAFFIC = "traffic_enabled"
         const val KEY_TOMTOM_KEY = "tomtom_key"
         const val KEY_FUEL_TYPE = "fuel_type"
+        const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+        const val KEY_LAST_REPORT = "last_report"
         const val DEFAULT_SPEED_TOLERANCE = 5
         const val MAX_HISTORY = 8
     }
@@ -252,6 +258,10 @@ data class AppSettings(
     val tomTomKey: String = "",
     /** Carburant mis en avant et utilisé pour « Le moins cher ». */
     val fuelType: FuelType = FuelType.GAZOLE,
+    /** Écran allumé pendant le guidage (sinon : voix et notification seulement, batterie économisée). */
+    val keepScreenOn: Boolean = true,
+    /** Dernier type de signalement : le bouton « Signaler » le refait en un toucher. */
+    val lastReport: String? = null,
 )
 
 const val ZONES_LAYER = "STREET_PARKING_ZONES"

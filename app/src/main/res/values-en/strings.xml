@@ -318,4 +318,10 @@
     <string name="shortcut_fuel">Fuel</string>
     <string name="shortcut_fuel_long">Fuel stations nearby</string>
     <string name="shortcut_car_long">Find my car</string>
+    <string name="voice_command">Voice command</string>
+    <string name="voice_prompt">“cheapest fuel”, “report an accident”, “home”…</string>
+    <string name="navigation_overview">Route overview</string>
+    <string name="settings_keep_screen_on">Keep the screen on while guiding</string>
+    <string name="settings_keep_screen_on_hint">Off: the screen may turn off; voice and the notification (next maneuver, arrival) continue and the battery lasts longer.</string>
+    <string name="navigation_notification_text">%1$s · %2$s · arrival %3$s</string>
 </resources>

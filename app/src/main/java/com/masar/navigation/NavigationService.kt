@@ -57,7 +57,11 @@ class NavigationService : LifecycleService() {
         val progress = state.progress ?: return getString(R.string.navigation_notification_starting)
         val maneuver = state.route.maneuvers.getOrNull(progress.nextManeuverIndex)
         val distance = Formatters.distance(this, progress.distanceToNextManeuverMeters)
-        return "$distance · ${maneuver?.instruction.orEmpty()}"
+        val arrival = java.time.LocalTime.now().plusSeconds(
+            (progress.remainingSeconds + state.trafficDelaySeconds).toLong(),
+        )
+            .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
+        return getString(R.string.navigation_notification_text, distance, maneuver?.instruction.orEmpty(), arrival)
     }
 
     private fun notify(text: String) {
