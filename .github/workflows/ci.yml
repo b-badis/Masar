@@ -41,7 +41,7 @@ jobs:
         run: ./gradlew testDebugUnitTest
       - name: Rapports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rapports-verification
           path: |
@@ -72,13 +72,13 @@ jobs:
       - name: Vérifier la taille de l'APK
         run: ./scripts/check-apk-size.sh
       - name: APK de debug
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: masar-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 14
       - name: APK release (pour la version de test)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: masar-release-apk
           path: app/build/outputs/apk/release/*.apk
@@ -147,7 +147,7 @@ jobs:
             ./gradlew connectedDebugAndroidTest
       - name: Rapports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rapports-instrumentes
           path: app/build/reports/androidTests/
@@ -179,7 +179,7 @@ jobs:
             ./gradlew testDebugUnitTest -Pmasar.screenshots=true --tests '*ScreenshotsTest*'
       - name: Publier les captures
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: captures-ecrans
           path: app/build/screenshots/
