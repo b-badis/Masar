@@ -14,6 +14,9 @@ adb logcat -d | grep -E "AndroidRuntime|FATAL|com.masar" | tail -200 > app.txt |
 if [ -s crash.txt ] || ! adb shell pidof com.masar >/dev/null; then
   echo "::error::La version release plante à l'ouverture"
   cat crash.txt app.txt
+  adb uninstall com.masar >/dev/null 2>&1 || true
   exit 1
 fi
 echo "Version release ouverte sans plantage."
+# Désinstallée ensuite : les tests installent la version debug, de numéro plus petit.
+adb uninstall com.masar >/dev/null 2>&1 || true
