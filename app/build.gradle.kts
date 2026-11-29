@@ -145,6 +145,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.androidx.car.app)
     implementation(libs.maplibre.android)
 
     debugImplementation(libs.compose.ui.tooling)

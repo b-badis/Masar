@@ -317,4 +317,9 @@
     <string name="offline_maps_title">خرائط دون اتصال</string>
     <string name="offline_maps_hint">الخريطة نفسها دون اتصال. تُستخدم تلقائيًا في المنطقة المنزّلة. يُنصح بشبكة Wi-Fi.</string>
     <string name="offline_maps_none">قائمة الخرائط غير متاحة حاليًا.</string>
+    <string name="car_no_places">أضف المنزل أو العمل أو وجهة على الهاتف.</string>
+    <string name="car_no_route">تعذّر حساب المسار حاليًا (الموقع أو الشبكة).</string>
+    <string name="car_stop">إيقاف</string>
+    <string name="car_arrived">لقد وصلت</string>
+    <string name="car_stopped">توقف التوجيه</string>
 </resources>

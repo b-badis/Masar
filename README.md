@@ -48,13 +48,14 @@ vitesse, péages, parkings, lieux sur la route, mosquées et horaires de prière
 | O1 Tarifs des parkings (1 h, 2 h, 24 h) : base nationale des lieux de stationnement et parkings de la Ville de Paris, dans les données hors ligne | ✅ |
 | O5 Mosquées : prochaine prière à chaque mosquée — horaires saisis (heure fixe ou « +10 » après l'adhan, Joumoua) ou calculés ; lien vers son site quand OpenStreetMap le connaît | ✅ |
 | E1 Péage estimé (longueur à péage × tarif moyen : ~0,13 €/km en France, ~0,025 DT/km en Tunisie) | ✅ estimation |
+| K1 Android Auto : accueil (Maison, Travail, récents), guidage avec les modèles officiels (manœuvre, distance, arrivée), tracé dessiné sur l'écran de la voiture | ✅ (mode développeur Android Auto) |
 | L1 Fond de carte hors ligne (Île-de-France, Tunisie) : la carte elle-même sans réseau, utilisée automatiquement dans la région | ✅ |
 | N3 Carnet de trajets : totaux du mois, derniers trajets (Réglages) | ✅ |
 | L3 Widget d'écran d'accueil « Maison · Travail » avec le temps de trajet | ✅ |
 | O2 Station la moins chère sur le trajet (prix du jour et détour) | ✅ |
 | O5 Rappel de prière en route : mosquée devant, atteignable avant l'heure, ajoutée comme étape en un toucher | ✅ |
 | I1–I3 Circulation sur le trajet : accidents, bouchons, travaux, fermetures — TomTom (clé gratuite, trafic en direct, France et Tunisie) sinon Bison Futé (réseau national) et chantiers de la Ville de Paris ; résumé dans l'aperçu, bandeau et annonce vocale à 2 km puis 400 m, heure d'arrivée corrigée des bouchons | ✅ |
-| K1 Android Auto, M7 scan d'adresse | ⏳ à venir |
+| M7 scan d'adresse | ⏳ à venir |
 
 Services utilisés, tous gratuits et sans clé : carte OpenFreeMap, itinéraires Valhalla (FOSSGIS),
 recherche BAN / Recherche d'entreprises / Photon, lieux Overpass (OpenStreetMap), circulation Bison Futé et

@@ -312,4 +312,9 @@
     <string name="offline_maps_title">Cartes hors ligne</string>
     <string name="offline_maps_hint">La carte elle-même, sans réseau (parkings souterrains, Tunisie sans data). Utilisée automatiquement dans la région téléchargée. Wi-Fi conseillé.</string>
     <string name="offline_maps_none">Liste des cartes indisponible pour l\'instant.</string>
+    <string name="car_no_places">Ajoutez Maison, Travail ou une destination sur le téléphone.</string>
+    <string name="car_no_route">Itinéraire impossible pour le moment (position ou réseau).</string>
+    <string name="car_stop">Arrêter</string>
+    <string name="car_arrived">Vous êtes arrivé</string>
+    <string name="car_stopped">Guidage arrêté</string>
 </resources>

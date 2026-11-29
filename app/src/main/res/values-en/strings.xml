@@ -301,4 +301,9 @@
     <string name="offline_maps_title">Offline maps</string>
     <string name="offline_maps_hint">The map itself, without network (underground car parks, abroad). Used automatically in the downloaded region. Wi-Fi recommended.</string>
     <string name="offline_maps_none">Map list unavailable for now.</string>
+    <string name="car_no_places">Add Home, Work or a destination on the phone.</string>
+    <string name="car_no_route">No route for now (location or network).</string>
+    <string name="car_stop">Stop</string>
+    <string name="car_arrived">You have arrived</string>
+    <string name="car_stopped">Guidance stopped</string>
 </resources>
