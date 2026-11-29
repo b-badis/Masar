@@ -76,6 +76,18 @@ class CarHomeScreen(carContext: CarContext, private val container: AppContainer)
             container.navigation.start(place, route, options, muted = !container.preferences.voiceEnabled.value)
             container.startNavigationService()
             screenManager.push(CarNavigationScreen(carContext, container))
+            // Coût estimé du trajet (carburant + péage), annoncé sans rien à toucher.
+            container.routePlanner.costs(
+                listOf(route),
+                container.preferences.settings.value,
+            ).firstOrNull()?.let { cost ->
+                val money = com.masar.ui.format.Formatters.money(carContext, cost.total, cost.currency)
+                CarToast.makeText(
+                    carContext,
+                    carContext.getString(R.string.car_trip_cost, money),
+                    CarToast.LENGTH_LONG,
+                ).show()
+            }
         }
     }
 

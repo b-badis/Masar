@@ -27,6 +27,28 @@ class FavoritesWidget : AppWidgetProvider() {
         private const val PREFS = "widget"
         private const val KEY_HOME = "home_eta"
         private const val KEY_WORK = "work_eta"
+        private const val KEY_TRIP = "trip"
+        private const val TRIP_REFRESH_MS = 30_000L
+        private var lastTripUpdate = 0L
+
+        /**
+         * Pendant le guidage : « Travail · arrivée 18:42 » à la place de Maison et Travail ; null à l'arrivée.
+         * Rafraîchi au plus toutes les 30 s (batterie).
+         */
+        fun setTrip(context: Context, text: String?) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (text != null && now - lastTripUpdate < TRIP_REFRESH_MS) return
+            lastTripUpdate = if (text == null) 0L else now
+            val app = context.applicationContext
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY_TRIP, text) }
+            refresh(app)
+        }
+
+        private fun refresh(app: Context) {
+            val manager = AppWidgetManager.getInstance(app) ?: return
+            val ids = manager.getAppWidgetIds(ComponentName(app, FavoritesWidget::class.java))
+            ids.forEach { manager.updateAppWidget(it, views(app)) }
+        }
 
         /** Mémorise les temps de trajet affichés et rafraîchit les widgets posés. */
         fun update(context: Context, homeEta: String?, workEta: String?) {
@@ -35,9 +57,7 @@ class FavoritesWidget : AppWidgetProvider() {
                 putString(KEY_HOME, homeEta)
                 putString(KEY_WORK, workEta)
             }
-            val manager = AppWidgetManager.getInstance(app) ?: return
-            val ids = manager.getAppWidgetIds(ComponentName(app, FavoritesWidget::class.java))
-            ids.forEach { manager.updateAppWidget(it, views(app)) }
+            refresh(app)
         }
 
         private fun views(context: Context): RemoteViews {
@@ -48,6 +68,14 @@ class FavoritesWidget : AppWidgetProvider() {
                 setTextViewText(R.id.widget_work, label(R.string.shortcut_work, prefs.getString(KEY_WORK, null)))
                 setOnClickPendingIntent(R.id.widget_home, open(context, ACTION_GO_HOME))
                 setOnClickPendingIntent(R.id.widget_work, open(context, ACTION_GO_WORK))
+                val trip = prefs.getString(KEY_TRIP, null)
+                val tripVisible = if (trip != null) android.view.View.VISIBLE else android.view.View.GONE
+                val favoritesVisible = if (trip != null) android.view.View.GONE else android.view.View.VISIBLE
+                setViewVisibility(R.id.widget_trip, tripVisible)
+                setViewVisibility(R.id.widget_home, favoritesVisible)
+                setViewVisibility(R.id.widget_work, favoritesVisible)
+                trip?.let { setTextViewText(R.id.widget_trip, it) }
+                setOnClickPendingIntent(R.id.widget_trip, open(context, Intent.ACTION_MAIN))
             }
         }
 

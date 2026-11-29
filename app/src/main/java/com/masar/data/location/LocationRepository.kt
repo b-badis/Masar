@@ -47,6 +47,7 @@ class LocationRepository(context: Context) {
                 val wanted = pacer.intervalFor(
                     location.speed.takeIf { location.hasSpeed() },
                     location.elapsedRealtimeNanos / NANOS_PER_MS,
+                    batterySaver,
                 )
                 if (wanted != currentInterval) {
                     currentInterval = wanted
@@ -94,9 +95,12 @@ class LocationRepository(context: Context) {
                 .filter { locationManager.allProviders.contains(it) }
         }
 
-    private companion object {
-        const val DEFAULT_INTERVAL_MS = 1_000L
-        const val NANOS_PER_MS = 1_000_000L
+    companion object {
+        /** Batterie faible (réglé par l'appli) : une position toutes les 2 s au lieu de chaque seconde. */
+        @Volatile var batterySaver: Boolean = false
+
+        private const val DEFAULT_INTERVAL_MS = 1_000L
+        private const val NANOS_PER_MS = 1_000_000L
     }
 }
 
@@ -107,18 +111,20 @@ class LocationRepository(context: Context) {
 class GpsPacer(private val movingIntervalMs: Long) {
     private var stoppedSinceMs: Long? = null
 
-    fun intervalFor(speedMps: Float?, nowMs: Long): Long {
+    fun intervalFor(speedMps: Float?, nowMs: Long, saver: Boolean = false): Long {
+        val moving = if (saver) maxOf(movingIntervalMs, SAVER_INTERVAL_MS) else movingIntervalMs
         if (speedMps == null || speedMps >= STOPPED_MPS) {
             stoppedSinceMs = null
-            return movingIntervalMs
+            return moving
         }
         val since = stoppedSinceMs ?: nowMs.also { stoppedSinceMs = it }
-        return if (nowMs - since >= STOPPED_DELAY_MS) maxOf(movingIntervalMs, STOPPED_INTERVAL_MS) else movingIntervalMs
+        return if (nowMs - since >= STOPPED_DELAY_MS) maxOf(moving, STOPPED_INTERVAL_MS) else moving
     }
 
     private companion object {
         const val STOPPED_MPS = 0.8f
         const val STOPPED_DELAY_MS = 20_000L
         const val STOPPED_INTERVAL_MS = 4_000L
+        const val SAVER_INTERVAL_MS = 2_000L
     }
 }

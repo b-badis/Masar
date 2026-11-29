@@ -462,4 +462,6 @@
     <string name="tip_map_routes">Tip: touch a line on the map to choose that route.</string>
     <string name="tip_repeat">Tip: touch the arrow banner to hear the instruction again.</string>
     <string name="route_choose">Choose this route</string>
+    <string name="widget_trip">%1$s · arriving %2$s</string>
+    <string name="car_trip_cost">Estimated cost: ≈ %1$s (fuel and tolls)</string>
 </resources>

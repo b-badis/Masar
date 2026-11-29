@@ -475,4 +475,6 @@
     <string name="tip_map_routes">Astuce : touchez une ligne sur la carte pour choisir cet itinéraire.</string>
     <string name="tip_repeat">Astuce : touchez le bandeau de la flèche pour réentendre l\'instruction.</string>
     <string name="route_choose">Choisir cet itinéraire</string>
+    <string name="widget_trip">%1$s · arrivée %2$s</string>
+    <string name="car_trip_cost">Coût estimé : ≈ %1$s (carburant et péage)</string>
 </resources>

@@ -180,7 +180,12 @@ class LowEmissionZoneRepository(
                 !file.exists() ||
                     System.currentTimeMillis() - file.lastModified() > TimeUnit.DAYS.toMillis(REFRESH_DAYS)
             if (stale) download()
-            if (file.exists()) LowEmissionZoneParser.parse(file.readText()) else emptyList()
+            val text = try {
+                if (file.exists()) file.readText() else null
+            } catch (ignored: IOException) {
+                null
+            }
+            text?.let(LowEmissionZoneParser::parse).orEmpty()
         }.also { if (it.isNotEmpty()) cached = it }
     }
 

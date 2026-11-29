@@ -268,15 +268,20 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** Nuit selon le soleil à ma position (coucher → lever), ou forcée dans les réglages (FEATURES C5). */
+    /** Batterie faible : carte sombre (moins d'énergie sur écran OLED) et GPS moins fréquent. */
+    private val lowBattery = com.masar.core.common.lowBatteryFlow(container.appContext)
+        .onEach { com.masar.data.location.LocationRepository.batterySaver = it }
+
     val isNight: StateFlow<Boolean> = combine(
         userLocation.map { it?.toGeoPoint()?.rounded() }.distinctUntilChanged(),
         settings,
         minuteTicker(),
-    ) { location, s, _ ->
+        lowBattery,
+    ) { location, s, _, saver ->
         when (s.nightMode) {
             NightMode.DAY -> false
             NightMode.NIGHT -> true
-            NightMode.AUTO -> isDark(location)
+            NightMode.AUTO -> saver || isDark(location)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
@@ -613,7 +618,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private fun loadCosts(routes: List<Route>, mode: TravelMode) {
         if (mode != TravelMode.CAR || routes.isEmpty()) return
         viewModelScope.launch {
-            val costs = container.routePlanner.costs(routes, settings.value)
+            // Une erreur inattendue (réseau, données) ne doit jamais fermer l'appli : pas de coût, c'est tout.
+            val costs = runCatching { container.routePlanner.costs(routes, settings.value) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                .getOrNull() ?: return@launch
             updatePreview {
                 if (it.routes ==
                     routes
@@ -632,12 +640,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val critAir = settings.value.critAir
         if (preview.mode == TravelMode.CAR && critAir != null) {
             viewModelScope.launch {
-                val warning = com.masar.data.zfe.LowEmissionZoneCheck.check(
-                    container.lowEmissionZones.zones(),
-                    route.geometry,
-                    critAir,
-                    java.time.LocalDate.now(),
-                )
+                val warning = runCatching {
+                    com.masar.data.zfe.LowEmissionZoneCheck.check(
+                        container.lowEmissionZones.zones(),
+                        route.geometry,
+                        critAir,
+                        java.time.LocalDate.now(),
+                    )
+                }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
                 updatePreview { if (it.routes.getOrNull(it.selected) === route) it.copy(zfe = warning) else it }
             }
         }

@@ -44,9 +44,14 @@ class NavigationService : LifecycleService() {
         lifecycleScope.launch {
             engine.state.collect { state ->
                 when (state) {
-                    NavigationState.Idle -> stopSelf()
-                    is NavigationState.Arrived -> stopSelf()
-                    is NavigationState.Active -> notify(describe(state))
+                    NavigationState.Idle, is NavigationState.Arrived -> {
+                        com.masar.widget.FavoritesWidget.setTrip(this@NavigationService, null)
+                        stopSelf()
+                    }
+                    is NavigationState.Active -> {
+                        notify(describe(state))
+                        com.masar.widget.FavoritesWidget.setTrip(this@NavigationService, widgetText(state))
+                    }
                 }
             }
         }
@@ -62,6 +67,12 @@ class NavigationService : LifecycleService() {
         )
             .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
         return getString(R.string.navigation_notification_text, distance, maneuver?.instruction.orEmpty(), arrival)
+    }
+
+    /** « Travail · arrivée 18:42 » pour le widget. */
+    private fun widgetText(state: NavigationState.Active): String {
+        val remaining = (state.progress?.remainingSeconds ?: state.route.durationSeconds) + state.trafficDelaySeconds
+        return getString(R.string.widget_trip, state.destination.name, Formatters.arrivalTime(this, remaining))
     }
 
     private fun notify(text: String) {

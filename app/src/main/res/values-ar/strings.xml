@@ -486,4 +486,6 @@
     <string name="tip_map_routes">نصيحة: المس خطًا على الخريطة لاختيار هذا الطريق.</string>
     <string name="tip_repeat">نصيحة: المس شريط السهم لإعادة سماع التعليمات.</string>
     <string name="route_choose">اختيار هذا الطريق</string>
+    <string name="widget_trip">%1$s · الوصول %2$s</string>
+    <string name="car_trip_cost">التكلفة التقديرية: ≈ %1$s (وقود ورسوم)</string>
 </resources>
