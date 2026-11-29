@@ -282,6 +282,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private var countdownJob: Job? = null
     private var placesJob: Job? = null
 
+    // Déclarés avant les blocs init : leurs boucles démarrent tout de suite (Dispatchers.Main.immediate)
+    // et liraient sinon un champ pas encore créé (plantage à l'ouverture de la version release).
+    private val _arrivalParking = MutableStateFlow<RankedPoi?>(null)
+
+    /** « Parking Quai Branly à 150 m de l'arrivée · 4,80 €/h » : proposé à 800 m de la destination. */
+    val arrivalParking: StateFlow<RankedPoi?> = _arrivalParking.asStateFlow()
+    private var arrivalParkingFor: GeoPoint? = null
+
     init {
         _search.map { it.query.trim() }
             .distinctUntilChanged()
@@ -848,12 +856,6 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     // --- À l'arrivée (C) : parking proposé, photo de la place, rappel du ticket ----------------------
-
-    private val _arrivalParking = MutableStateFlow<RankedPoi?>(null)
-
-    /** « Parking Quai Branly à 150 m de l'arrivée · 4,80 €/h » : proposé à 800 m de la destination. */
-    val arrivalParking: StateFlow<RankedPoi?> = _arrivalParking.asStateFlow()
-    private var arrivalParkingFor: GeoPoint? = null
 
     private suspend fun checkArrivalParking(active: NavigationState.Active) {
         val remaining = active.progress?.remainingDistanceMeters ?: return
