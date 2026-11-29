@@ -44,12 +44,10 @@ class LiveServicesTest {
         )
         route.maneuvers.take(6).forEach { log("  · ${it.instruction} | ${it.type} | rue=${it.streetName}") }
         val attributes = routing.roadAttributes(route)
+        val limits = attributes.speedLimits.map { it.kmh }.distinct().sorted()
+        val laneCounts = attributes.lanes.map { it.lanes }.distinct().sorted()
         log(
-            "  limites=${attributes.speedLimits.size} (${attributes.speedLimits.map {
-                it.kmh
-            }.distinct().sorted()}), tunnels=${attributes.tunnels.size}, voies=${attributes.lanes.size} (${attributes.lanes.map {
-                it.lanes
-            }.distinct().sorted()})",
+            "  limites=${attributes.speedLimits.size} $limits, tunnels=${attributes.tunnels.size}, voies=${attributes.lanes.size} $laneCounts",
         )
         val lanes = routing.laneGuidance(route, RouteOptions(), emptyList())
         log("  voies conseillées sur ${lanes.size} manœuvres")
