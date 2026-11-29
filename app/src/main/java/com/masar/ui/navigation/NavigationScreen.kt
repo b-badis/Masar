@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.AltRoute
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bluetooth
@@ -239,6 +240,9 @@ data class NavigationActions(
     val onCarPhoto: () -> Unit = {},
     val onTicketReminder: (Int) -> Unit = {},
     val onPrayerStop: (Boolean) -> Unit = {},
+    /** Garé au parking proposé : la destination d'origine, à rejoindre à pied. */
+    val walkTo: com.masar.data.search.Place? = null,
+    val onWalkTo: () -> Unit = {},
 )
 
 @Composable
@@ -266,7 +270,23 @@ private fun ActiveGuidance(
     val remaining = (progress?.remainingSeconds ?: state.route.durationSeconds) + state.trafficDelaySeconds
     val distanceLeft = progress?.remainingDistanceMeters ?: state.route.distanceMeters
     val arrival = Formatters.arrivalTime(context, remaining)
-    val shareText = stringResource(R.string.share_arrival, state.destination.name, arrival)
+    val mapLink = state.destination.location.let {
+        "https://www.openstreetmap.org/?mlat=${it.latitude}&mlon=${it.longitude}#map=17/${it.latitude}/${it.longitude}"
+    }
+    val shareText = stringResource(R.string.share_arrival, state.destination.name, arrival) + "\n" + mapLink
+    // Heure partagée : si l'arrivée recule de 5 min ou plus, proposer de prévenir (un nouveau message, sans serveur).
+    var sharedArrivalEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
+    val arrivalEpoch = System.currentTimeMillis() / MS_PER_SECOND + remaining.toLong()
+    val lateBy = sharedArrivalEpoch?.let { arrivalEpoch - it }?.takeIf { it >= LATE_NOTICE_SECONDS }
+    val lateText = stringResource(R.string.share_arrival_late, arrival, state.destination.name) + "\n" + mapLink
+    // Conduite rapide (50 km/h et plus, retour sous 40) : écran allégé, seuls les boutons essentiels restent.
+    var fast by rememberSaveable { mutableStateOf(false) }
+    val speed = progress?.speedKmh ?: 0
+    if (speed >= FAST_KMH) {
+        fast = true
+    } else if (speed < FAST_KMH - FAST_HYSTERESIS_KMH) {
+        fast = false
+    }
     val prayerDuringTrip = nextPrayer?.takeIf {
         it.time.toEpochSecond() - System.currentTimeMillis() / MS_PER_SECOND <= remaining + PRAYER_MARGIN_SECONDS
     }
@@ -308,7 +328,7 @@ private fun ActiveGuidance(
                 state.lanes?.takeIf { it > 1 }?.let { lanes ->
                     InfoChip(text = pluralStringResource(R.plurals.navigation_lanes, lanes, lanes))
                 }
-                state.stop?.let { InfoChip(text = stringResource(R.string.navigation_via, it.name)) }
+                if (!fast) state.stop?.let { InfoChip(text = stringResource(R.string.navigation_via, it.name)) }
             }
         }
 
@@ -318,6 +338,21 @@ private fun ActiveGuidance(
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            lateBy?.let {
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = {
+                        sharedArrivalEpoch = arrivalEpoch
+                        actions.onShareArrival(lateText)
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Rounded.Share, contentDescription = null)
+                    Text(
+                        stringResource(R.string.share_arrival_late_button, arrival),
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
             state.notePrompt?.let {
                 NotePromptCard(it.type, actions.onNoteAnswer, Modifier.padding(horizontal = 12.dp))
             }
@@ -343,11 +378,13 @@ private fun ActiveGuidance(
                     actions.onVoice?.let { onVoice ->
                         MapRoundButton(Icons.Rounded.Mic, stringResource(R.string.voice_command), onVoice)
                     }
-                    MapRoundButton(
-                        Icons.Rounded.Route,
-                        stringResource(R.string.navigation_overview),
-                        actions.onOverview,
-                    )
+                    if (!fast) {
+                        MapRoundButton(
+                            Icons.Rounded.Route,
+                            stringResource(R.string.navigation_overview),
+                            actions.onOverview,
+                        )
+                    }
                     // Bouton « Signaler » : grand, orange, sous le pouce (FEATURES F1). Un toucher signale de nouveau
                     // le dernier type choisi (avec « Annuler ») ; un appui long ouvre la liste.
                     ReportButton(
@@ -400,6 +437,7 @@ private fun ActiveGuidance(
                 },
                 onShare = {
                     sheet = Sheet.NONE
+                    sharedArrivalEpoch = arrivalEpoch
                     actions.onShareArrival(shareText)
                 },
                 onDismiss = { sheet = Sheet.NONE },
@@ -411,6 +449,10 @@ private fun ActiveGuidance(
 }
 
 private enum class Sheet { NONE, REPORT, MORE }
+
+private const val LATE_NOTICE_SECONDS = 5 * 60L
+private const val FAST_KMH = 50
+private const val FAST_HYSTERESIS_KMH = 10
 
 /**
  * Réglage « Affichage de la vitesse » : toujours ; seulement près de la limite (10 km/h ou moins), au-dessus,
@@ -849,8 +891,24 @@ private fun ArrivalCard(state: NavigationState.Arrived, actions: NavigationActio
                 )
             }
         }
-        Button(onClick = actions.onFinish, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-            Text(stringResource(R.string.arrived_done), style = MaterialTheme.typography.titleMedium)
+        actions.walkTo?.let { place ->
+            Button(onClick = actions.onWalkTo, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.DirectionsWalk, contentDescription = null)
+                Text(
+                    stringResource(R.string.walk_to_destination, place.name),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+        if (actions.walkTo == null) {
+            Button(onClick = actions.onFinish, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(stringResource(R.string.arrived_done), style = MaterialTheme.typography.titleMedium)
+            }
+        } else {
+            androidx.compose.material3.TextButton(onClick = actions.onFinish, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.arrived_done))
+            }
         }
     }
 }

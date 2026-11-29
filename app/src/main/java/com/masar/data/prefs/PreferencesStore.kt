@@ -41,6 +41,16 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
     /** Vrai une fois les préférences lues (évite d'afficher un état par défaut trompeur au démarrage). */
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
+    private val _favorites = MutableStateFlow<List<Place>>(emptyList())
+
+    /** Lieux favoris en plus de Maison et Travail (école, famille, mosquée habituelle…). */
+    val favorites: StateFlow<List<Place>> = _favorites.asStateFlow()
+
+    suspend fun setFavorites(places: List<Place>) {
+        _favorites.value = places.distinctBy { it.location }.take(MAX_FAVORITES)
+        write { putString(KEY_FAVORITES, json.encodeToString(ListSerializer(Place.serializer()), _favorites.value)) }
+    }
+
     private val _history = MutableStateFlow<List<Place>>(emptyList())
     val history: StateFlow<List<Place>> = _history.asStateFlow()
 
@@ -86,7 +96,17 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             vehicleHeightM = prefs.getFloat(KEY_VEHICLE_HEIGHT, 0f).takeIf { it > 0f }?.toDouble(),
             hapticsEnabled = prefs.getBoolean(KEY_HAPTICS, true),
             onboardingDone = prefs.getBoolean(KEY_ONBOARDING, false),
+            critAir = prefs.getString(KEY_CRITAIR, null)?.let { v ->
+                com.masar.data.zfe.CritAir.entries.firstOrNull {
+                    it.name ==
+                        v
+                }
+            },
+            departureAlertMinutes = prefs.getInt(KEY_DEPARTURE_ALERT, -1).takeIf { it >= 0 },
         )
+        _favorites.value = prefs.getString(KEY_FAVORITES, null)?.let {
+            runCatching { json.decodeFromString(ListSerializer(Place.serializer()), it) }.getOrNull()
+        }.orEmpty()
         _loaded.value = true
     }
 
@@ -119,6 +139,8 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putFloat(KEY_VEHICLE_HEIGHT, updated.vehicleHeightM?.toFloat() ?: 0f)
             putBoolean(KEY_HAPTICS, updated.hapticsEnabled)
             putBoolean(KEY_ONBOARDING, updated.onboardingDone)
+            putString(KEY_CRITAIR, updated.critAir?.name)
+            putInt(KEY_DEPARTURE_ALERT, updated.departureAlertMinutes ?: -1)
         }
     }
 
@@ -230,6 +252,10 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_HOME = "home"
         const val KEY_WORK = "work"
         const val KEY_HISTORY = "history"
+        const val KEY_FAVORITES = "favorites"
+        const val KEY_CRITAIR = "crit_air"
+        const val KEY_DEPARTURE_ALERT = "departure_alert_minutes"
+        const val MAX_FAVORITES = 12
         const val MAX_HISTORY_RESTORE = 50
         const val KEY_VOICE = "voice"
         const val KEY_PARKED_CAR = "parked_car"
@@ -290,6 +316,10 @@ data class AppSettings(
     val hapticsEnabled: Boolean = true,
     /** Accueil des premiers pas déjà vu. */
     val onboardingDone: Boolean = false,
+    /** Vignette Crit'Air (null : non renseignée, pas d'avertissement ZFE). */
+    val critAir: com.masar.data.zfe.CritAir? = null,
+    /** Heure de départ habituelle vers le travail, en minutes depuis minuit (null : pas d'alerte de départ). */
+    val departureAlertMinutes: Int? = null,
 )
 
 const val ZONES_LAYER = "STREET_PARKING_ZONES"

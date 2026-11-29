@@ -122,6 +122,11 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Alerte de départ vers le travail (jours de semaine). -->
+        <receiver
+            android:name=".data.trips.DepartureAlertReceiver"
+            android:exported="false" />
+
         <!-- Rappel de fin de ticket de stationnement. -->
         <receiver
             android:name=".data.parking.TicketReminderReceiver"

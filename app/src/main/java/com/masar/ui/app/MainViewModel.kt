@@ -66,7 +66,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Ce que l'utilisateur cherche : une destination, ou l'adresse de la maison / du travail. */
-enum class SearchTarget { DESTINATION, HOME, WORK }
+enum class SearchTarget { DESTINATION, HOME, WORK, FAVORITE }
 
 /** Où chercher des lieux (FEATURES O2, O3, A6). */
 enum class PlacesMode { AROUND_ME, ALONG_ROUTE, AROUND_DESTINATION }
@@ -97,6 +97,8 @@ sealed interface Screen {
         val traffic: TrafficReport? = null,
         /** Péage estimé de l'itinéraire choisi (FEATURES E1). */
         val toll: com.masar.data.routing.TollEstimate? = null,
+        /** Le trajet traverse une ZFE interdite à ma vignette Crit'Air. */
+        val zfe: com.masar.data.zfe.ZfeWarning? = null,
     ) : Screen
 
     data object Navigation : Screen
@@ -327,7 +329,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val place = when (target) {
             SearchTarget.HOME -> home.value
             SearchTarget.WORK -> work.value
-            SearchTarget.DESTINATION -> null
+            SearchTarget.DESTINATION, SearchTarget.FAVORITE -> null
         }
         if (place == null) openSearch(target) else showPreview(place)
     }
@@ -430,9 +432,21 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 SearchTarget.HOME -> prefs.setHome(place.copy(kind = PlaceKind.FAVORITE))
                 SearchTarget.WORK -> prefs.setWork(place.copy(kind = PlaceKind.FAVORITE))
                 SearchTarget.DESTINATION -> prefs.addToHistory(place.copy(kind = PlaceKind.HISTORY))
+                SearchTarget.FAVORITE -> prefs.setFavorites(
+                    prefs.favorites.value + place.copy(kind = PlaceKind.FAVORITE),
+                )
             }
         }
         if (target == SearchTarget.DESTINATION) showPreview(place) else _screen.value = Screen.Home
+    }
+
+    /** Lieux favoris en plus de Maison et Travail. */
+    val favorites: StateFlow<List<Place>> = prefs.favorites
+
+    fun goToFavorite(place: Place) = showPreview(place)
+
+    fun removeFavorite(place: Place) {
+        viewModelScope.launch { prefs.setFavorites(prefs.favorites.value - place) }
     }
 
     fun removeFromHistory(place: Place) {
@@ -537,7 +551,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun selectRoute(index: Int) {
         cancelCountdown()
-        updatePreview { it.copy(selected = index, traffic = null, toll = null) }
+        updatePreview { it.copy(selected = index, traffic = null, toll = null, zfe = null) }
         loadPreviewTraffic()
     }
 
@@ -546,6 +560,18 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private fun loadPreviewTraffic() {
         val preview = _screen.value as? Screen.Preview ?: return
         val route = preview.routes.getOrNull(preview.selected) ?: return
+        val critAir = settings.value.critAir
+        if (preview.mode == TravelMode.CAR && critAir != null) {
+            viewModelScope.launch {
+                val warning = com.masar.data.zfe.LowEmissionZoneCheck.check(
+                    container.lowEmissionZones.zones(),
+                    route.geometry,
+                    critAir,
+                    java.time.LocalDate.now(),
+                )
+                updatePreview { if (it.routes.getOrNull(it.selected) === route) it.copy(zfe = warning) else it }
+            }
+        }
         if (preview.mode != TravelMode.CAR || !settings.value.trafficEnabled) return
         trafficJob?.cancel()
         if (route.hasTolls) {
@@ -887,10 +913,16 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         if (engine.state.value is NavigationState.Active) _arrivalParking.value = best
     }
 
+    private val _walkAfterParking = MutableStateFlow<Place?>(null)
+
+    /** Garé au parking proposé : la vraie destination, à rejoindre à pied (fin du trajet à pied). */
+    val walkAfterParking: StateFlow<Place?> = _walkAfterParking.asStateFlow()
+
     fun answerArrivalParking(accept: Boolean) {
         val parking = _arrivalParking.value ?: return
         _arrivalParking.value = null
         if (accept) {
+            _walkAfterParking.value = (engine.state.value as? NavigationState.Active)?.destination
             val poi = parking.poi
             engine.changeDestination(Place.of(poi.name ?: poi.brand ?: "Parking", "", poi.location, PlaceKind.POI))
         }
@@ -1057,7 +1089,16 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun finishArrival() {
         engine.dismissArrival()
+        _walkAfterParking.value = null
         _screen.value = Screen.Home
+    }
+
+    /** Depuis le parking : itinéraire à pied jusqu'à la destination d'origine. */
+    fun walkToDestination() {
+        val destination = _walkAfterParking.value ?: return
+        engine.dismissArrival()
+        _walkAfterParking.value = null
+        showPreview(destination, mode = TravelMode.WALK, suggestParkings = false, autoStart = false)
     }
 
     fun toggleVoice() {
@@ -1085,7 +1126,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
+            val before = settings.value.departureAlertMinutes
             prefs.updateSettings(transform)
+            if (settings.value.departureAlertMinutes != before) {
+                com.masar.data.trips.DepartureAlert.schedule(container.appContext, settings.value.departureAlertMinutes)
+            }
             refreshAppointment()
         }
     }
@@ -1150,6 +1195,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             mosques = container.mosqueTimes.schedules.value,
             trips = container.trips.trips.value,
             beacons = container.beacons.beacons.value,
+            favorites = prefs.favorites.value,
         )
     }
 
@@ -1169,6 +1215,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             data.work?.let { prefs.setWork(it) }
             data.parkedCar?.let { prefs.setParkedCar(it) }
             prefs.restoreHistory(data.history)
+            if (data.favorites.isNotEmpty()) prefs.setFavorites(data.favorites)
             prefs.setRouteOptions(
                 routeOptions.value.copy(
                     avoidTolls = data.avoidTolls,

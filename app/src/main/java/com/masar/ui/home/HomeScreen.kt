@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Event
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -63,6 +65,8 @@ data class HomeCards(
     val workEta: String? = null,
     /** « Travail · 22 min » : là où je vais d'habitude à cette heure-ci. */
     val suggestion: String? = null,
+    /** Lieux favoris (école, famille…) : un toucher pour y aller, appui long pour les retirer. */
+    val favorites: List<com.masar.data.search.Place> = emptyList(),
 )
 
 /** Actions de l'accueil (hors raccourcis de l'en-tête). */
@@ -80,6 +84,9 @@ data class HomeActions(
     val onSuggestion: () -> Unit = {},
     val onDismissSuggestion: () -> Unit = {},
     val onVoice: (() -> Unit)? = null,
+    val onFavorite: (com.masar.data.search.Place) -> Unit = {},
+    val onRemoveFavorite: (com.masar.data.search.Place) -> Unit = {},
+    val onAddFavorite: () -> Unit = {},
 )
 
 /**
@@ -123,6 +130,15 @@ fun HomeScreen(
                         onLongClick = actions.onForgetCar,
                     )
                 }
+                cards.favorites.forEach { place ->
+                    ShortcutChip(
+                        place.name,
+                        Icons.Rounded.Star,
+                        onClick = { actions.onFavorite(place) },
+                        onLongClick = { actions.onRemoveFavorite(place) },
+                    )
+                }
+                ShortcutChip(stringResource(R.string.add_favorite), Icons.Rounded.Add, onClick = actions.onAddFavorite)
                 ShortcutChip(stringResource(R.string.around_me), Icons.Rounded.Explore, onClick = actions.onAroundMe)
                 ShortcutChip(stringResource(R.string.layers_title), Icons.Rounded.Layers, onClick = actions.onLayers)
             },

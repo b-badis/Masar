@@ -94,6 +94,7 @@ fun SearchScreen(
                         SearchTarget.DESTINATION -> R.string.search_hint
                         SearchTarget.HOME -> R.string.set_home_title
                         SearchTarget.WORK -> R.string.set_work_title
+                        SearchTarget.FAVORITE -> R.string.add_favorite_title
                     },
                 ),
                 style = MaterialTheme.typography.titleLarge,

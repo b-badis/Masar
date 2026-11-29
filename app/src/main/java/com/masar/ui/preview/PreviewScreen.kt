@@ -22,10 +22,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.DirectionsBoat
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Toll
 import androidx.compose.material3.AssistChip
@@ -42,6 +45,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -131,6 +137,7 @@ fun PreviewScreen(
                     else -> RoutesBlock(state, onSelectRoute, onStart)
                 }
                 carPhoto?.let { CarPhoto(it, carPhotoVersion) }
+                state.zfe?.let { ZfeLine(it) }
                 state.toll?.let { TollLine(it) }
                 state.traffic?.takeIf { it.incidents.isNotEmpty() }?.let { TrafficSummary(it) }
                 if (state.streetParking != null || state.nearbyParkings.isNotEmpty()) {
@@ -233,6 +240,10 @@ private fun RoutesBlock(state: Screen.Preview, onSelectRoute: (Int) -> Unit, onS
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 4.dp),
         )
+    }
+    if (state.mode == TravelMode.CAR) {
+        val delay = state.traffic?.incidents?.sumOf { it.incident.delaySeconds ?: 0 } ?: 0
+        TimePlanner(selected.durationSeconds + delay)
     }
     if (state.routes.size > 1) {
         Row(
@@ -392,6 +403,95 @@ private fun CarPhoto(file: java.io.File, version: Int) {
 }
 
 private const val PHOTO_MAX_PX = 1_080
+
+/** « Zone à faibles émissions : interdite à votre Crit'Air 4 · Mo-Fr 08:00-20:00 ». */
+@Composable
+private fun ZfeLine(warning: com.masar.data.zfe.ZfeWarning) {
+    val zone = warning.zone
+    val vehicle = if (warning.vehicle == com.masar.data.zfe.CritAir.UNCLASSIFIED) {
+        stringResource(R.string.critair_unclassified)
+    } else {
+        stringResource(R.string.critair_n, warning.vehicle.rank)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        IconBadge(
+            Icons.Rounded.Block,
+            size = 36.dp,
+            container = MaterialTheme.colorScheme.errorContainer,
+            content = MaterialTheme.colorScheme.onErrorContainer,
+        )
+        Column {
+            Text(
+                stringResource(
+                    if (warning.destinationInside) R.string.zfe_destination_inside else R.string.zfe_crossed,
+                    vehicle,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+            val hours = zone.hours?.takeUnless { zone.isAllDay }
+            Text(
+                listOfNotNull(zone.name, hours ?: stringResource(R.string.zfe_all_day)).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * « Partir à… » / « Arriver à… » : heure d'arrivée pour un départ choisi, ou heure de départ pour arriver à
+ * l'heure (durée de l'itinéraire choisi, retard des bouchons actuels compris).
+ */
+@Composable
+private fun TimePlanner(durationSeconds: Double) {
+    val context = LocalContext.current
+    var plan by rememberSaveable { mutableStateOf<Pair<Boolean, Int>?>(null) }
+    fun pick(arriveBy: Boolean) {
+        val now = java.time.LocalTime.now()
+        android.app.TimePickerDialog(
+            context,
+            { _, hour, minute -> plan = arriveBy to (hour * MINUTES_PER_HOUR + minute) },
+            now.hour,
+            now.minute,
+            android.text.format.DateFormat.is24HourFormat(context),
+        ).show()
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.AssistChip(
+            onClick = { pick(arriveBy = false) },
+            label = { Text(stringResource(R.string.plan_depart_at)) },
+            leadingIcon = { Icon(Icons.Rounded.Schedule, contentDescription = null) },
+        )
+        androidx.compose.material3.AssistChip(
+            onClick = { pick(arriveBy = true) },
+            label = { Text(stringResource(R.string.plan_arrive_by)) },
+            leadingIcon = { Icon(Icons.Rounded.Flag, contentDescription = null) },
+        )
+    }
+    plan?.let { (arriveBy, minutes) ->
+        val chosen = java.time.LocalTime.of(minutes / MINUTES_PER_HOUR, minutes % MINUTES_PER_HOUR)
+        val other = TripTimes.other(chosen, durationSeconds, arriveBy)
+        val format = java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+        Text(
+            stringResource(
+                if (arriveBy) R.string.plan_result_arrive else R.string.plan_result_depart,
+                chosen.format(format),
+                other.format(format),
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+/** Calcul pur (testé) : départ ↔ arrivée pour une durée donnée. */
+internal object TripTimes {
+    fun other(chosen: java.time.LocalTime, durationSeconds: Double, arriveBy: Boolean): java.time.LocalTime =
+        if (arriveBy) chosen.minusSeconds(durationSeconds.toLong()) else chosen.plusSeconds(durationSeconds.toLong())
+}
+
+private const val MINUTES_PER_HOUR = 60
 
 /** « Péage ≈ 7 € (estimation, 56 km à péage) ». */
 @Composable

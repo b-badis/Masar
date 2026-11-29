@@ -25,6 +25,7 @@ data class Backup(
     val mosques: List<MosqueSchedule> = emptyList(),
     val trips: List<TripRecord> = emptyList(),
     val beacons: List<BeaconRecord> = emptyList(),
+    val favorites: List<Place> = emptyList(),
 ) {
     fun encode(): String = json.encodeToString(serializer(), this)
 

@@ -38,6 +38,10 @@ class MasarApplication : Application() {
         container = AppContainer(this)
         applicationScope.launch {
             container.preferences.load()
+            com.masar.data.trips.DepartureAlert.schedule(
+                this@MasarApplication,
+                container.preferences.settings.value.departureAlertMinutes,
+            )
             container.notes.load()
             container.beacons.load()
             container.mosqueTimes.load()

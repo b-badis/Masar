@@ -94,6 +94,8 @@ private const val MINUTES_PER_HOUR = 60
 fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLanguage) -> Unit = {}) {
     val context = LocalContext.current
     val screen by viewModel.screen.collectAsStateWithLifecycle()
+    val walkAfterParking by viewModel.walkAfterParking.collectAsStateWithLifecycle()
+    val favorites by viewModel.favorites.collectAsStateWithLifecycle()
     val hasPermission by viewModel.locationPermission.collectAsStateWithLifecycle()
     val userLocation by viewModel.userLocation.collectAsStateWithLifecycle()
     val navigation by viewModel.navigationState.collectAsStateWithLifecycle()
@@ -345,6 +347,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     )
                 },
                 cards = HomeCards(
+                    favorites = favorites,
                     suggestion = launchSuggestion?.let { (place, eta) ->
                         listOfNotNull(
                             when (place) {
@@ -378,6 +381,9 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     clipboardAddress = clipboardAddress?.takeIf { it != dismissedClipboard },
                 ),
                 actions = HomeActions(
+                    onFavorite = viewModel::goToFavorite,
+                    onRemoveFavorite = viewModel::removeFavorite,
+                    onAddFavorite = { viewModel.openSearch(SearchTarget.FAVORITE) },
                     onPrayer = viewModel::openPrayer,
                     onAppointment = { appointment?.let(viewModel::goToAppointment) },
                     onCar = viewModel::goToCar,
@@ -468,6 +474,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     onChooseRoute = viewModel::chooseRoute,
                     onOverview = viewModel::showOverview,
                     onArrivalParking = viewModel::answerArrivalParking,
+                    walkTo = walkAfterParking,
+                    onWalkTo = viewModel::walkToDestination,
                     onCarPhoto = { runCatching { carPhotoLauncher.launch(viewModel.carPhoto.captureUri()) } },
                     onTicketReminder = viewModel::remindTicket,
                     onVoice = startVoice,
@@ -551,6 +559,37 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
             )
         }
         LaunchedEffect(screen::class) { if (screen is Screen.Settings) viewModel.refreshPackCatalog() }
+
+        // L'appli s'est fermée sur une erreur la dernière fois : proposer d'envoyer le rapport.
+        var crashReport by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(Unit) {
+            crashReport =
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CrashLog.pending(context) }
+        }
+        crashReport?.let { report ->
+            val dismiss = {
+                crashReport = null
+                CrashLog.dismissPending(context)
+            }
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = dismiss,
+                title = { androidx.compose.material3.Text(stringResource(R.string.crash_report_title)) },
+                text = { androidx.compose.material3.Text(stringResource(R.string.crash_report_text)) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        share(
+                            crashHeader() + report,
+                        )
+                        dismiss()
+                    }) { androidx.compose.material3.Text(stringResource(R.string.crash_report_send)) }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = dismiss) {
+                        androidx.compose.material3.Text(stringResource(R.string.crash_report_ignore))
+                    }
+                },
+            )
+        }
 
         // Premiers pas, une seule fois (et jamais en plein guidage).
         if (settingsLoaded && !settings.onboardingDone && screen is Screen.Home) {
@@ -657,3 +696,7 @@ private class PickPostalAddress : androidx.activity.result.contract.ActivityResu
     override fun parseResult(resultCode: Int, intent: Intent?): android.net.Uri? =
         intent?.data.takeIf { resultCode == android.app.Activity.RESULT_OK }
 }
+
+/** En-tête du rapport de plantage : version de Masar et d'Android, rien de personnel. */
+private fun crashHeader() =
+    "Masar ${com.masar.BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.RELEASE}\n\n"

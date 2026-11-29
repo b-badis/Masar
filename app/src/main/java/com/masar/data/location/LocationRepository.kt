@@ -38,18 +38,43 @@ class LocationRepository(context: Context) {
             close()
             return@callbackFlow
         }
-        val listener = LocationListener { location -> trySend(location) }
+        val pacer = GpsPacer(intervalMillis)
+        var currentInterval = intervalMillis
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                trySend(location)
+                // À l'arrêt (feu, bouchon, parking) : position moins fréquente, le GPS consomme moins.
+                val wanted = pacer.intervalFor(
+                    location.speed.takeIf { location.hasSpeed() },
+                    location.elapsedRealtimeNanos / NANOS_PER_MS,
+                )
+                if (wanted != currentInterval) {
+                    currentInterval = wanted
+                    locationManager.removeUpdates(this)
+                    subscribe(locationManager, wanted, this)
+                }
+            }
+        }
         // Première position immédiate : la plus récente connue, tous fournisseurs confondus.
         locationManager.getProviders(true)
             .mapNotNull { runCatching { locationManager.getLastKnownLocation(it) }.getOrNull() }
             .maxByOrNull { it.elapsedRealtimeNanos }
             ?.let { trySend(it) }
+        subscribe(locationManager, intervalMillis, listener)
+        awaitClose { locationManager.removeUpdates(listener) }
+    }
+
+    private fun subscribe(locationManager: LocationManager, interval: Long, listener: LocationListener) {
+        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_FINE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         providers(locationManager).forEach { provider ->
             runCatching {
-                locationManager.requestLocationUpdates(provider, intervalMillis, 0f, listener, Looper.getMainLooper())
+                locationManager.requestLocationUpdates(provider, interval, 0f, listener, Looper.getMainLooper())
             }
         }
-        awaitClose { locationManager.removeUpdates(listener) }
     }
 
     /** La localisation est-elle activée dans les réglages du téléphone ? */
@@ -71,5 +96,29 @@ class LocationRepository(context: Context) {
 
     private companion object {
         const val DEFAULT_INTERVAL_MS = 1_000L
+        const val NANOS_PER_MS = 1_000_000L
+    }
+}
+
+/**
+ * Rythme du GPS : normal en roulant ; espacé après 20 s à l'arrêt ; normal dès que l'on repart.
+ * Logique pure, testée unitairement.
+ */
+class GpsPacer(private val movingIntervalMs: Long) {
+    private var stoppedSinceMs: Long? = null
+
+    fun intervalFor(speedMps: Float?, nowMs: Long): Long {
+        if (speedMps == null || speedMps >= STOPPED_MPS) {
+            stoppedSinceMs = null
+            return movingIntervalMs
+        }
+        val since = stoppedSinceMs ?: nowMs.also { stoppedSinceMs = it }
+        return if (nowMs - since >= STOPPED_DELAY_MS) maxOf(movingIntervalMs, STOPPED_INTERVAL_MS) else movingIntervalMs
+    }
+
+    private companion object {
+        const val STOPPED_MPS = 0.8f
+        const val STOPPED_DELAY_MS = 20_000L
+        const val STOPPED_INTERVAL_MS = 4_000L
     }
 }

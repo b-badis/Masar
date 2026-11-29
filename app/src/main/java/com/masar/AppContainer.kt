@@ -36,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
  * Point unique de création des dépendances (injection manuelle, sans bibliothèque : appli plus légère).
  * Ne contient que des objets liés à l'application, jamais à un écran.
  */
+/** Les services rarement utilisés au lancement sont créés à la demande (by lazy) : ouverture plus rapide. */
 @Suppress("InjectDispatcher") // Racine de composition : c'est ici que les dispatchers sont choisis.
 class AppContainer(context: Context) {
 
@@ -51,9 +52,9 @@ class AppContainer(context: Context) {
     val offlinePacks = OfflinePacksRepository(appContext, httpClient, io)
     val basemaps = com.masar.data.offline.BasemapRepository(appContext, httpClient, io)
     val places = PlacesRepository(httpClient, offlinePack = { point -> offlinePacks.packFor(point) })
-    val calendar = CalendarRepository(appContext, io)
-    val contacts = ContactAddressReader(appContext, io)
-    val shortLinks = ShortLinkResolver(httpClient, io)
+    val calendar by lazy { CalendarRepository(appContext, io) }
+    val contacts by lazy { ContactAddressReader(appContext, io) }
+    val shortLinks by lazy { ShortLinkResolver(httpClient, io) }
     val beacons = BeaconStore(appContext, io)
     val mosqueTimes = MosqueTimesStore(appContext, io)
     val trips = TripLogStore(appContext, io)
@@ -73,8 +74,9 @@ class AppContainer(context: Context) {
         language = { InstructionLanguage.valhallaCode() },
     )
 
-    val fuelPrices = FuelPriceRepository(httpClient)
-    val parisParkingPrices = com.masar.data.parking.ParisParkingPrices(httpClient)
+    val fuelPrices by lazy { FuelPriceRepository(httpClient) }
+    val lowEmissionZones by lazy { com.masar.data.zfe.LowEmissionZoneRepository(appContext, httpClient, io) }
+    val parisParkingPrices by lazy { com.masar.data.parking.ParisParkingPrices(httpClient) }
 
     val traffic = TrafficRepository(
         client = httpClient,

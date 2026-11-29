@@ -1,9 +1,13 @@
 name: CI
 
+# Minutes GitHub Actions limitées (2 000/mois) : les contrôles longs (Android 14, captures) ne tournent
+# que sur demande (« Run workflow »), et une modification de la documentation seule ne lance rien.
 on:
   push:
     branches: ["**"]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 concurrency:
@@ -87,6 +91,8 @@ jobs:
   instrumented:
     name: Tests sur émulateur (interface + fuites mémoire)
     needs: [verify, build]
+    # Pas pour les propositions de mise à jour (Dependabot) : l'émulateur coûte ~15 min.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -153,9 +159,64 @@ jobs:
           path: app/build/reports/androidTests/
           retention-days: 14
 
+  smoke-android14:
+    name: Ouverture de la version release sur Android 14
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Libérer de l'espace disque (image système + AVD)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
+          sudo docker image prune --all --force || true
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Cache de l'émulateur
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-x86_64-default-v1
+      - name: Préparer l'émulateur (première fois)
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          force-avd-creation: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Instantané de l'émulateur créé."
+      - name: Récupérer l'APK release
+        uses: actions/download-artifact@v4
+        with:
+          name: masar-release-apk
+          path: release-apk
+      - name: Ouvrir la version release
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          force-avd-creation: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: ./scripts/smoke-release.sh
+
   screenshots:
     name: Captures des écrans (clair, sombre, arabe)
     needs: verify
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true

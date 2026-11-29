@@ -12,17 +12,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalGasStation
@@ -53,6 +56,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.masar.BuildConfig
@@ -210,6 +214,32 @@ fun SettingsScreen(
             }) { v -> onUpdate { it.copy(vehicleHeightM = v) } }
             Text(
                 stringResource(R.string.settings_vehicle_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Label(Icons.Rounded.Eco, stringResource(R.string.settings_critair))
+            ChoiceRow(CRIT_AIR_OPTIONS, settings.critAir, label = { c ->
+                when (c) {
+                    null -> stringResource(R.string.settings_critair_none)
+                    com.masar.data.zfe.CritAir.UNCLASSIFIED -> stringResource(R.string.critair_unclassified)
+                    else -> c.rank.toString()
+                }
+            }) { v -> onUpdate { it.copy(critAir = v) } }
+            Text(
+                stringResource(R.string.settings_critair_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Label(Icons.Rounded.Alarm, stringResource(R.string.settings_departure_alert))
+            ChoiceRow(DEPARTURE_TIMES, settings.departureAlertMinutes, label = { m ->
+                if (m == null) {
+                    stringResource(R.string.settings_departure_off)
+                } else {
+                    String.format(java.util.Locale.ROOT, "%d:%02d", m / MINUTES_PER_HOUR, m % MINUTES_PER_HOUR)
+                }
+            }) { v -> onUpdate { it.copy(departureAlertMinutes = v) } }
+            Text(
+                stringResource(R.string.settings_departure_alert_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -388,9 +418,16 @@ private fun Label(icon: ImageVector, text: String, modifier: Modifier = Modifier
 
 @Composable
 private fun SwitchRow(icon: ImageVector, label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+    // Toute la ligne est l'interrupteur : plus facile à toucher, et TalkBack lit « Vibrations, activé ».
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+    ) {
         Label(icon, label, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -447,3 +484,8 @@ private fun AsrMadhab.label(): Int = when (this) {
 
 /** Hauteurs proposées : voiture ordinaire, puis utilitaires et camping-cars. */
 private val VEHICLE_HEIGHTS = listOf(null, 2.0, 2.2, 2.5, 3.0)
+private val CRIT_AIR_OPTIONS: List<com.masar.data.zfe.CritAir?> = listOf(null) + com.masar.data.zfe.CritAir.entries
+private const val MINUTES_PER_HOUR = 60
+
+/** Heures de départ proposées pour l'alerte (6 h 30 à 9 h), en minutes depuis minuit. */
+private val DEPARTURE_TIMES: List<Int?> = listOf(null, 390, 420, 450, 480, 510, 540)

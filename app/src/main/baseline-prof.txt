@@ -1,0 +1,4 @@
+# Profil de démarrage : le code de Masar est précompilé à l'installation (ouverture plus rapide,
+# surtout sur les téléphones d'entrée de gamme). Les bibliothèques Compose fournissent le leur.
+HSPLcom/masar/**->**(**)**
+Lcom/masar/**;

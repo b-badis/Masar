@@ -68,14 +68,47 @@ class ScreenshotsTest {
     fun onlyWhenRequested() = assumeTrue(System.getProperty("masar.screenshots") == "true")
 
     /** [dark] : thème sombre ; [arabic] : textes arabes, écran de droite à gauche. */
-    private fun capture(name: String, dark: Boolean = false, arabic: Boolean = false, content: @Composable () -> Unit) {
+    private fun capture(
+        name: String,
+        dark: Boolean = false,
+        arabic: Boolean = false,
+        fontScale: Float = 1f,
+        content: @Composable () -> Unit,
+    ) {
         if (arabic) org.robolectric.RuntimeEnvironment.setQualifiers("+ar")
         compose.setContent {
-            MasarTheme(darkTheme = dark) {
-                Box(Modifier.fillMaxSize().background(if (dark) Color(0xFF1B2230) else Color(0xFFE9E4DA))) { content() }
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides
+                    androidx.compose.ui.unit.Density(density.density, fontScale),
+            ) {
+                MasarTheme(darkTheme = dark) {
+                    Box(Modifier.fillMaxSize().background(if (dark) Color(0xFF1B2230) else Color(0xFFE9E4DA))) {
+                        content()
+                    }
+                }
             }
         }
+        assertEverythingTouchableIsLabelled(name)
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    /** Accessibilité (TalkBack) : tout élément touchable a un texte ou une description. */
+    private fun assertEverythingTouchableIsLabelled(screen: String) {
+        val unlabelled = compose.onAllNodes(
+            androidx.compose.ui.test.hasClickAction(),
+        ).fetchSemanticsNodes().filter { node ->
+            val config = node.config
+            listOf(
+                androidx.compose.ui.semantics.SemanticsProperties.ContentDescription,
+                androidx.compose.ui.semantics.SemanticsProperties.Text,
+                androidx.compose.ui.semantics.SemanticsProperties.EditableText,
+            ).none { config.contains(it) }
+        }
+        org.junit.Assert.assertTrue(
+            "$screen : éléments touchables sans libellé : " + unlabelled.joinToString { "${it.boundsInRoot}" },
+            unlabelled.isEmpty(),
+        )
     }
 
     private val destination = Place.of(
@@ -352,6 +385,15 @@ class ScreenshotsTest {
             onBack = noop,
         )
     }
+
+    @Test
+    fun homeLargeText() = capture("31-accueil-grand-texte", fontScale = 1.5f) { HomeContent() }
+
+    @Test
+    fun navigationLargeText() = capture("34-guidage-grand-texte", fontScale = 1.5f) { NavigationContent() }
+
+    @Test
+    fun settingsLargeText() = capture("36-reglages-grand-texte", fontScale = 1.5f) { SettingsContent() }
 
     @Test
     fun homeDark() = capture("11-accueil-sombre", dark = true) { HomeContent() }
