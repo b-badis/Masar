@@ -46,8 +46,12 @@ class OfflinePacksRepository(
     context: Context,
     client: OkHttpClient,
     private val io: CoroutineDispatcher,
-    private val baseUrl: HttpUrl = "https://github.com/b-badis/Masar/releases/download/data/".toHttpUrl(),
+    /** Dépôt public « masar-data » d'abord ; l'ancien emplacement en secours. */
+    private val baseUrls: List<HttpUrl> = DEFAULT_BASE_URLS,
 ) {
+    /** Adresse qui a servi le dernier catalogue : les packs sont téléchargés au même endroit. */
+    @Volatile private var baseUrl: HttpUrl = baseUrls.first()
+
     private val appContext = context.applicationContext
     private val dir = File(appContext.filesDir, DIR_NAME)
     private val json = Json { ignoreUnknownKeys = true }
@@ -78,19 +82,39 @@ class OfflinePacksRepository(
     }
 
     suspend fun refreshCatalog(): Outcome<List<PackInfo>> = withContext(io) {
-        try {
-            val url = baseUrl.resolve(CATALOG_FILE) ?: return@withContext Outcome.Failure(AppError.InvalidData)
-            downloadClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                if (!response.isSuccessful) return@withContext Outcome.Failure(AppError.Service(response.code))
-                val packs = json.decodeFromString(PackCatalog.serializer(), response.body?.string().orEmpty()).packs
-                _catalog.value = packs
-                Outcome.Success(packs)
+        var failure: Outcome.Failure = Outcome.Failure(AppError.Network)
+        for (base in baseUrls) {
+            when (val result = fetchCatalog(base)) {
+                is Outcome.Success -> {
+                    baseUrl = base
+                    _catalog.value = result.value
+                    return@withContext result
+                }
+                is Outcome.Failure -> failure = result
             }
-        } catch (ignored: IOException) {
-            Outcome.Failure(AppError.Network)
-        } catch (ignored: SerializationException) {
-            Outcome.Failure(AppError.InvalidData)
         }
+        failure
+    }
+
+    private fun fetchCatalog(base: HttpUrl): Outcome<List<PackInfo>> = try {
+        val url = base.resolve(CATALOG_FILE)
+        if (url == null) {
+            Outcome.Failure(AppError.InvalidData)
+        } else {
+            downloadClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (!response.isSuccessful) {
+                    Outcome.Failure(AppError.Service(response.code))
+                } else {
+                    Outcome.Success(
+                        json.decodeFromString(PackCatalog.serializer(), response.body?.string().orEmpty()).packs,
+                    )
+                }
+            }
+        }
+    } catch (ignored: IOException) {
+        Outcome.Failure(AppError.Network)
+    } catch (ignored: SerializationException) {
+        Outcome.Failure(AppError.InvalidData)
     }
 
     /** Télécharge (ou met à jour) un pack, vérifie qu'il se lit, puis le remplace de façon atomique. */
@@ -198,6 +222,10 @@ class OfflinePacksRepository(
         const val META_SUFFIX = ".info.json"
         const val CATALOG_FILE = "packs.json"
         const val DOWNLOAD_READ_TIMEOUT_S = 60L
+        val DEFAULT_BASE_URLS = listOf(
+            "https://github.com/b-badis/masar-data/releases/download/data/".toHttpUrl(),
+            "https://github.com/b-badis/Masar/releases/download/data/".toHttpUrl(),
+        )
         val REGION_LABELS = mapOf("ile-de-france" to "Île-de-France", "tunisia" to "Tunisie")
     }
 }

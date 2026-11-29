@@ -68,7 +68,7 @@ Prérequis : JDK 17 ou plus, Android SDK (platform 36).
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | Chaque push et pull request | ktlint, Detekt, Android Lint (avertissements = erreurs), tests unitaires → compilation debug + release, contrôle de la taille de l'APK (≤ 20 Mo) → tests d'interface sur émulateur avec LeakCanary (échec en cas de fuite mémoire) |
 | [`release.yml`](.github/workflows/release.yml) | Tag `v*` (ex. `v0.1.0`) | Vérifications, APK signés par architecture + App Bundle, publication dans GitHub Releases |
-| [`data-packs.yml`](.github/workflows/data-packs.yml) | Chaque lundi, ou à la main | Packs de données hors ligne fabriqués depuis OpenStreetMap (Geofabrik) avec `tools/build_pack.py`, publiés dans la release [`data`](https://github.com/b-badis/Masar/releases/tag/data) |
+| [`data-packs.yml`](.github/workflows/data-packs.yml) | Chaque lundi, ou à la main | Packs de données hors ligne fabriqués depuis OpenStreetMap (Geofabrik) avec `tools/build_pack.py`, publiés dans la release `data` du dépôt public [`masar-data`](https://github.com/b-badis/masar-data/releases/tag/data) (copie de secours dans ce dépôt) |
 | [`dependabot.yml`](.github/dependabot.yml) | Chaque semaine | Mises à jour des dépendances Gradle et des actions GitHub |
 
 **Télécharger l'application** : page [Releases → « Version de test »](https://github.com/b-badis/Masar/releases/tag/dev),
