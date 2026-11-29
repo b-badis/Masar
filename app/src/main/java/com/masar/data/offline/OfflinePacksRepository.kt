@@ -96,25 +96,23 @@ class OfflinePacksRepository(
         failure
     }
 
-    private fun fetchCatalog(base: HttpUrl): Outcome<List<PackInfo>> = try {
-        val url = base.resolve(CATALOG_FILE)
-        if (url == null) {
-            Outcome.Failure(AppError.InvalidData)
-        } else {
+    private fun fetchCatalog(base: HttpUrl): Outcome<List<PackInfo>> {
+        val url = base.resolve(CATALOG_FILE) ?: return Outcome.Failure(AppError.InvalidData)
+        return try {
             downloadClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                if (!response.isSuccessful) {
-                    Outcome.Failure(AppError.Service(response.code))
-                } else {
+                if (response.isSuccessful) {
                     Outcome.Success(
                         json.decodeFromString(PackCatalog.serializer(), response.body?.string().orEmpty()).packs,
                     )
+                } else {
+                    Outcome.Failure(AppError.Service(response.code))
                 }
             }
+        } catch (ignored: IOException) {
+            Outcome.Failure(AppError.Network)
+        } catch (ignored: SerializationException) {
+            Outcome.Failure(AppError.InvalidData)
         }
-    } catch (ignored: IOException) {
-        Outcome.Failure(AppError.Network)
-    } catch (ignored: SerializationException) {
-        Outcome.Failure(AppError.InvalidData)
     }
 
     /** Télécharge (ou met à jour) un pack, vérifie qu'il se lit, puis le remplace de façon atomique. */
