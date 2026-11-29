@@ -775,11 +775,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val command = VoiceCommandParser.parse(spoken) ?: return
         if (engine.state.value is NavigationState.Active && onGuidanceVoice(command)) return
         when (command) {
-            is VoiceCommand.Places -> openPlaces(
-                mode = if (engine.state.value is NavigationState.Active) PlacesMode.ALONG_ROUTE else PlacesMode.AROUND_ME,
-                category = command.category,
-                sort = if (command.cheapest) ParkingSort.CHEAPEST else ParkingSort.RECOMMENDED,
-            )
+            is VoiceCommand.Places -> openPlacesByVoice(command)
             VoiceCommand.GoHome -> onShortcut(SearchTarget.HOME)
             VoiceCommand.GoWork -> onShortcut(SearchTarget.WORK)
             VoiceCommand.Mute -> if (voiceEnabled.value) toggleVoice()
@@ -787,6 +783,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             is VoiceCommand.Search -> openSearch(SearchTarget.DESTINATION, command.text)
             else -> Unit
         }
+    }
+
+    private fun openPlacesByVoice(command: VoiceCommand.Places) {
+        val navigating = engine.state.value is NavigationState.Active
+        val sort = if (command.cheapest) ParkingSort.CHEAPEST else ParkingSort.RECOMMENDED
+        openPlaces(if (navigating) PlacesMode.ALONG_ROUTE else PlacesMode.AROUND_ME, command.category, sort = sort)
     }
 
     /** Commandes propres au guidage ; false si la commande ne le concerne pas. */
