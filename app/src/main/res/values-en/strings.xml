@@ -306,4 +306,11 @@
     <string name="car_stop">Stop</string>
     <string name="car_arrived">You have arrived</string>
     <string name="car_stopped">Guidance stopped</string>
+    <string name="navigation_other_routes">Other routes</string>
+    <string name="navigation_change_destination">Change destination</string>
+    <string name="navigation_no_other_route">No other route for now.</string>
+    <string name="navigation_route_slower">+%1$d min</string>
+    <string name="navigation_route_faster">%1$d min faster</string>
+    <string name="navigation_route_same">same time</string>
+    <string name="navigation_route_tolls">tolls</string>
 </resources>

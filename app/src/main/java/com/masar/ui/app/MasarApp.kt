@@ -123,6 +123,7 @@ fun MasarApp(viewModel: MainViewModel) {
         }
     }
     val prayerStop by viewModel.prayerStop.collectAsStateWithLifecycle()
+    val routeChoices by viewModel.routeChoices.collectAsStateWithLifecycle()
     val trips by viewModel.trips.collectAsStateWithLifecycle()
     val mapCatalog by viewModel.mapCatalog.collectAsStateWithLifecycle()
     val installedMaps by viewModel.installedMaps.collectAsStateWithLifecycle()
@@ -354,6 +355,7 @@ fun MasarApp(viewModel: MainViewModel) {
                 radarLabel = settings.zoneLabel == ZoneLabel.RADAR,
                 onEnableBluetooth = tunnelBluetooth,
                 prayerStop = prayerStop,
+                routeChoices = routeChoices,
                 nextPrayer = prayer?.next,
                 actions = NavigationActions(
                     onRecenter = onMyLocation,
@@ -373,6 +375,9 @@ fun MasarApp(viewModel: MainViewModel) {
                         )
                     },
                     onPrayerStop = viewModel::answerPrayerStop,
+                    onOtherRoutes = viewModel::showRouteChoices,
+                    onChangeDestination = viewModel::changeDestination,
+                    onChooseRoute = viewModel::chooseRoute,
                     onShareArrival = share,
                 ),
             )

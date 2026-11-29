@@ -32,6 +32,9 @@ class MasarApplication : Application() {
             container.trips.load()
             container.basemaps.load()
             container.offlinePacks.load()
+            // Données hors ligne déjà installées : mises à jour d'elles-mêmes quand une version plus récente
+            // est publiée (quelques Mo ; les cartes, plus lourdes, restent à mettre à jour à la main).
+            container.offlinePacks.updateInstalled()
         }
     }
 

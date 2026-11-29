@@ -86,6 +86,8 @@ sealed interface Screen {
         val mode: TravelMode = TravelMode.CAR,
         /** Urgence : départ immédiat dès que l'itinéraire est calculé. */
         val startImmediately: Boolean = false,
+        /** Départ automatique (compte à rebours) : pas quand je viens de choisir un lieu dans une liste. */
+        val autoStart: Boolean = true,
         /** Stationnement en rue à destination (pack hors ligne) : zone, tarif, zone voisine moins chère. */
         val streetParking: StreetParkingInfo? = null,
         /** Parkings recommandés près de la destination (temps de marche, prix), affichés dans l'aperçu. */
@@ -125,6 +127,9 @@ data class SearchUiState(
     val isLoading: Boolean = false,
     val error: AppError? = null,
 )
+
+/** Itinéraires proposés en route, depuis ma position. */
+data class RouteChoices(val routes: List<Route> = emptyList(), val loading: Boolean = true)
 
 data class PrayerUiState(val schedule: PrayerSchedule, val next: NextPrayer?, val qiblaBearing: Double)
 
@@ -414,8 +419,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         mode: TravelMode = TravelMode.CAR,
         startImmediately: Boolean = false,
         suggestParkings: Boolean = true,
+        autoStart: Boolean = true,
     ) {
-        _screen.value = Screen.Preview(destination, mode = mode, startImmediately = startImmediately)
+        _screen.value =
+            Screen.Preview(destination, mode = mode, startImmediately = startImmediately, autoStart = autoStart)
         loadRoutes()
         if (mode == TravelMode.CAR) {
             viewModelScope.launch {
@@ -431,6 +438,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             val result = container.places.around(PoiCategory.PARKING, destination.location, NEARBY_PARKING_RADIUS_M)
             val ranked = (result as? Outcome.Success)?.value
+                ?.let { container.parisParkingPrices.enrich(it, destination.location, NEARBY_PARKING_RADIUS_M) }
                 ?.let { PlaceRanking.around(it, destination.location, LocalDateTime.now()) }
                 ?.let { PlaceRanking.parkings(it, ParkingSort.RECOMMENDED) }
                 ?.take(NEARBY_PARKING_COUNT)
@@ -449,6 +457,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 kind = PlaceKind.POI,
             ),
             suggestParkings = false,
+            autoStart = false,
         )
     }
 
@@ -479,7 +488,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 is Outcome.Success -> {
                     updatePreview { it.copy(routes = result.value, selected = 0, isLoading = false, traffic = null) }
                     loadPreviewTraffic()
-                    if (preview.startImmediately) startNavigation() else startCountdown()
+                    when {
+                        preview.startImmediately -> startNavigation()
+                        preview.autoStart -> startCountdown()
+                    }
                 }
                 is Outcome.Failure -> updatePreview { it.copy(isLoading = false, error = result.error) }
             }
@@ -572,7 +584,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         beforePrayer: NextPrayer? = null,
         sort: ParkingSort = ParkingSort.RECOMMENDED,
     ) {
-        val returnTo = _screen.value
+        cancelCountdown()
+        val returnTo = _screen.value.let {
+            if (it is Screen.Preview) it.copy(countdown = null, autoStart = false) else it
+        }
         val reference = when (mode) {
             PlacesMode.AROUND_ME, PlacesMode.ALONG_ROUTE -> userLocation.value?.toGeoPoint()
             PlacesMode.AROUND_DESTINATION -> (returnTo as? Screen.Preview)?.destination?.location
@@ -640,6 +655,29 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 delay(PRAYER_CHECK_MS)
             }
         }
+    }
+
+    /** « Autres itinéraires » pendant le guidage : null fermé, liste vide en cours de calcul. */
+    private val _routeChoices = MutableStateFlow<RouteChoices?>(null)
+    val routeChoices: StateFlow<RouteChoices?> = _routeChoices.asStateFlow()
+
+    fun showRouteChoices() {
+        _routeChoices.value = RouteChoices(loading = true)
+        viewModelScope.launch {
+            val routes = engine.alternatives()
+            if (_routeChoices.value != null) _routeChoices.value = RouteChoices(routes = routes, loading = false)
+        }
+    }
+
+    fun chooseRoute(route: Route?) {
+        _routeChoices.value = null
+        route?.let(engine::switchRoute)
+    }
+
+    /** Nouvelle destination en route : recherche, puis aperçu ; le guidage en cours continue d'ici là. */
+    fun changeDestination() {
+        _routeChoices.value = null
+        openSearch(SearchTarget.DESTINATION)
     }
 
     /** « Y aller » : la mosquée devient une étape ; « Non merci » : plus de proposition pour cette prière. */
@@ -710,7 +748,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 state.reference != null -> {
                     val radius = if (state.category == PoiCategory.PARKING) PARKING_RADIUS_M else AROUND_RADIUS_M
                     when (val r = container.places.around(state.category, state.reference, radius)) {
-                        is Outcome.Success -> Outcome.Success(PlaceRanking.around(r.value, state.reference, now))
+                        is Outcome.Success -> {
+                            val pois = if (state.category == PoiCategory.PARKING) {
+                                container.parisParkingPrices.enrich(r.value, state.reference, radius)
+                            } else {
+                                r.value
+                            }
+                            Outcome.Success(PlaceRanking.around(pois, state.reference, now))
+                        }
                         is Outcome.Failure -> r
                     }
                 }
@@ -764,7 +809,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             engine.addStop(place)
             _screen.value = Screen.Navigation
         } else {
-            showPreview(place, suggestParkings = poi.category != PoiCategory.PARKING)
+            showPreview(place, suggestParkings = poi.category != PoiCategory.PARKING, autoStart = false)
         }
     }
 
@@ -875,11 +920,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun back(): Boolean {
         when (val current = _screen.value) {
             Screen.Home, Screen.Navigation -> return false
-            is Screen.Search, Screen.Settings, Screen.Prayer -> _screen.value = Screen.Home
+            is Screen.Search, Screen.Settings, Screen.Prayer -> _screen.value = homeOrGuidance()
             is Screen.Preview -> {
                 routesJob?.cancel()
                 countdownJob?.cancel()
-                _screen.value = Screen.Home
+                _screen.value = homeOrGuidance()
             }
             is Screen.Places -> {
                 placesJob?.cancel()
@@ -888,6 +933,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
         return true
     }
+
+    /** Pendant un guidage, revenir en arrière ramène au guidage (changement de destination abandonné). */
+    private fun homeOrGuidance(): Screen =
+        if (engine.state.value is NavigationState.Active) Screen.Navigation else Screen.Home
 
     private inline fun updatePreview(transform: (Screen.Preview) -> Screen.Preview) {
         val current = _screen.value

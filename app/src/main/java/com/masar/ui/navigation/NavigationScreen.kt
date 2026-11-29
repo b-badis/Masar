@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.AltRoute
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EditLocationAlt
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Mosque
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -86,6 +89,7 @@ fun NavigationScreen(
     radarLabel: Boolean = true,
     onEnableBluetooth: (() -> Unit)? = null,
     prayerStop: com.masar.ui.app.PrayerStopSuggestion? = null,
+    routeChoices: com.masar.ui.app.RouteChoices? = null,
 ) {
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         when (state) {
@@ -101,8 +105,66 @@ fun NavigationScreen(
             is NavigationState.Arrived -> ArrivalCard(state, actions.onFinish, Modifier.align(Alignment.BottomCenter))
             NavigationState.Idle -> Unit
         }
+        if (state is NavigationState.Active && routeChoices != null) {
+            RouteChoicesSheet(state, routeChoices, actions.onChooseRoute, Modifier.align(Alignment.BottomCenter))
+        }
     }
 }
+
+/** « Autres itinéraires » : durée et écart avec l'itinéraire actuel ; toucher pour en changer. */
+@Composable
+private fun RouteChoicesSheet(
+    state: NavigationState.Active,
+    choices: com.masar.ui.app.RouteChoices,
+    onChoose: (com.masar.data.routing.Route?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val current = state.progress?.remainingSeconds ?: state.route.durationSeconds
+    SheetSurface(modifier) {
+        Text(stringResource(R.string.navigation_other_routes), style = MaterialTheme.typography.titleLarge)
+        when {
+            choices.loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+            choices.routes.isEmpty() -> Text(stringResource(R.string.navigation_no_other_route))
+            else -> choices.routes.forEach { route ->
+                val delta = ((route.durationSeconds - current) / SECONDS_PER_MINUTE).toInt()
+                val deltaText = when {
+                    delta > 0 -> stringResource(R.string.navigation_route_slower, delta)
+                    delta < 0 -> stringResource(R.string.navigation_route_faster, -delta)
+                    else -> stringResource(R.string.navigation_route_same)
+                }
+                val details = listOfNotNull(
+                    Formatters.distance(context, route.distanceMeters),
+                    deltaText,
+                    stringResource(R.string.navigation_route_tolls).takeIf { route.hasTolls },
+                ).joinToString(" · ")
+                androidx.compose.material3.Surface(
+                    onClick = { onChoose(route) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            Formatters.duration(context, route.durationSeconds),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            details,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+        TextButton(onClick = {
+            onChoose(null)
+        }, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.cancel)) }
+    }
+}
+
+private const val SECONDS_PER_MINUTE = 60.0
 
 /** Actions de l'écran de guidage, regroupées pour garder des signatures lisibles. */
 data class NavigationActions(
@@ -117,6 +179,9 @@ data class NavigationActions(
     val onMosqueBeforePrayer: (NextPrayer) -> Unit,
     val onShareArrival: (String) -> Unit,
     val onCheapestFuel: () -> Unit = {},
+    val onOtherRoutes: () -> Unit = {},
+    val onChangeDestination: () -> Unit = {},
+    val onChooseRoute: (com.masar.data.routing.Route?) -> Unit = {},
     val onPrayerStop: (Boolean) -> Unit = {},
 )
 
@@ -258,6 +323,14 @@ private fun ActiveGuidance(
             )
             Sheet.MORE -> MoreSheet(
                 prayerDuringTrip = prayerDuringTrip,
+                onOtherRoutes = {
+                    sheet = Sheet.NONE
+                    actions.onOtherRoutes()
+                },
+                onChangeDestination = {
+                    sheet = Sheet.NONE
+                    actions.onChangeDestination()
+                },
                 onCheapestFuel = {
                     sheet = Sheet.NONE
                     actions.onCheapestFuel()
@@ -504,6 +577,8 @@ private fun ReportSheet(onSelect: (RoadNoteType) -> Unit, onDismiss: () -> Unit,
 @Composable
 private fun MoreSheet(
     prayerDuringTrip: NextPrayer?,
+    onOtherRoutes: () -> Unit,
+    onChangeDestination: () -> Unit,
     onCheapestFuel: () -> Unit,
     onAlongRoute: () -> Unit,
     onMosque: (NextPrayer) -> Unit,
@@ -512,6 +587,16 @@ private fun MoreSheet(
     modifier: Modifier = Modifier,
 ) {
     SheetSurface(modifier) {
+        SheetAction(
+            Icons.AutoMirrored.Rounded.AltRoute,
+            stringResource(R.string.navigation_other_routes),
+            onOtherRoutes,
+        )
+        SheetAction(
+            Icons.Rounded.EditLocationAlt,
+            stringResource(R.string.navigation_change_destination),
+            onChangeDestination,
+        )
         SheetAction(Icons.Rounded.Route, stringResource(R.string.navigation_along_route_long), onAlongRoute)
         SheetAction(Icons.Rounded.LocalGasStation, stringResource(R.string.navigation_cheapest_fuel), onCheapestFuel)
         prayerDuringTrip?.let { prayer ->

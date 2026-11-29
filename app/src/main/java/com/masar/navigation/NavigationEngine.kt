@@ -88,7 +88,8 @@ sealed interface NavigationState {
  * Tout le traitement se fait sur un seul fil logique ([worker]) : pas de concurrence sur l'état du trajet.
  * [stop] annule la portée et libère GPS, synthèse vocale et bip : rien ne survit au trajet.
  */
-@Suppress("LongParameterList") // Dépendances injectées explicitement (AppContainer).
+// Dépendances injectées explicitement (AppContainer) ; chef d'orchestre du guidage, d'où ses nombreuses fonctions.
+@Suppress("LongParameterList", "TooManyFunctions")
 class NavigationEngine(
     context: Context,
     private val locationRepository: LocationRepository,
@@ -184,6 +185,29 @@ class NavigationEngine(
     fun setMuted(muted: Boolean) {
         voice?.muted = muted
         updateActive { it.copy(isMuted = muted) }
+    }
+
+    /** Itinéraires possibles depuis ma position (étape comprise), pour en changer en route. */
+    suspend fun alternatives(): List<Route> {
+        val active = _state.value as? NavigationState.Active ?: return emptyList()
+        val from = active.progress?.position ?: return emptyList()
+        val result = routing.routes(
+            from = from,
+            to = active.destination.location,
+            options = active.options,
+            headingDegrees = active.progress.bearingDegrees?.toDouble(),
+            alternatives = if (active.stop == null) MAX_ALTERNATIVES else 0,
+            via = listOfNotNull(active.stop?.location),
+        )
+        return (result as? Outcome.Success)?.value.orEmpty()
+    }
+
+    /** Prend l'itinéraire choisi en route (« Autres itinéraires »). */
+    fun switchRoute(route: Route) {
+        if (_state.value !is NavigationState.Active) return
+        rerouteJob?.cancel()
+        useRoute(route, announceDeparture = false)
+        voice?.speak(phrases.rerouting())
     }
 
     /** Ajoute une étape (FEATURES O2) : le trajet passe par [stop] puis reprend vers la destination. */
@@ -544,6 +568,7 @@ class NavigationEngine(
         const val MAX_TRAFFIC_SAMPLES = 300
         const val TRAFFIC_SAMPLE_STEP_M = 1_000.0
         const val TRAFFIC_REFRESH_MS = 180_000L
+        const val MAX_ALTERNATIVES = 2
     }
 }
 

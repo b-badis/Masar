@@ -41,9 +41,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -84,6 +86,7 @@ fun PreviewScreen(
     onMyLocation: () -> Unit = {},
     onParkAt: (com.masar.data.places.Poi) -> Unit = {},
 ) {
+    val currentOnInteraction by androidx.compose.runtime.rememberUpdatedState(onInteraction)
     Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         DestinationHeader(state, onBack, Modifier.align(Alignment.TopCenter))
         MyLocationButton(
@@ -102,7 +105,16 @@ fun PreviewScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .heightIn(max = PreviewPanelHeight),
+                .heightIn(max = PreviewPanelHeight)
+                // Toucher ou faire défiler le panneau (parkings, options…) arrête le départ automatique.
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            currentOnInteraction()
+                        }
+                    }
+                },
         ) {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
@@ -444,6 +456,7 @@ private fun ParkingSuggestionRow(ranked: com.masar.data.places.RankedPoi, onClic
             Formatters.duration(context, ranked.distanceMeters * WALK_SECONDS_PER_METER),
         ),
         price,
+        poi.dailyPrice?.let { stringResource(R.string.parking_price_24h, format.format(it)) },
         poi.capacity?.let { stringResource(R.string.parking_capacity, it) },
     ).joinToString(" · ")
     Row(

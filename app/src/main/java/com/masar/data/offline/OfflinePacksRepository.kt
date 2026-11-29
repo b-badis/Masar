@@ -115,6 +115,16 @@ class OfflinePacksRepository(
         }
     }
 
+    /** Met à jour les packs installés plus anciens que ceux publiés ; silencieux en cas d'échec. */
+    suspend fun updateInstalled() {
+        if (_installed.value.isEmpty()) return
+        val catalog = (refreshCatalog() as? Outcome.Success)?.value ?: return
+        _installed.value.forEach { installed ->
+            val latest = catalog.firstOrNull { it.region == installed.region } ?: return@forEach
+            if (latest.generated > installed.generated) download(latest)
+        }
+    }
+
     /** Télécharge (ou met à jour) un pack, vérifie qu'il se lit, puis le remplace de façon atomique. */
     suspend fun download(info: PackInfo): Outcome<Unit> = withContext(io) {
         _downloading.value = info.region

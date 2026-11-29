@@ -73,6 +73,7 @@ class AppContainer(context: Context) {
     )
 
     val fuelPrices = FuelPriceRepository(httpClient)
+    val parisParkingPrices = com.masar.data.parking.ParisParkingPrices(httpClient)
 
     val traffic = TrafficRepository(
         client = httpClient,

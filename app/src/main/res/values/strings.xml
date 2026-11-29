@@ -317,4 +317,11 @@
     <string name="car_stop">Arrêter</string>
     <string name="car_arrived">Vous êtes arrivé</string>
     <string name="car_stopped">Guidage arrêté</string>
+    <string name="navigation_other_routes">Autres itinéraires</string>
+    <string name="navigation_change_destination">Changer de destination</string>
+    <string name="navigation_no_other_route">Aucun autre itinéraire pour le moment.</string>
+    <string name="navigation_route_slower">+%1$d min</string>
+    <string name="navigation_route_faster">%1$d min de moins</string>
+    <string name="navigation_route_same">même durée</string>
+    <string name="navigation_route_tolls">péages</string>
 </resources>

@@ -322,4 +322,11 @@
     <string name="car_stop">إيقاف</string>
     <string name="car_arrived">لقد وصلت</string>
     <string name="car_stopped">توقف التوجيه</string>
+    <string name="navigation_other_routes">مسارات أخرى</string>
+    <string name="navigation_change_destination">تغيير الوجهة</string>
+    <string name="navigation_no_other_route">لا يوجد مسار آخر حاليًا.</string>
+    <string name="navigation_route_slower">+%1$d د</string>
+    <string name="navigation_route_faster">أسرع بـ %1$d د</string>
+    <string name="navigation_route_same">نفس المدة</string>
+    <string name="navigation_route_tolls">رسوم</string>
 </resources>
