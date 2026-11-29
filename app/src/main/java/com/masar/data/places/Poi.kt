@@ -47,6 +47,13 @@ data class Poi(
 
     val capacity: Int? get() = tags["capacity"]?.toIntOrNull()
     val maxHeight: String? get() = tags["maxheight"]
+
+    /** Hauteur maximale en mètres (« 1.90 », « 1,9 m », « 2 ») ; null si inconnue. */
+    val maxHeightMeters: Double? get() = maxHeight?.let { Regex("""(\d+(?:[.,]\d+)?)""").find(it)?.groupValues?.get(1) }
+        ?.replace(',', '.')?.toDoubleOrNull()
+
+    /** Accessible à un véhicule de [heightM] mètres (hauteur inconnue : on ne l'exclut pas). */
+    fun fitsHeight(heightM: Double?): Boolean = heightM == null || (maxHeightMeters ?: Double.MAX_VALUE) >= heightM
     val parkingType: String? get() = tags["parking"]
     val hasWheelchairAccess: Boolean get() = tags["wheelchair"] == "yes" ||
         tags["capacity:disabled"]?.let { it != "0" && it != "no" } == true

@@ -111,6 +111,8 @@ class NavigationEngine(
         RouteGeometry,
         List<GeoPoint>,
     ) -> TrafficReport = { _, _ -> TrafficReport(emptyList(), null) },
+    /** Vibration courte (true : double, pour une alerte) ; le réglage est vérifié par l'appelant. */
+    private val haptic: (alert: Boolean) -> Unit = {},
 ) {
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow<NavigationState>(NavigationState.Idle)
@@ -396,11 +398,7 @@ class NavigationEngine(
         val incidentSpeech = incidentAlerts.speech(along, phrases)
         val nextIncident = incidentAlerts.next(along)
 
-        val announcement = planner?.next(progress)
-        val currentNotes = notes.notes.value
-        val noteAhead = noteAlerts?.toAnnounce(currentNotes, progress.distanceAlongMeters, progress.speedKmh ?: 0)
-        val passed = noteAlerts?.justPassed(currentNotes, progress.distanceAlongMeters)
-        voice.speakInOrder(announcement, incidentSpeech, noteAhead?.let { phrases.noteAhead(it.type) })
+        val passed = announceAhead(progress, incidentSpeech)
         updateActive {
             it.copy(
                 progress = progress,
@@ -423,6 +421,19 @@ class NavigationEngine(
                 updateActive { s -> if (s.notePrompt?.id == passed.id) s.copy(notePrompt = null) else s }
             }
         }
+    }
+
+    /** Annonces vocales (manœuvre, trafic, note) et vibration ; renvoie la note tout juste dépassée. */
+    private fun announceAhead(progress: RouteProgress, incidentSpeech: String?): RoadNote? {
+        val announcement = planner?.next(progress)
+        val currentNotes = notes.notes.value
+        val noteAhead = noteAlerts?.toAnnounce(currentNotes, progress.distanceAlongMeters, progress.speedKmh ?: 0)
+        voice.speakInOrder(announcement, incidentSpeech, noteAhead?.let { phrases.noteAhead(it.type) })
+        when {
+            incidentSpeech != null || noteAhead != null -> haptic(true)
+            announcement != null -> haptic(false)
+        }
+        return noteAlerts?.justPassed(currentNotes, progress.distanceAlongMeters)
     }
 
     /**
@@ -485,6 +496,7 @@ class NavigationEngine(
         if (zone == currentZone) return
         when {
             zone != null -> {
+                haptic(true)
                 tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_DURATION_MS)
                 voice?.speak(phrases.dangerZone(zone.endMeters - alongMeters, radarLabel()))
             }

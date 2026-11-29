@@ -123,6 +123,8 @@ class MosqueTimesStore(context: Context, private val io: CoroutineDispatcher) {
             schedule
     }
 
+    suspend fun replaceAll(schedules: List<MosqueSchedule>) = update { schedules }
+
     suspend fun remove(location: GeoPoint) = update { list -> list.filterNot { it.matches(location) } }
 
     private suspend fun update(transform: (List<MosqueSchedule>) -> List<MosqueSchedule>) = mutex.withLock {

@@ -36,6 +36,11 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
     private val _work = MutableStateFlow<Place?>(null)
     val work: StateFlow<Place?> = _work.asStateFlow()
 
+    private val _loaded = MutableStateFlow(false)
+
+    /** Vrai une fois les préférences lues (évite d'afficher un état par défaut trompeur au démarrage). */
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
     private val _history = MutableStateFlow<List<Place>>(emptyList())
     val history: StateFlow<List<Place>> = _history.asStateFlow()
 
@@ -78,7 +83,11 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             fuelType = enumOrDefault(prefs.getString(KEY_FUEL_TYPE, null), FuelType.GAZOLE),
             keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
             lastReport = prefs.getString(KEY_LAST_REPORT, null),
+            vehicleHeightM = prefs.getFloat(KEY_VEHICLE_HEIGHT, 0f).takeIf { it > 0f }?.toDouble(),
+            hapticsEnabled = prefs.getBoolean(KEY_HAPTICS, true),
+            onboardingDone = prefs.getBoolean(KEY_ONBOARDING, false),
         )
+        _loaded.value = true
     }
 
     suspend fun setParkedCar(place: Place?) {
@@ -107,6 +116,9 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putString(KEY_FUEL_TYPE, updated.fuelType.name)
             putBoolean(KEY_KEEP_SCREEN_ON, updated.keepScreenOn)
             putString(KEY_LAST_REPORT, updated.lastReport)
+            putFloat(KEY_VEHICLE_HEIGHT, updated.vehicleHeightM?.toFloat() ?: 0f)
+            putBoolean(KEY_HAPTICS, updated.hapticsEnabled)
+            putBoolean(KEY_ONBOARDING, updated.onboardingDone)
         }
     }
 
@@ -157,6 +169,12 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
     suspend fun setVoiceEnabled(enabled: Boolean) {
         _voiceEnabled.value = enabled
         write { putBoolean(KEY_VOICE, enabled) }
+    }
+
+    /** Restauration d'une sauvegarde : l'historique est remplacé tel quel. */
+    suspend fun restoreHistory(places: List<Place>) {
+        _history.value = places.take(MAX_HISTORY_RESTORE)
+        write { putString(KEY_HISTORY, json.encodeToString(ListSerializer(Place.serializer()), _history.value)) }
     }
 
     suspend fun addToHistory(place: Place) {
@@ -212,6 +230,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_HOME = "home"
         const val KEY_WORK = "work"
         const val KEY_HISTORY = "history"
+        const val MAX_HISTORY_RESTORE = 50
         const val KEY_VOICE = "voice"
         const val KEY_PARKED_CAR = "parked_car"
         const val KEY_SPEED_TOLERANCE = "speed_tolerance"
@@ -231,6 +250,9 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_FUEL_TYPE = "fuel_type"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_LAST_REPORT = "last_report"
+        const val KEY_VEHICLE_HEIGHT = "vehicle_height"
+        const val KEY_HAPTICS = "haptics"
+        const val KEY_ONBOARDING = "onboarding_done"
         const val DEFAULT_SPEED_TOLERANCE = 5
         const val MAX_HISTORY = 8
     }
@@ -262,6 +284,12 @@ data class AppSettings(
     val keepScreenOn: Boolean = true,
     /** Dernier type de signalement : le bouton « Signaler » le refait en un toucher. */
     val lastReport: String? = null,
+    /** Hauteur du véhicule en mètres (null : voiture ordinaire) ; les parkings trop bas sont écartés. */
+    val vehicleHeightM: Double? = null,
+    /** Vibrations courtes avant une manœuvre et à l'entrée d'une zone radar. */
+    val hapticsEnabled: Boolean = true,
+    /** Accueil des premiers pas déjà vu. */
+    val onboardingDone: Boolean = false,
 )
 
 const val ZONES_LAYER = "STREET_PARKING_ZONES"

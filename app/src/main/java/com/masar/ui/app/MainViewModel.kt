@@ -199,6 +199,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
     val settings = prefs.settings
+    val settingsLoaded = prefs.loaded
     val navigationState = engine.state
     val voiceEnabled = prefs.voiceEnabled
     val notes = container.notes.notes
@@ -457,6 +458,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             val result = container.places.around(PoiCategory.PARKING, destination.location, NEARBY_PARKING_RADIUS_M)
             val ranked = (result as? Outcome.Success)?.value
                 ?.let { container.parisParkingPrices.enrich(it, destination.location, NEARBY_PARKING_RADIUS_M) }
+                ?.filter { it.fitsHeight(settings.value.vehicleHeightM) }
                 ?.let { PlaceRanking.around(it, destination.location, LocalDateTime.now()) }
                 ?.let { PlaceRanking.parkings(it, ParkingSort.RECOMMENDED) }
                 ?.take(NEARBY_PARKING_COUNT)
@@ -873,6 +875,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 )?.value
                 ?: return
         val enriched = container.parisParkingPrices.enrich(found, destination, ARRIVAL_PARKING_RADIUS_M)
+            .filter { it.fitsHeight(settings.value.vehicleHeightM) }
         val best =
             PlaceRanking.parkings(
                 PlaceRanking.around(enriched, destination, LocalDateTime.now()),
@@ -964,6 +967,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                         is Outcome.Success -> {
                             val pois = if (state.category == PoiCategory.PARKING) {
                                 container.parisParkingPrices.enrich(r.value, state.reference, radius)
+                                    .filter { it.fitsHeight(settings.value.vehicleHeightM) }
                             } else {
                                 r.value
                             }
@@ -1128,7 +1132,54 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun exportData(): String = prefs.exportJson()
+    fun exportData(): String = backup().encode()
+
+    /** Sauvegarde complète (changement de téléphone), voir [com.masar.data.backup.Backup]. */
+    fun backup(): com.masar.data.backup.Backup {
+        val options = routeOptions.value
+        return com.masar.data.backup.Backup(
+            home = home.value,
+            work = work.value,
+            parkedCar = parkedCar.value,
+            history = history.value,
+            avoidTolls = options.avoidTolls,
+            avoidHighways = options.avoidHighways,
+            avoidFerries = options.avoidFerries,
+            mosques = container.mosqueTimes.schedules.value,
+            trips = container.trips.trips.value,
+            beacons = container.beacons.beacons.value,
+        )
+    }
+
+    private val _backupMessage = MutableStateFlow<Boolean?>(null)
+
+    /** Résultat de la dernière restauration (true : réussie), affiché dans les réglages. */
+    val backupMessage: StateFlow<Boolean?> = _backupMessage.asStateFlow()
+
+    fun restore(text: String?) {
+        val data = text?.let(com.masar.data.backup.Backup::decode)
+        if (data == null) {
+            _backupMessage.value = false
+            return
+        }
+        viewModelScope.launch {
+            data.home?.let { prefs.setHome(it) }
+            data.work?.let { prefs.setWork(it) }
+            data.parkedCar?.let { prefs.setParkedCar(it) }
+            prefs.restoreHistory(data.history)
+            prefs.setRouteOptions(
+                routeOptions.value.copy(
+                    avoidTolls = data.avoidTolls,
+                    avoidHighways = data.avoidHighways,
+                    avoidFerries = data.avoidFerries,
+                ),
+            )
+            container.mosqueTimes.replaceAll(data.mosques)
+            container.trips.replaceAll(data.trips)
+            container.beacons.replaceAll(data.beacons)
+            _backupMessage.value = true
+        }
+    }
 
     // --- Retour arrière ---------------------------------------------------------------------------
 

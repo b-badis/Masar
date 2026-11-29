@@ -345,6 +345,8 @@ class ScreenshotsTest {
             onEnableCalendar = noop,
             onClearNotes = noop,
             onExport = noop,
+            onRestore = noop,
+            backupMessage = null,
             onClearAll = noop,
             onShareCrashLog = {},
             onBack = noop,

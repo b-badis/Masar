@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Traffic
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -47,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -88,6 +91,8 @@ fun SettingsScreen(
     onEnableCalendar: () -> Unit,
     onClearNotes: () -> Unit,
     onExport: () -> Unit,
+    onRestore: () -> Unit,
+    backupMessage: Boolean?,
     onClearAll: () -> Unit,
     onShareCrashLog: (String) -> Unit,
     onBack: () -> Unit,
@@ -171,6 +176,36 @@ fun SettingsScreen(
         }
 
         Section {
+            Label(Icons.Rounded.DirectionsCar, stringResource(R.string.settings_vehicle_height))
+            val context = LocalContext.current
+            ChoiceRow(VEHICLE_HEIGHTS, settings.vehicleHeightM, label = { h ->
+                if (h == null) {
+                    stringResource(R.string.settings_vehicle_standard)
+                } else {
+                    stringResource(
+                        R.string.settings_vehicle_meters,
+                        com.masar.ui.format.Formatters.numbers(context).apply {
+                            minimumFractionDigits =
+                                1
+                        }.format(h),
+                    )
+                }
+            }) { v -> onUpdate { it.copy(vehicleHeightM = v) } }
+            Text(
+                stringResource(R.string.settings_vehicle_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SwitchRow(
+                Icons.Rounded.Vibration,
+                stringResource(R.string.settings_haptics),
+                settings.hapticsEnabled,
+            ) { v ->
+                onUpdate { it.copy(hapticsEnabled = v) }
+            }
+        }
+
+        Section {
             SwitchRow(
                 Icons.Rounded.Smartphone,
                 stringResource(R.string.settings_keep_screen_on),
@@ -248,8 +283,23 @@ fun SettingsScreen(
             OutlinedButton(onClick = onClearNotes, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.settings_clear_notes, notesCount))
             }
+            Text(
+                stringResource(R.string.settings_backup_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.settings_export))
+                Text(stringResource(R.string.settings_backup_save))
+            }
+            OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.settings_backup_restore))
+            }
+            backupMessage?.let { ok ->
+                Text(
+                    stringResource(if (ok) R.string.settings_backup_restored else R.string.settings_backup_invalid),
+                    color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
             OutlinedButton(
                 onClick = {
@@ -377,3 +427,6 @@ private fun AsrMadhab.label(): Int = when (this) {
     AsrMadhab.STANDARD -> R.string.asr_standard
     AsrMadhab.HANAFI -> R.string.asr_hanafi
 }
+
+/** Hauteurs proposées : voiture ordinaire, puis utilitaires et camping-cars. */
+private val VEHICLE_HEIGHTS = listOf(null, 2.0, 2.2, 2.5, 3.0)

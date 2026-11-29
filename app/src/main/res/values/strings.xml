@@ -144,7 +144,6 @@
     <string name="settings_clipboard">Proposer l\'adresse copiée</string>
     <string name="settings_my_data">Mes données (restent sur le téléphone)</string>
     <string name="settings_clear_notes">Effacer mes notes de route (%1$d)</string>
-    <string name="settings_export">Exporter mes données</string>
     <string name="settings_clear_all">Effacer toutes mes données</string>
     <string name="settings_clear_all_confirm">Toucher encore pour confirmer</string>
     <string name="settings_crash_log">Journal des erreurs</string>
@@ -343,4 +342,26 @@
     <string name="ticket_text">Il reste environ 10 minutes. Toucher pour retrouver la voiture.</string>
     <string name="arrival_parking_distance">à %1$s de l\'arrivée</string>
     <string name="car_photo_title">Ma place de parking</string>
+    <string name="settings_backup_hint">Sauvegarde complète pour changer de téléphone : Maison, Travail, historique, voiture, horaires des mosquées, carnet de trajets, balises des tunnels.</string>
+    <string name="settings_backup_save">Enregistrer une sauvegarde</string>
+    <string name="settings_backup_restore">Restaurer une sauvegarde</string>
+    <string name="settings_backup_restored">Sauvegarde restaurée.</string>
+    <string name="settings_backup_invalid">Ce fichier n\'est pas une sauvegarde Masar.</string>
+    <string name="settings_vehicle_height">Hauteur du véhicule</string>
+    <string name="settings_vehicle_standard">Voiture</string>
+    <string name="settings_vehicle_meters">%1$s m</string>
+    <string name="settings_vehicle_hint">Les parkings dont la hauteur maximale est plus basse sont écartés des suggestions.</string>
+    <string name="settings_haptics">Vibrations (manœuvres, zones radar)</string>
+    <string name="onboarding_welcome_title">Bienvenue dans Masar</string>
+    <string name="onboarding_welcome_text">Guidage clair, radars en zones, parkings avec leurs prix, prix des carburants, mosquées et horaires de prière. Tout reste sur votre téléphone.</string>
+    <string name="onboarding_allow_location">Autoriser la position</string>
+    <string name="onboarding_places_title">Maison et Travail</string>
+    <string name="onboarding_places_text">Enregistrez-les pour partir en un toucher, voir le temps de trajet sur l\'accueil et dans le widget.</string>
+    <string name="onboarding_set_home">Choisir Maison</string>
+    <string name="onboarding_set_work">Choisir Travail</string>
+    <string name="onboarding_offline_title">Données hors ligne</string>
+    <string name="onboarding_offline_text">Téléchargez votre région (Île-de-France, Tunisie) : parkings, stations, mosquées, radars et la carte elle-même, même sans réseau.</string>
+    <string name="onboarding_skip">Passer</string>
+    <string name="onboarding_next">Suivant</string>
+    <string name="onboarding_start">C\'est parti</string>
 </resources>

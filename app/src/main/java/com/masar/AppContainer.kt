@@ -100,6 +100,7 @@ class AppContainer(context: Context) {
         beaconStore = beacons,
         beaconScanner = beaconScanner,
         beaconsEnabled = { preferences.settings.value.tunnelBeaconsEnabled },
+        haptic = { alert -> if (preferences.settings.value.hapticsEnabled) Haptics.pulse(appContext, alert) },
         traffic = { geometry, line ->
             if (preferences.settings.value.trafficEnabled) {
                 traffic.along(geometry, line)

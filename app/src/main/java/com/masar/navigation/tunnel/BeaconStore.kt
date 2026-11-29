@@ -35,6 +35,12 @@ class BeaconStore(context: Context, private val io: CoroutineDispatcher) {
         withContext(io) { write(_beacons.value) }
     }
 
+    /** Restauration d'une sauvegarde (changement de téléphone). */
+    suspend fun replaceAll(records: List<BeaconRecord>) = mutex.withLock {
+        _beacons.value = records
+        withContext(io) { write(records) }
+    }
+
     suspend fun clear() = mutex.withLock {
         _beacons.value = emptyList()
         withContext(io) { file.delete() }

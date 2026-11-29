@@ -137,7 +137,6 @@
     <string name="settings_clipboard">Suggest copied address</string>
     <string name="settings_my_data">My data (stays on the phone)</string>
     <string name="settings_clear_notes">Clear my road notes (%1$d)</string>
-    <string name="settings_export">Export my data</string>
     <string name="settings_clear_all">Delete all my data</string>
     <string name="settings_clear_all_confirm">Tap again to confirm</string>
     <string name="settings_crash_log">Error log</string>
@@ -332,4 +331,26 @@
     <string name="ticket_text">About 10 minutes left. Tap to find the car.</string>
     <string name="arrival_parking_distance">%1$s from the destination</string>
     <string name="car_photo_title">My parking spot</string>
+    <string name="settings_backup_hint">Full backup to change phones: Home, Work, history, car, mosque times, trip log, tunnel beacons.</string>
+    <string name="settings_backup_save">Save a backup</string>
+    <string name="settings_backup_restore">Restore a backup</string>
+    <string name="settings_backup_restored">Backup restored.</string>
+    <string name="settings_backup_invalid">This file is not a Masar backup.</string>
+    <string name="settings_vehicle_height">Vehicle height</string>
+    <string name="settings_vehicle_standard">Car</string>
+    <string name="settings_vehicle_meters">%1$s m</string>
+    <string name="settings_vehicle_hint">Car parks with a lower height limit are left out of suggestions.</string>
+    <string name="settings_haptics">Vibrations (maneuvers, camera zones)</string>
+    <string name="onboarding_welcome_title">Welcome to Masar</string>
+    <string name="onboarding_welcome_text">Clear guidance, camera zones, car parks with prices, fuel prices, mosques and prayer times. Everything stays on your phone.</string>
+    <string name="onboarding_allow_location">Allow location</string>
+    <string name="onboarding_places_title">Home and Work</string>
+    <string name="onboarding_places_text">Save them to leave in one tap and see the travel time on the home screen and in the widget.</string>
+    <string name="onboarding_set_home">Set Home</string>
+    <string name="onboarding_set_work">Set Work</string>
+    <string name="onboarding_offline_title">Offline data</string>
+    <string name="onboarding_offline_text">Download your region: car parks, stations, mosques, cameras and the map itself, even without network.</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_start">Let\'s go</string>
 </resources>

@@ -64,6 +64,8 @@ class TripLogStore(context: Context, private val io: CoroutineDispatcher) {
 
     suspend fun clear() = update { emptyList() }
 
+    suspend fun replaceAll(trips: List<TripRecord>) = update { trips.takeLast(MAX_TRIPS) }
+
     private suspend fun update(transform: (List<TripRecord>) -> List<TripRecord>) = mutex.withLock {
         _trips.value = transform(_trips.value)
         withContext(io) {

@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,6 +79,7 @@ import java.time.Duration
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.launch
 
 /** Vue initiale couvrant la France et la Tunisie, avant le premier signal GPS. */
 private val INITIAL_CENTER = GeoPoint(latitude = 42.0, longitude = 6.0)
@@ -99,6 +101,7 @@ fun MasarApp(viewModel: MainViewModel) {
     val history by viewModel.history.collectAsStateWithLifecycle()
     val options by viewModel.routeOptions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val settingsLoaded by viewModel.settingsLoaded.collectAsStateWithLifecycle()
     val parkedCar by viewModel.parkedCar.collectAsStateWithLifecycle()
     val prayer by viewModel.prayer.collectAsStateWithLifecycle()
     val appointment by viewModel.appointment.collectAsStateWithLifecycle()
@@ -129,6 +132,28 @@ fun MasarApp(viewModel: MainViewModel) {
     val routeChoices by viewModel.routeChoices.collectAsStateWithLifecycle()
     val overviewRequest by viewModel.overviewRequest.collectAsStateWithLifecycle()
     val arrivalParking by viewModel.arrivalParking.collectAsStateWithLifecycle()
+    val backupMessage by viewModel.backupMessage.collectAsStateWithLifecycle()
+    // Sauvegarde : fichier choisi par l'utilisateur (Drive, téléchargements…), écrit et lu hors du fil principal.
+    val backupScope = rememberCoroutineScope()
+    val backupSaver =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            uri ?: return@rememberLauncherForActivityResult
+            val text = viewModel.exportData()
+            backupScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } }
+            }
+        }
+    val backupOpener = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        backupScope.launch {
+            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+                }.getOrNull()
+            }
+            viewModel.restore(text)
+        }
+    }
     val carPhotoVersion by viewModel.carPhotoVersion.collectAsStateWithLifecycle()
     val carPhotoLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), viewModel::onCarPhotoTaken)
@@ -492,7 +517,13 @@ fun MasarApp(viewModel: MainViewModel) {
                 onUpdate = viewModel::updateSettings,
                 onEnableCalendar = { calendarLauncher.launch(Manifest.permission.READ_CALENDAR) },
                 onClearNotes = viewModel::clearNotes,
-                onExport = { share(viewModel.exportData()) },
+                onExport = { runCatching { backupSaver.launch("masar-sauvegarde.json") } },
+                onRestore = {
+                    runCatching {
+                        backupOpener.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                    }
+                },
+                backupMessage = backupMessage,
                 onClearAll = viewModel::clearAllData,
                 onShareCrashLog = share,
                 onBack = { viewModel.back() },
@@ -519,6 +550,29 @@ fun MasarApp(viewModel: MainViewModel) {
             )
         }
         LaunchedEffect(screen::class) { if (screen is Screen.Settings) viewModel.refreshPackCatalog() }
+
+        // Premiers pas, une seule fois (et jamais en plein guidage).
+        if (settingsLoaded && !settings.onboardingDone && screen is Screen.Home) {
+            val finish = { viewModel.updateSettings { it.copy(onboardingDone = true) } }
+            com.masar.ui.onboarding.OnboardingScreen(
+                com.masar.ui.onboarding.OnboardingActions(
+                    onAllowLocation = requestLocation,
+                    onSetHome = {
+                        finish()
+                        viewModel.openSearch(SearchTarget.HOME)
+                    },
+                    onSetWork = {
+                        finish()
+                        viewModel.openSearch(SearchTarget.WORK)
+                    },
+                    onOfflineData = {
+                        finish()
+                        viewModel.openSettings()
+                    },
+                    onDone = finish,
+                ),
+            )
+        }
 
         if (screen is Screen.Home) {
             Text(
