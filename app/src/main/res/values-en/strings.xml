@@ -274,4 +274,9 @@
     <string name="parking_price_24h">24 h €%1$s</string>
     <string name="mosque_next_prayer">%1$s at %2$s (calculated time)</string>
     <string name="place_website">Website</string>
+    <string name="mosque_next_prayer_own">%1$s at %2$s (mosque time)</string>
+    <string name="mosque_jumua">Jumu\'ah %1$s</string>
+    <string name="mosque_jumua_label">Jumu\'ah</string>
+    <string name="mosque_times">Times</string>
+    <string name="mosque_times_hint">Prayer time at the mosque (e.g. 13:45), or delay after the calculated adhan (e.g. +10, follows the seasons). Leave empty: calculated time.</string>
 </resources>

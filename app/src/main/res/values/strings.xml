@@ -284,4 +284,9 @@
     <string name="parking_price_24h">24 h %1$s €</string>
     <string name="mosque_next_prayer">%1$s à %2$s (horaire calculé)</string>
     <string name="place_website">Site</string>
+    <string name="mosque_next_prayer_own">%1$s à %2$s (horaire de la mosquée)</string>
+    <string name="mosque_jumua">Joumoua %1$s</string>
+    <string name="mosque_jumua_label">Joumoua</string>
+    <string name="mosque_times">Horaires</string>
+    <string name="mosque_times_hint">Heure de la prière à la mosquée (ex. 13:45), ou délai après l\'adhan calculé (ex. +10, suit les saisons). Laisser vide : horaire calculé.</string>
 </resources>

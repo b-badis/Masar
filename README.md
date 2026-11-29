@@ -46,7 +46,7 @@ vitesse, péages, parkings, lieux sur la route, mosquées et horaires de prière
 | O1 Stationnement en rue : zone et tarif indicatif à destination, zone voisine moins chère (Paris) | ✅ |
 | N4 Prix des carburants par station (flux officiel prix-carburants, France) : mon carburant en premier, date de mise à jour, tri « Le moins cher » | ✅ |
 | O1 Tarifs des parkings (1 h, 2 h, 24 h) : base nationale des lieux de stationnement et parkings de la Ville de Paris, dans les données hors ligne | ✅ |
-| O5 Mosquées : prochaine prière calculée au lieu de chaque mosquée, lien vers son site quand OpenStreetMap le connaît | ✅ |
+| O5 Mosquées : prochaine prière à chaque mosquée — horaires saisis (heure fixe ou « +10 » après l'adhan, Joumoua) ou calculés ; lien vers son site quand OpenStreetMap le connaît | ✅ |
 | E1 Prix des péages en € | ⏳ données tarifaires à intégrer |
 | I1–I3 Circulation sur le trajet : accidents, bouchons, travaux, fermetures — TomTom (clé gratuite, trafic en direct, France et Tunisie) sinon Bison Futé (réseau national) et chantiers de la Ville de Paris ; résumé dans l'aperçu, bandeau et annonce vocale à 2 km puis 400 m, heure d'arrivée corrigée des bouchons | ✅ |
 | K1 Android Auto, L1 fond de carte hors ligne, N3 carnet de trajets, M7 scan d'adresse | ⏳ à venir |

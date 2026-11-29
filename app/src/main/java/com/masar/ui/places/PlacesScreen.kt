@@ -25,6 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,6 +40,7 @@ import com.masar.R
 import com.masar.data.places.ParkingSort
 import com.masar.data.places.PoiCategory
 import com.masar.data.places.RankedPoi
+import com.masar.data.prayer.matches
 import com.masar.ui.app.PlacesMode
 import com.masar.ui.app.Screen
 import com.masar.ui.components.IconBadge
@@ -58,7 +63,25 @@ fun PlacesScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     details: PlaceDetailsContext = PlaceDetailsContext(),
+    onSaveMosqueTimes: (com.masar.data.prayer.MosqueSchedule) -> Unit = {},
+    onDeleteMosqueTimes: (com.masar.core.geo.GeoPoint) -> Unit = {},
 ) {
+    var editingMosque by remember { mutableStateOf<com.masar.data.places.Poi?>(null) }
+    editingMosque?.let { mosque ->
+        MosqueTimesDialog(
+            mosque = mosque,
+            existing = details.mosqueSchedules.firstOrNull { it.matches(mosque.location) },
+            onSave = {
+                onSaveMosqueTimes(it)
+                editingMosque = null
+            },
+            onDelete = {
+                onDeleteMosqueTimes(mosque.location)
+                editingMosque = null
+            },
+            onDismiss = { editingMosque = null },
+        )
+    }
     val categories = if (state.mode == PlacesMode.ALONG_ROUTE) ALONG_ROUTE_CATEGORIES else AROUND_CATEGORIES
     val visible = if (state.openOnly) state.results.filter { it.openOnArrival != false } else state.results
     Column(
@@ -151,7 +174,10 @@ fun PlacesScreen(
             }
             else -> LazyColumn(modifier = Modifier.testTag("places_results")) {
                 items(visible, key = { it.poi.id }) { ranked ->
-                    PoiRow(ranked, state.mode, details, onClick = { onSelect(ranked) })
+                    PoiRow(ranked, state.mode, details, onClick = { onSelect(ranked) }, onEditTimes = {
+                        editingMosque =
+                            ranked.poi
+                    })
                     HorizontalDivider()
                 }
             }
@@ -160,7 +186,13 @@ fun PlacesScreen(
 }
 
 @Composable
-private fun PoiRow(ranked: RankedPoi, mode: PlacesMode, placeDetails: PlaceDetailsContext, onClick: () -> Unit) {
+private fun PoiRow(
+    ranked: RankedPoi,
+    mode: PlacesMode,
+    placeDetails: PlaceDetailsContext,
+    onClick: () -> Unit,
+    onEditTimes: () -> Unit,
+) {
     val context = LocalContext.current
     val poi = ranked.poi
     val extra = placeExtras(poi, placeDetails)
@@ -228,6 +260,9 @@ private fun PoiRow(ranked: RankedPoi, mode: PlacesMode, placeDetails: PlaceDetai
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (poi.category == PoiCategory.MOSQUE) {
+            androidx.compose.material3.TextButton(onClick = onEditTimes) { Text(stringResource(R.string.mosque_times)) }
         }
         poi.website?.takeIf { poi.category == PoiCategory.MOSQUE || poi.category == PoiCategory.PARKING }?.let { url ->
             androidx.compose.material3.TextButton(onClick = { runCatching { uriHandler.openUri(url) } }) {

@@ -10,8 +10,10 @@ import com.masar.data.fuel.fuelUpdated
 import com.masar.data.places.Poi
 import com.masar.data.places.PoiCategory
 import com.masar.data.prayer.AsrMadhab
+import com.masar.data.prayer.MosquePrayers
+import com.masar.data.prayer.MosqueSchedule
 import com.masar.data.prayer.PrayerMethod
-import com.masar.data.prayer.PrayerTimesCalculator
+import com.masar.data.prayer.forPlace
 import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
@@ -24,6 +26,7 @@ data class PlaceDetailsContext(
     val fuelType: FuelType = FuelType.GAZOLE,
     val prayerMethod: PrayerMethod = PrayerMethod.AUTO,
     val asrMadhab: AsrMadhab = AsrMadhab.STANDARD,
+    val mosqueSchedules: List<MosqueSchedule> = emptyList(),
 )
 
 /**
@@ -78,11 +81,17 @@ private fun parkingLine(poi: Poi): String {
 
 @Composable
 private fun mosqueLine(poi: Poi, details: PlaceDetailsContext): String {
-    val now = ZonedDateTime.now()
-    val method = details.prayerMethod.resolve(poi.location)
-    val next = PrayerTimesCalculator.next(now, poi.location, method, details.asrMadhab) ?: return ""
+    val schedule = details.mosqueSchedules.forPlace(poi.location)
+    val next = MosquePrayers.next(ZonedDateTime.now(), poi.location, details.prayerMethod, details.asrMadhab, schedule)
+        ?: return ""
     val time = next.time.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-    return stringResource(R.string.mosque_next_prayer, stringResource(next.prayer.label()), time)
+    val prayer = stringResource(next.prayer.label())
+    return stringResource(
+        if (next.fromMosque) R.string.mosque_next_prayer_own else R.string.mosque_next_prayer,
+        prayer,
+        time,
+    ) +
+        (schedule?.jumua?.let { " · " + stringResource(R.string.mosque_jumua, it) } ?: "")
 }
 
 private const val MAX_FUELS = 3

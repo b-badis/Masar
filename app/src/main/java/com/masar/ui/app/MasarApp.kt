@@ -102,6 +102,7 @@ fun MasarApp(viewModel: MainViewModel) {
     val downloadingPack by viewModel.downloadingPack.collectAsStateWithLifecycle()
     val packError by viewModel.packError.collectAsStateWithLifecycle()
     val mapLayers by viewModel.mapLayers.collectAsStateWithLifecycle()
+    val mosqueSchedules by viewModel.mosqueSchedules.collectAsStateWithLifecycle()
     var showLayers by rememberSaveable { mutableStateOf(false) }
     val importPack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::importPack)
@@ -341,7 +342,14 @@ fun MasarApp(viewModel: MainViewModel) {
                 onSelect = { viewModel.onPoiSelected(it.poi) },
                 onRetry = viewModel::retryPlaces,
                 onBack = { viewModel.back() },
-                details = PlaceDetailsContext(settings.fuelType, settings.prayerMethod, settings.asrMadhab),
+                details = PlaceDetailsContext(
+                    settings.fuelType,
+                    settings.prayerMethod,
+                    settings.asrMadhab,
+                    mosqueSchedules,
+                ),
+                onSaveMosqueTimes = viewModel::saveMosqueTimes,
+                onDeleteMosqueTimes = viewModel::deleteMosqueTimes,
             )
             Screen.Settings -> SettingsScreen(
                 settings = settings,

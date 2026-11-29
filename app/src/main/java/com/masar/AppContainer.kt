@@ -10,6 +10,7 @@ import com.masar.data.location.LocationRepository
 import com.masar.data.notes.RoadNotesStore
 import com.masar.data.offline.OfflinePacksRepository
 import com.masar.data.places.PlacesRepository
+import com.masar.data.prayer.MosqueTimesStore
 import com.masar.data.prefs.PreferencesStore
 import com.masar.data.prefs.ZoneLabel
 import com.masar.data.routing.RoutingRepository
@@ -52,6 +53,7 @@ class AppContainer(context: Context) {
     val contacts = ContactAddressReader(appContext, io)
     val shortLinks = ShortLinkResolver(httpClient, io)
     val beacons = BeaconStore(appContext, io)
+    val mosqueTimes = MosqueTimesStore(appContext, io)
     private val beaconScanner = BeaconScanner(appContext)
 
     val search = SearchRepository(

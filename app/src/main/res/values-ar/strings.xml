@@ -286,4 +286,9 @@
     <string name="parking_price_24h">24 س %1$s €</string>
     <string name="mosque_next_prayer">%1$s على %2$s (وقت محسوب)</string>
     <string name="place_website">الموقع</string>
+    <string name="mosque_next_prayer_own">%1$s على %2$s (وقت المسجد)</string>
+    <string name="mosque_jumua">الجمعة %1$s</string>
+    <string name="mosque_jumua_label">الجمعة</string>
+    <string name="mosque_times">المواقيت</string>
+    <string name="mosque_times_hint">وقت الصلاة في المسجد (مثل 13:45) أو مدة بعد الأذان المحسوب (مثل ‎+10، تتبع الفصول). اتركه فارغًا: الوقت المحسوب.</string>
 </resources>

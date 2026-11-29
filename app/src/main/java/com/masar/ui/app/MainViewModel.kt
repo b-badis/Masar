@@ -21,6 +21,7 @@ import com.masar.data.places.PlaceRanking
 import com.masar.data.places.Poi
 import com.masar.data.places.PoiCategory
 import com.masar.data.places.RankedPoi
+import com.masar.data.prayer.MosqueSchedule
 import com.masar.data.prayer.NextPrayer
 import com.masar.data.prayer.Prayer
 import com.masar.data.prayer.PrayerMethod
@@ -540,6 +541,17 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             PoiCategory.FUEL -> PlaceRanking.fuel(list, sort) { it.fuelPrice(settings.value.fuelType) }
             else -> list
         }
+
+    /** Horaires saisis pour les mosquées (FEATURES O5). */
+    val mosqueSchedules: StateFlow<List<MosqueSchedule>> = container.mosqueTimes.schedules
+
+    fun saveMosqueTimes(schedule: MosqueSchedule) {
+        viewModelScope.launch { container.mosqueTimes.save(schedule) }
+    }
+
+    fun deleteMosqueTimes(location: GeoPoint) {
+        viewModelScope.launch { container.mosqueTimes.remove(location) }
+    }
 
     fun toggleOpenOnly() = updatePlaces { it.copy(openOnly = !it.openOnly) }
 
