@@ -95,6 +95,17 @@ object PlaceRanking {
         }
     }
 
+    /** Stations (FEATURES N4) : la moins chère pour mon carburant ; sans prix connu, en fin de liste. */
+    fun fuel(ranked: List<RankedPoi>, sort: ParkingSort, price: (Poi) -> Double?): List<RankedPoi> = when (sort) {
+        ParkingSort.CHEAPEST -> ranked.sortedWith(
+            compareBy({
+                price(it.poi) ?: Double.MAX_VALUE
+            }, { it.distanceMeters }),
+        )
+        ParkingSort.CLOSEST -> ranked.sortedBy { it.aheadMeters ?: it.distanceMeters }
+        ParkingSort.RECOMMENDED -> ranked
+    }
+
     private const val WALK_WEIGHT = 0.5
     private const val PRICE_WEIGHT = 0.35
     private const val OPEN_WEIGHT = 0.15

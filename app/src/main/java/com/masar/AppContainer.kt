@@ -5,6 +5,7 @@ import com.masar.core.network.HttpClients
 import com.masar.data.external.CalendarRepository
 import com.masar.data.external.ContactAddressReader
 import com.masar.data.external.ShortLinkResolver
+import com.masar.data.fuel.FuelPriceRepository
 import com.masar.data.location.LocationRepository
 import com.masar.data.notes.RoadNotesStore
 import com.masar.data.offline.OfflinePacksRepository
@@ -65,6 +66,8 @@ class AppContainer(context: Context) {
         client = httpClient,
         language = { InstructionLanguage.valhallaCode() },
     )
+
+    val fuelPrices = FuelPriceRepository(httpClient)
 
     val traffic = TrafficRepository(
         client = httpClient,

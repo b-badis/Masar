@@ -57,6 +57,7 @@ fun PlacesScreen(
     onRetry: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    details: PlaceDetailsContext = PlaceDetailsContext(),
 ) {
     val categories = if (state.mode == PlacesMode.ALONG_ROUTE) ALONG_ROUTE_CATEGORIES else AROUND_CATEGORIES
     val visible = if (state.openOnly) state.results.filter { it.openOnArrival != false } else state.results
@@ -102,7 +103,7 @@ fun PlacesScreen(
                 onClick = onToggleOpenOnly,
                 label = { Text(stringResource(R.string.places_open_on_arrival)) },
             )
-            if (state.category == PoiCategory.PARKING) {
+            if (state.category == PoiCategory.PARKING || state.category == PoiCategory.FUEL) {
                 ParkingSort.entries.forEach { sort ->
                     FilterChip(
                         selected = sort == state.parkingSort,
@@ -150,7 +151,7 @@ fun PlacesScreen(
             }
             else -> LazyColumn(modifier = Modifier.testTag("places_results")) {
                 items(visible, key = { it.poi.id }) { ranked ->
-                    PoiRow(ranked, state.mode, onClick = { onSelect(ranked) })
+                    PoiRow(ranked, state.mode, details, onClick = { onSelect(ranked) })
                     HorizontalDivider()
                 }
             }
@@ -159,9 +160,10 @@ fun PlacesScreen(
 }
 
 @Composable
-private fun PoiRow(ranked: RankedPoi, mode: PlacesMode, onClick: () -> Unit) {
+private fun PoiRow(ranked: RankedPoi, mode: PlacesMode, placeDetails: PlaceDetailsContext, onClick: () -> Unit) {
     val context = LocalContext.current
     val poi = ranked.poi
+    val extra = placeExtras(poi, placeDetails)
     val details = buildList {
         when {
             ranked.aheadMeters != null -> add(
@@ -179,14 +181,8 @@ private fun PoiRow(ranked: RankedPoi, mode: PlacesMode, onClick: () -> Unit) {
             null -> poi.openingHours?.let { add(it) }
         }
         if (poi.category == PoiCategory.PARKING) {
-            val hourly = poi.hourlyPrice
             when {
-                hourly != null -> add(
-                    stringResource(
-                        R.string.parking_hourly,
-                        java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }.format(hourly),
-                    ),
-                )
+                extra.isNotEmpty() -> Unit
                 poi.isFree == true -> add(stringResource(R.string.parking_free))
                 poi.isFree == false -> add(stringResource(R.string.parking_paid))
                 else -> add(stringResource(R.string.parking_price_unknown))
@@ -197,6 +193,7 @@ private fun PoiRow(ranked: RankedPoi, mode: PlacesMode, onClick: () -> Unit) {
         if (poi.category == PoiCategory.HOSPITAL && poi.hasEmergency) add(stringResource(R.string.hospital_emergency))
         if (poi.hasWheelchairAccess) add("♿")
     }
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -215,6 +212,15 @@ private fun PoiRow(ranked: RankedPoi, mode: PlacesMode, onClick: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (extra.isNotEmpty()) {
+                Text(
+                    extra,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 details.joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
@@ -222,6 +228,11 @@ private fun PoiRow(ranked: RankedPoi, mode: PlacesMode, onClick: () -> Unit) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        poi.website?.takeIf { poi.category == PoiCategory.MOSQUE || poi.category == PoiCategory.PARKING }?.let { url ->
+            androidx.compose.material3.TextButton(onClick = { runCatching { uriHandler.openUri(url) } }) {
+                Text(stringResource(R.string.place_website))
+            }
         }
         if (mode == PlacesMode.ALONG_ROUTE) {
             FilledTonalButton(onClick = onClick, modifier = Modifier.heightIn(min = 44.dp)) {

@@ -10,6 +10,7 @@ import com.masar.core.common.Outcome
 import com.masar.core.geo.GeoPoint
 import com.masar.data.external.Appointment
 import com.masar.data.external.ExternalDestination
+import com.masar.data.fuel.fuelPrice
 import com.masar.data.notes.RoadNoteType
 import com.masar.data.offline.PackInfo
 import com.masar.data.offline.ParkingZone
@@ -100,6 +101,8 @@ sealed interface Screen {
         val isLoading: Boolean = true,
         val error: AppError? = null,
         val parkingSort: ParkingSort = ParkingSort.RECOMMENDED,
+        /** Résultats dans l'ordre d'origine (détour sur le trajet, distance), pour revenir à « Recommandé ». */
+        val unsorted: List<RankedPoi> = emptyList(),
         val openOnly: Boolean = true,
         /** Suggestion « mosquée avant la prochaine prière » (FEATURES O5). */
         val beforePrayer: NextPrayer? = null,
@@ -526,9 +529,17 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         loadPlaces()
     }
 
+    /** Le tri sert aux parkings et aux stations (« Le moins cher » : mon carburant). */
     fun setParkingSort(sort: ParkingSort) = updatePlaces { state ->
-        state.copy(parkingSort = sort, results = PlaceRanking.parkings(state.results, sort))
+        state.copy(parkingSort = sort, results = sortPlaces(state.category, state.unsorted, sort))
     }
+
+    private fun sortPlaces(category: PoiCategory, list: List<RankedPoi>, sort: ParkingSort): List<RankedPoi> =
+        when (category) {
+            PoiCategory.PARKING -> PlaceRanking.parkings(list, sort)
+            PoiCategory.FUEL -> PlaceRanking.fuel(list, sort) { it.fuelPrice(settings.value.fuelType) }
+            else -> list
+        }
 
     fun toggleOpenOnly() = updatePlaces { it.copy(openOnly = !it.openOnly) }
 
@@ -554,14 +565,24 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             }
             when (result) {
                 is Outcome.Success -> {
-                    var list = result.value
-                    state.beforePrayer?.let { prayer -> list = NextPrayerFilter.reachableBefore(list, prayer, now) }
-                    if (state.category == PoiCategory.PARKING) list = PlaceRanking.parkings(list, state.parkingSort)
-                    updatePlaces { it.copy(results = list, isLoading = false) }
+                    val unsorted = prepare(state, result.value, now)
+                    val list = sortPlaces(state.category, unsorted, state.parkingSort)
+                    updatePlaces { it.copy(results = list, unsorted = unsorted, isLoading = false) }
                 }
                 is Outcome.Failure -> updatePlaces { it.copy(isLoading = false, error = result.error) }
             }
         }
+    }
+
+    /** Filtre « avant la prière » et prix des carburants (stations françaises). */
+    private suspend fun prepare(state: Screen.Places, results: List<RankedPoi>, now: LocalDateTime): List<RankedPoi> {
+        var list = results
+        state.beforePrayer?.let { prayer -> list = NextPrayerFilter.reachableBefore(list, prayer, now) }
+        if (state.category == PoiCategory.FUEL) {
+            val enriched = container.fuelPrices.enrich(list.map { it.poi }).associateBy { it.id }
+            list = list.map { r -> enriched[r.poi.id]?.let { r.copy(poi = it) } ?: r }
+        }
+        return list
     }
 
     private suspend fun alongRoute(

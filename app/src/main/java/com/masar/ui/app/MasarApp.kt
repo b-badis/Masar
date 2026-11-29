@@ -57,6 +57,7 @@ import com.masar.ui.map.MasarMap
 import com.masar.ui.navigation.NavigationActions
 import com.masar.ui.navigation.NavigationScreen
 import com.masar.ui.navigation.rememberTunnelBluetooth
+import com.masar.ui.places.PlaceDetailsContext
 import com.masar.ui.places.PlacesScreen
 import com.masar.ui.places.label
 import com.masar.ui.prayer.PrayerScreen
@@ -340,6 +341,7 @@ fun MasarApp(viewModel: MainViewModel) {
                 onSelect = { viewModel.onPoiSelected(it.poi) },
                 onRetry = viewModel::retryPlaces,
                 onBack = { viewModel.back() },
+                details = PlaceDetailsContext(settings.fuelType, settings.prayerMethod, settings.asrMadhab),
             )
             Screen.Settings -> SettingsScreen(
                 settings = settings,

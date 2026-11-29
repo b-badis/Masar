@@ -38,7 +38,12 @@ data class Poi(
     }
 
     /** Tarif horaire en euros quand OpenStreetMap le donne (« charge=2.40 EUR/hour », « 3 €/h »…). */
-    val hourlyPrice: Double? get() = PriceParser.eurosPerHour(tags["charge"])
+    val hourlyPrice: Double? get() = tags["price:1h"]?.toDoubleOrNull() ?: PriceParser.eurosPerHour(tags["charge"])
+
+    /** Tarif 24 h (bases officielles de stationnement, via les packs hors ligne). */
+    val dailyPrice: Double? get() = tags["price:24h"]?.toDoubleOrNull()
+
+    val website: String? get() = (tags["website"] ?: tags["contact:website"])?.takeIf { it.startsWith("http") }
 
     val capacity: Int? get() = tags["capacity"]?.toIntOrNull()
     val maxHeight: String? get() = tags["maxheight"]

@@ -83,3 +83,12 @@ val ALONG_ROUTE_CATEGORIES = listOf(
 )
 
 val AROUND_CATEGORIES = listOf(PoiCategory.PARKING) + ALONG_ROUTE_CATEGORIES
+
+fun com.masar.data.fuel.FuelType.label(): Int = when (this) {
+    com.masar.data.fuel.FuelType.GAZOLE -> R.string.fuel_gazole
+    com.masar.data.fuel.FuelType.E10 -> R.string.fuel_e10
+    com.masar.data.fuel.FuelType.SP95 -> R.string.fuel_sp95
+    com.masar.data.fuel.FuelType.SP98 -> R.string.fuel_sp98
+    com.masar.data.fuel.FuelType.E85 -> R.string.fuel_e85
+    com.masar.data.fuel.FuelType.GPLC -> R.string.fuel_gplc
+}

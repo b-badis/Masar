@@ -3,6 +3,7 @@ package com.masar.data.prefs
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.masar.data.fuel.FuelType
 import com.masar.data.prayer.AsrMadhab
 import com.masar.data.prayer.PrayerMethod
 import com.masar.data.routing.RouteOptions
@@ -74,6 +75,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             mapLayers = prefs.getStringSet(KEY_MAP_LAYERS, emptySet()).orEmpty().toSet(),
             trafficEnabled = prefs.getBoolean(KEY_TRAFFIC, true),
             tomTomKey = prefs.getString(KEY_TOMTOM_KEY, null).orEmpty(),
+            fuelType = enumOrDefault(prefs.getString(KEY_FUEL_TYPE, null), FuelType.GAZOLE),
         )
     }
 
@@ -100,6 +102,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putStringSet(KEY_MAP_LAYERS, updated.mapLayers)
             putBoolean(KEY_TRAFFIC, updated.trafficEnabled)
             putString(KEY_TOMTOM_KEY, updated.tomTomKey.trim())
+            putString(KEY_FUEL_TYPE, updated.fuelType.name)
         }
     }
 
@@ -221,6 +224,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_MAP_LAYERS = "map_layers"
         const val KEY_TRAFFIC = "traffic_enabled"
         const val KEY_TOMTOM_KEY = "tomtom_key"
+        const val KEY_FUEL_TYPE = "fuel_type"
         const val DEFAULT_SPEED_TOLERANCE = 5
         const val MAX_HISTORY = 8
     }
@@ -246,6 +250,8 @@ data class AppSettings(
     val trafficEnabled: Boolean = true,
     /** Clé TomTom personnelle (gratuite), gardée uniquement sur le téléphone. */
     val tomTomKey: String = "",
+    /** Carburant mis en avant et utilisé pour « Le moins cher ». */
+    val fuelType: FuelType = FuelType.GAZOLE,
 )
 
 const val ZONES_LAYER = "STREET_PARKING_ZONES"

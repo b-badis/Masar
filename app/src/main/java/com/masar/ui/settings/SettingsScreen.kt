@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material.icons.rounded.Speed
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.masar.BuildConfig
 import com.masar.R
+import com.masar.data.fuel.FuelType
 import com.masar.data.prayer.AsrMadhab
 import com.masar.data.prayer.PrayerMethod
 import com.masar.data.prefs.AppSettings
@@ -58,6 +60,7 @@ import com.masar.data.prefs.SpeedDisplay
 import com.masar.data.prefs.ZoneLabel
 import com.masar.ui.components.IconBadge
 import com.masar.ui.components.ScreenHeader
+import com.masar.ui.places.label
 
 /** Réglages sur un seul écran, en quelques cartes, sans sous-menus (FEATURES J1, J3). */
 @Composable
@@ -145,6 +148,13 @@ fun SettingsScreen(
                 ChoiceRow(AsrMadhab.entries, settings.asrMadhab, label = { stringResource(it.label()) }) { v ->
                     onUpdate { it.copy(asrMadhab = v) }
                 }
+            }
+        }
+
+        Section {
+            Label(Icons.Rounded.LocalGasStation, stringResource(R.string.settings_fuel))
+            ChoiceRow(FuelType.entries, settings.fuelType, label = { stringResource(it.label()) }) { v ->
+                onUpdate { it.copy(fuelType = v) }
             }
         }
 

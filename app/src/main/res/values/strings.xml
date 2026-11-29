@@ -270,4 +270,18 @@
         <item quantity="many">+ %d autres</item>
         <item quantity="other">+ %d autres</item>
     </plurals>
+    <string name="fuel_gazole">Gazole</string>
+    <string name="fuel_e10">SP95-E10</string>
+    <string name="fuel_sp95">SP95</string>
+    <string name="fuel_sp98">SP98</string>
+    <string name="fuel_e85">E85</string>
+    <string name="fuel_gplc">GPL</string>
+    <string name="fuel_price">%1$s %2$s €</string>
+    <string name="fuel_updated">il y a %1$s</string>
+    <string name="settings_fuel">Mon carburant</string>
+    <string name="parking_price_1h">1 h %1$s €</string>
+    <string name="parking_price_2h">2 h %1$s €</string>
+    <string name="parking_price_24h">24 h %1$s €</string>
+    <string name="mosque_next_prayer">%1$s à %2$s (horaire calculé)</string>
+    <string name="place_website">Site</string>
 </resources>
