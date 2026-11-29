@@ -353,4 +353,7 @@
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_start">Let\'s go</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">Phone</string>
+    <string name="settings_language_hint">Changing the language restarts the app (guidance in progress resumes on its own).</string>
 </resources>

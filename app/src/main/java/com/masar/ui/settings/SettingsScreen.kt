@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mosque
@@ -56,6 +57,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.masar.BuildConfig
 import com.masar.R
+import com.masar.core.locale.AppLanguage
+import com.masar.core.locale.AppLocale
 import com.masar.data.fuel.FuelType
 import com.masar.data.prayer.AsrMadhab
 import com.masar.data.prayer.PrayerMethod
@@ -97,6 +100,8 @@ fun SettingsScreen(
     onShareCrashLog: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    language: AppLanguage = AppLocale.current,
+    onLanguage: (AppLanguage) -> Unit = {},
 ) {
     var showCrashLog by rememberSaveable { mutableStateOf(false) }
     var confirmClearAll by rememberSaveable { mutableStateOf(false) }
@@ -110,6 +115,18 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         ScreenHeader(title = stringResource(R.string.settings_title), onBack = onBack)
+
+        Section {
+            Label(Icons.Rounded.Language, stringResource(R.string.settings_language))
+            ChoiceRow(AppLanguage.entries, language, label = {
+                if (it == AppLanguage.SYSTEM) stringResource(R.string.settings_language_system) else it.nativeName
+            }) { v -> onLanguage(v) }
+            Text(
+                stringResource(R.string.settings_language_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         Section {
             SwitchRow(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.settings_voice), voiceEnabled) {

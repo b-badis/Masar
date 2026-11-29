@@ -369,4 +369,7 @@
     <string name="onboarding_skip">تخطي</string>
     <string name="onboarding_next">التالي</string>
     <string name="onboarding_start">هيا بنا</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_language_system">الهاتف</string>
+    <string name="settings_language_hint">تغيير اللغة يعيد تشغيل التطبيق (يُستأنف التوجيه الجاري تلقائيًا).</string>
 </resources>

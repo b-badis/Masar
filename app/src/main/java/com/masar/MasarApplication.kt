@@ -1,8 +1,11 @@
 package com.masar
 
 import android.app.Application
+import android.content.Context
+import android.content.res.Configuration
 import android.os.StrictMode
 import com.masar.core.crash.CrashLog
+import com.masar.core.locale.AppLocale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,6 +20,15 @@ class MasarApplication : Application() {
 
     /** Portée liée à la vie de l'application (et non GlobalScope) pour les tâches de démarrage. */
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLocale.wrap(base))
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLocale.reapplyDefault()
+    }
 
     override fun onCreate() {
         super.onCreate()

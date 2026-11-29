@@ -91,7 +91,7 @@ private const val MINUTES_PER_HOUR = 60
  * les écrans se superposent à elle.
  */
 @Composable
-fun MasarApp(viewModel: MainViewModel) {
+fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLanguage) -> Unit = {}) {
     val context = LocalContext.current
     val screen by viewModel.screen.collectAsStateWithLifecycle()
     val hasPermission by viewModel.locationPermission.collectAsStateWithLifecycle()
@@ -526,6 +526,7 @@ fun MasarApp(viewModel: MainViewModel) {
                 backupMessage = backupMessage,
                 onClearAll = viewModel::clearAllData,
                 onShareCrashLog = share,
+                onLanguage = onLanguage,
                 onBack = { viewModel.back() },
             )
             Screen.Prayer -> PrayerScreen(

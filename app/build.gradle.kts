@@ -15,6 +15,13 @@ plugins {
 val releaseKeystorePath: String? = System.getenv("MASAR_KEYSTORE_PATH")
 
 android {
+    // Toutes les langues restent dans l'appli : la langue se choisit dans les Réglages.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     namespace = "com.masar"
     compileSdk = 36
 

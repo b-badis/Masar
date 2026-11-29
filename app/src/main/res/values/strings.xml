@@ -364,4 +364,7 @@
     <string name="onboarding_skip">Passer</string>
     <string name="onboarding_next">Suivant</string>
     <string name="onboarding_start">C\'est parti</string>
+    <string name="settings_language">Langue</string>
+    <string name="settings_language_system">Téléphone</string>
+    <string name="settings_language_hint">Changer de langue relance l\'appli (un guidage en cours reprend tout seul).</string>
 </resources>
