@@ -12,6 +12,8 @@ internal data class ValhallaRouteRequest(
     val alternates: Int,
     val language: String,
     val units: String = "kilometers",
+    /** Zones à éviter (anneaux [lon, lat]) ; absent quand il n'y en a pas. */
+    @SerialName("exclude_polygons") val excludePolygons: List<List<List<Double>>>? = null,
 )
 
 @Serializable

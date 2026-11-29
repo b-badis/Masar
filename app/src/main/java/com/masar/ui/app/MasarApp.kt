@@ -339,6 +339,19 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 .orEmpty().map { it.incident },
             styleUrl = if (isNight) OPEN_FREE_MAP_DARK_STYLE else OPEN_FREE_MAP_STYLE,
             styleJson = offlineStyle,
+            routeLabels = if (isNavigating) {
+                emptyList()
+            } else {
+                preview?.routes.orEmpty().mapIndexed { index, route ->
+                    listOfNotNull(
+                        com.masar.ui.format.Formatters.duration(context, route.durationSeconds),
+                        preview?.costs?.getOrNull(index)?.let {
+                            com.masar.ui.format.Formatters.money(context, it.total, it.currency)
+                        },
+                    ).joinToString(" · ")
+                }
+            },
+            onRouteClick = if (!isNavigating && (preview?.routes?.size ?: 0) > 1) viewModel::selectRoute else null,
             // Nuit : selon le soleil, ou automatiquement dans un tunnel / sans GPS (FEATURES C5, H1).
             night = isNight ||
                 (
@@ -461,6 +474,10 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 onInteraction = viewModel::cancelCountdown,
                 onParking = { viewModel.openPlaces(PlacesMode.AROUND_DESTINATION, PoiCategory.PARKING) },
                 onParkAt = viewModel::parkAt,
+                onAlongRoute = { category -> viewModel.openPlaces(PlacesMode.ALONG_ROUTE, category) },
+                onRemoveStop = viewModel::removePreviewStop,
+                onAvoidZfe = viewModel::avoidZfe,
+                autonomyKm = settings.autonomyKm,
                 carPhoto = viewModel.carPhoto.file.takeIf {
                     current.mode == com.masar.data.routing.TravelMode.WALK &&
                         current.destination == parkedCar &&

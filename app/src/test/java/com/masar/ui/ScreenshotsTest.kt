@@ -109,6 +109,27 @@ class ScreenshotsTest {
             "$screen : éléments touchables sans libellé : " + unlabelled.joinToString { "${it.boundsInRoot}" },
             unlabelled.isEmpty(),
         )
+        // Zones tactiles : les composants Material étendent eux-mêmes la zone de toucher à 48 dp à partir de
+        // 32 dp visibles ; on vérifie la taille complète de chaque élément (même coupé par le bord de l'écran).
+        val density = compose.density.density
+        val minPx = MIN_VISIBLE_DP * density - 1
+        val tooSmall = compose.onAllNodes(
+            androidx.compose.ui.test.hasClickAction(),
+        ).fetchSemanticsNodes().filter { node ->
+            node.size.width > 0 && node.size.height > 0 && (node.size.width < minPx || node.size.height < minPx)
+        }
+        org.junit.Assert.assertTrue(
+            "$screen : zones tactiles trop petites : " + tooSmall.joinToString {
+                "${it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) {
+                    null
+                }} ${it.boundsInRoot}"
+            },
+            tooSmall.isEmpty(),
+        )
+    }
+
+    private companion object {
+        const val MIN_VISIBLE_DP = 32f
     }
 
     private val destination = Place.of(
@@ -233,6 +254,14 @@ class ScreenshotsTest {
                 ),
                 isLoading = false,
                 countdown = 7,
+                costs = listOf(
+                    com.masar.data.cost.TripCost(0.62, com.masar.data.cost.Energy.FUEL, 1.79, true, 1.11, null, "EUR"),
+                    com.masar.data.cost.TripCost(0.51, com.masar.data.cost.Energy.FUEL, 1.79, true, 0.91, null, "EUR"),
+                ),
+                tags = listOf(
+                    setOf(com.masar.data.routing.RouteTag.FASTEST),
+                    setOf(com.masar.data.routing.RouteTag.SHORTEST),
+                ),
                 traffic = com.masar.data.traffic.TrafficReport(
                     listOf(
                         com.masar.data.traffic.RouteIncident(sampleIncident, 3_200.0),

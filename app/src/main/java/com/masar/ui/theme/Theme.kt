@@ -19,6 +19,7 @@ val MasarNavy = Color(0xFF122140)
 val MasarNavyLight = Color(0xFF1E3260)
 val MasarTeal = Color(0xFF057277)
 val MasarOrange = Color(0xFFE06A43)
+val MasarOrangeAccessible = Color(0xFFB9502B)
 val MasarGold = Color(0xFFC89A45)
 
 /** Couleurs du guidage : bandeau de manœuvre, tracé, alertes. */
@@ -31,9 +32,10 @@ object GuidanceColors {
     val Positive = Color(0xFF1E8E3E)
 }
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = MasarOrange,
-    onPrimary = Color.White,
+    // Texte foncé sur l'orange : contraste 5,4:1 (WCAG AA).
+    onPrimary = Color(0xFF2A0E04),
     primaryContainer = Color(0xFF5A2A1A),
     onPrimaryContainer = Color(0xFFFFDBCF),
     secondary = Color(0xFF4FB8BC),
@@ -51,8 +53,9 @@ private val DarkColors = darkColorScheme(
     error = Color(0xFFFF8A80),
 )
 
-private val LightColors = lightColorScheme(
-    primary = MasarOrange,
+internal val LightColors = lightColorScheme(
+    // Orange un peu plus soutenu que la marque : texte blanc lisible (4,95:1, WCAG AA).
+    primary = MasarOrangeAccessible,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFFE3D8),
     onPrimaryContainer = Color(0xFF5A2A1A),

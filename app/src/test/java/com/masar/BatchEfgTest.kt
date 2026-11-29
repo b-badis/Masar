@@ -73,6 +73,16 @@ class BatchEfgTest {
     }
 
     @Test
+    fun `only small zones can be avoided by the route server`() {
+        val zones = LowEmissionZoneParser.parse(geojson)
+        assertFalse(zones[0].avoidable) // ~50 km de contour
+        val small = LowEmissionZoneParser.parse(
+            """{"features":[{"properties":{"id":"S","vp_critair":"V3"},"geometry":{"type":"Polygon","coordinates":[[[2.30,48.85],[2.31,48.85],[2.31,48.86],[2.30,48.86],[2.30,48.85]]]}}]}""",
+        ).single()
+        assertTrue(small.avoidable) // ~3,7 km de contour
+    }
+
+    @Test
     fun `gps slows down after twenty seconds stopped and resumes at once`() {
         val pacer = GpsPacer(1_000)
         assertEquals(1_000, pacer.intervalFor(12f, 0))

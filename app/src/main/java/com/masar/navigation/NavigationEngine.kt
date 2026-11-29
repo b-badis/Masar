@@ -140,7 +140,8 @@ class NavigationEngine(
     private var trafficJob: Job? = null
     private val phrases = InstructionLanguage.phrases()
 
-    fun start(destination: Place, route: Route, routeOptions: RouteOptions, muted: Boolean) {
+    /** [stop] : étape déjà incluse dans [route] (choisie avant le départ), gardée lors des recalculs. */
+    fun start(destination: Place, route: Route, routeOptions: RouteOptions, muted: Boolean, stop: Place? = null) {
         stop()
         val newScope = CoroutineScope(SupervisorJob() + worker)
         scope = newScope
@@ -158,6 +159,7 @@ class NavigationEngine(
             isRerouting = false,
             isMuted = muted,
             options = routeOptions,
+            stop = stop,
         )
         newScope.launch {
             useRoute(route, announceDeparture = true)

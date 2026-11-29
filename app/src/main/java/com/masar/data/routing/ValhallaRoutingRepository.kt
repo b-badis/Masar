@@ -93,6 +93,8 @@ class ValhallaRoutingRepository(
             // Valhalla ne calcule pas d'alternatives avec des étapes intermédiaires.
             alternates = if (via.isEmpty()) alternatives else 0,
             language = language(),
+            excludePolygons = options.excludeZones.takeIf { it.isNotEmpty() }
+                ?.map { ring -> ring.map { listOf(it.longitude, it.latitude) } },
         )
     }
 

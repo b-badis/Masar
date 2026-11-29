@@ -25,20 +25,31 @@ import kotlinx.coroutines.coroutineScope
  */
 class RoutePlanner(private val routing: RoutingRepository, private val fuelPrices: () -> FuelPriceRepository) {
 
-    suspend fun routes(from: GeoPoint, to: GeoPoint, options: RouteOptions, heading: Double?): Outcome<List<Route>> =
-        coroutineScope {
-            val base = routing.routes(from, to, options, heading)
-            if (base !is Outcome.Success || options.mode != TravelMode.CAR) return@coroutineScope base
-            val variants = buildList {
-                if (!options.avoidTolls && base.value.any { it.hasTolls }) add(options.copy(avoidTolls = true))
-                if (!options.avoidHighways && base.value.any { it.hasHighways }) add(options.copy(avoidHighways = true))
-            }.map { variant ->
-                async {
-                    (routing.routes(from, to, variant, heading, alternatives = 0) as? Outcome.Success)?.value.orEmpty()
-                }
-            }.awaitAll().flatten()
-            Outcome.Success(RouteVariants.merge(base.value + variants))
+    suspend fun routes(
+        from: GeoPoint,
+        to: GeoPoint,
+        options: RouteOptions,
+        heading: Double?,
+        via: List<GeoPoint> = emptyList(),
+    ): Outcome<List<Route>> = coroutineScope {
+        val base = routing.routes(from, to, options, heading, via = via)
+        // Pas de variantes avec une étape : le serveur ne calcule pas d'alternatives dans ce cas.
+        if (base !is Outcome.Success ||
+            options.mode != TravelMode.CAR ||
+            via.isNotEmpty()
+        ) {
+            return@coroutineScope base
         }
+        val variants = buildList {
+            if (!options.avoidTolls && base.value.any { it.hasTolls }) add(options.copy(avoidTolls = true))
+            if (!options.avoidHighways && base.value.any { it.hasHighways }) add(options.copy(avoidHighways = true))
+        }.map { variant ->
+            async {
+                (routing.routes(from, to, variant, heading, alternatives = 0) as? Outcome.Success)?.value.orEmpty()
+            }
+        }.awaitAll().flatten()
+        Outcome.Success(RouteVariants.merge(base.value + variants))
+    }
 
     /** Coût de chaque itinéraire, dans le même ordre (null si la voiture n'est pas concernée). */
     suspend fun costs(routes: List<Route>, settings: AppSettings): List<TripCost?> = coroutineScope {

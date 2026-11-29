@@ -9,6 +9,8 @@ data class RouteOptions(
     val avoidHighways: Boolean = false,
     val avoidFerries: Boolean = false,
     val mode: TravelMode = TravelMode.CAR,
+    /** Zones à contourner (petite ZFE interdite à ma vignette), pour ce calcul seulement. */
+    val excludeZones: List<List<com.masar.core.geo.GeoPoint>> = emptyList(),
 )
 
 enum class ManeuverType {

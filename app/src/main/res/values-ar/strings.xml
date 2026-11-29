@@ -471,4 +471,12 @@
     <string name="favorite_removed">أُزيل %1$s من المفضلة</string>
     <string name="car_forgotten">نُسيت السيارة</string>
     <string name="trips_month_cost">هذا الشهر: ≈ %1$s للوقود والرسوم</string>
+    <string name="stop_remove">إزالة</string>
+    <string name="fuel_stop_tip">رحلة %1$s، أطول من مدى سيارتك: خطط للتزود بالوقود.</string>
+    <string name="fuel_stop_find">المحطات</string>
+    <string name="along_route_title">على الطريق</string>
+    <string name="along_route_fuel">وقود</string>
+    <string name="along_route_charging">شحن</string>
+    <string name="along_route_rest">استراحة</string>
+    <string name="zfe_avoid">تجنب المنطقة</string>
 </resources>

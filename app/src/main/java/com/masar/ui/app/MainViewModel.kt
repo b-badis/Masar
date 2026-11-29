@@ -103,6 +103,10 @@ sealed interface Screen {
         val costs: List<com.masar.data.cost.TripCost?> = emptyList(),
         /** Badges de chaque itinéraire (le plus rapide, le moins cher…). */
         val tags: List<Set<com.masar.data.routing.RouteTag>> = emptyList(),
+        /** Étape choisie avant de partir (station sur le trajet…). */
+        val stop: Place? = null,
+        /** Zone à faibles émissions à contourner (petite zone seulement). */
+        val avoidZone: com.masar.data.zfe.LowEmissionZone? = null,
     ) : Screen {
         val selectedCost: com.masar.data.cost.TripCost? get() = costs.getOrNull(selected)
     }
@@ -549,12 +553,16 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             val result = container.routePlanner.routes(
                 from = origin.toGeoPoint(),
                 to = preview.destination.location,
-                options = routeOptions.value.copy(mode = preview.mode),
+                options = routeOptions.value.copy(
+                    mode = preview.mode,
+                    excludeZones = preview.avoidZone?.rings.orEmpty(),
+                ),
                 heading = if (origin.hasBearing() && origin.hasSpeed() && origin.speed > MOVING_MPS) {
                     origin.bearing.toDouble()
                 } else {
                     null
                 },
+                via = listOfNotNull(preview.stop?.location),
             )
             when (result) {
                 is Outcome.Success -> {
@@ -679,6 +687,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             route = route,
             routeOptions = routeOptions.value.copy(mode = preview.mode),
             muted = !voiceEnabled.value,
+            stop = preview.stop,
         )
         container.startNavigationService()
         _screen.value = Screen.Navigation
@@ -1048,22 +1057,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             val now = LocalDateTime.now()
             val active = engine.state.value as? NavigationState.Active
             val result: Outcome<List<RankedPoi>> = when {
-                state.mode == PlacesMode.ALONG_ROUTE && active != null -> alongRoute(state.category, active, now)
-                state.reference != null -> {
-                    val radius = if (state.category == PoiCategory.PARKING) PARKING_RADIUS_M else AROUND_RADIUS_M
-                    when (val r = container.places.around(state.category, state.reference, radius)) {
-                        is Outcome.Success -> {
-                            val pois = if (state.category == PoiCategory.PARKING) {
-                                container.parisParkingPrices.enrich(r.value, state.reference, radius)
-                                    .filter { it.fitsHeight(settings.value.vehicleHeightM) }
-                            } else {
-                                r.value
-                            }
-                            Outcome.Success(PlaceRanking.around(pois, state.reference, now))
-                        }
-                        is Outcome.Failure -> r
-                    }
-                }
+                state.mode == PlacesMode.ALONG_ROUTE && active != null ->
+                    alongRoute(state.category, active.route.geometry, active.progress?.distanceAlongMeters ?: 0.0, now)
+                state.mode == PlacesMode.ALONG_ROUTE && previewRoute(state) != null ->
+                    alongRoute(state.category, previewRoute(state)!!.geometry, 0.0, now)
+                state.reference != null -> around(state.category, state.reference, now)
                 else -> Outcome.Failure(AppError.NoLocation)
             }
             when (result) {
@@ -1074,6 +1072,27 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 }
                 is Outcome.Failure -> updatePlaces { it.copy(isLoading = false, error = result.error) }
             }
+        }
+    }
+
+    /** Lieux autour d'un point ; parkings trop bas pour le véhicule écartés, tarifs parisiens ajoutés. */
+    private suspend fun around(
+        category: PoiCategory,
+        reference: GeoPoint,
+        now: LocalDateTime,
+    ): Outcome<List<RankedPoi>> {
+        val radius = if (category == PoiCategory.PARKING) PARKING_RADIUS_M else AROUND_RADIUS_M
+        return when (val r = container.places.around(category, reference, radius)) {
+            is Outcome.Success -> {
+                val pois = if (category == PoiCategory.PARKING) {
+                    container.parisParkingPrices.enrich(r.value, reference, radius)
+                        .filter { it.fitsHeight(settings.value.vehicleHeightM) }
+                } else {
+                    r.value
+                }
+                Outcome.Success(PlaceRanking.around(pois, reference, now))
+            }
+            is Outcome.Failure -> r
         }
     }
 
@@ -1088,13 +1107,16 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         return list
     }
 
+    /** Itinéraire de l'aperçu d'où vient la recherche « sur le trajet » avant le départ. */
+    private fun previewRoute(state: Screen.Places): Route? =
+        (state.returnTo as? Screen.Preview)?.let { it.routes.getOrNull(it.selected) }
+
     private suspend fun alongRoute(
         category: PoiCategory,
-        active: NavigationState.Active,
+        geometry: com.masar.core.geo.RouteGeometry,
+        along: Double,
         now: LocalDateTime,
     ): Outcome<List<RankedPoi>> {
-        val geometry = active.route.geometry
-        val along = active.progress?.distanceAlongMeters ?: 0.0
         val line = geometry.sample(along, along + ALONG_ROUTE_LOOKAHEAD_M, ALONG_ROUTE_SAMPLE_STEP_M)
         return when (val r = container.places.alongLine(category, line, ALONG_ROUTE_RADIUS_M)) {
             is Outcome.Success -> Outcome.Success(PlaceRanking.alongRoute(r.value, geometry, along, now))
@@ -1110,9 +1132,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             location = poi.location,
             kind = PlaceKind.POI,
         )
+        val fromPreview = state.returnTo as? Screen.Preview
         if (state.mode == PlacesMode.ALONG_ROUTE && engine.state.value is NavigationState.Active) {
             engine.addStop(place)
             _screen.value = Screen.Navigation
+        } else if (state.mode == PlacesMode.ALONG_ROUTE && fromPreview != null) {
+            // Avant le départ : même destination, en passant par ce lieu.
+            _screen.value = fromPreview.copy(stop = place, autoStart = false, countdown = null)
+            loadRoutes()
         } else {
             showPreview(place, suggestParkings = poi.category != PoiCategory.PARKING, autoStart = false)
         }
@@ -1156,6 +1183,20 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun repeatInstruction() = engine.repeatInstruction()
+
+    /** Contourne la petite ZFE traversée par l'itinéraire (le serveur refuse les grandes zones). */
+    fun avoidZfe() {
+        val zone = (_screen.value as? Screen.Preview)?.zfe?.zone?.takeIf { it.avoidable } ?: return
+        cancelCountdown()
+        updatePreview { it.copy(avoidZone = zone, zfe = null) }
+        loadRoutes()
+    }
+
+    /** Retire l'étape choisie avant de partir et recalcule. */
+    fun removePreviewStop() {
+        updatePreview { it.copy(stop = null) }
+        loadRoutes()
+    }
 
     fun toggleVoice() {
         val enabled = !voiceEnabled.value

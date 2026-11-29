@@ -74,11 +74,22 @@ fun addOverlayLayers(style: Style, density: Float) {
 
     // Circulation, sous le tracé de l'itinéraire mais au-dessus du fond de carte.
     style.addSource(GeoJsonSource(TRAFFIC_SOURCE))
+    // Daltonisme : bouchon ou fermeture en trait plein, gêne (travaux, voie fermée) en pointillés —
+    // la différence se lit sans les couleurs.
+    val severe = Expression.eq(Expression.get(PROP_COLOR), Expression.literal(SEVERE))
     style.addLayer(
-        LineLayer("masar-traffic-line", TRAFFIC_SOURCE).withProperties(
+        LineLayer("masar-traffic-line", TRAFFIC_SOURCE).withFilter(severe).withProperties(
             PropertyFactory.lineColor(Expression.toColor(Expression.get(PROP_COLOR))),
             PropertyFactory.lineWidth(9f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+    style.addLayer(
+        LineLayer("masar-traffic-line-dashed", TRAFFIC_SOURCE).withFilter(Expression.not(severe)).withProperties(
+            PropertyFactory.lineColor(Expression.toColor(Expression.get(PROP_COLOR))),
+            PropertyFactory.lineWidth(8f),
+            PropertyFactory.lineDasharray(arrayOf(1.2f, 0.9f)),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ),
     )

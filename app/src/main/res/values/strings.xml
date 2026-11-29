@@ -460,4 +460,12 @@
     <string name="favorite_removed">%1$s retiré des favoris</string>
     <string name="car_forgotten">Voiture oubliée</string>
     <string name="trips_month_cost">Ce mois-ci : ≈ %1$s de carburant et de péages</string>
+    <string name="stop_remove">Retirer</string>
+    <string name="fuel_stop_tip">Trajet de %1$s, plus long que votre autonomie : prévoyez un plein.</string>
+    <string name="fuel_stop_find">Stations</string>
+    <string name="along_route_title">Sur le trajet</string>
+    <string name="along_route_fuel">Essence</string>
+    <string name="along_route_charging">Recharge</string>
+    <string name="along_route_rest">Aire</string>
+    <string name="zfe_avoid">Contourner la zone</string>
 </resources>

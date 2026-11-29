@@ -56,6 +56,14 @@ data class LowEmissionZone(
     private val minLon = rings.minOf { r -> r.minOf { it.longitude } }
     private val maxLon = rings.maxOf { r -> r.maxOf { it.longitude } }
 
+    /** Longueur totale des contours (m) : le serveur d'itinéraires ne contourne que les petites zones. */
+    val perimeterMeters: Double = rings.sumOf { ring ->
+        ring.zipWithNext { a, b -> com.masar.core.geo.GeoMath.distanceMeters(a, b) }.sum()
+    }
+
+    /** Assez petite pour être contournée par le serveur d'itinéraires (limite d'environ 10 km de contour). */
+    val avoidable: Boolean get() = perimeterMeters <= MAX_AVOID_PERIMETER_M
+
     fun isActive(day: LocalDate): Boolean =
         (start == null || !day.isBefore(start)) && (end == null || !day.isAfter(end))
 
@@ -73,6 +81,8 @@ data class LowEmissionZone(
         return inside
     }
 }
+
+private const val MAX_AVOID_PERIMETER_M = 9_500.0
 
 /** La voiture n'a pas le droit d'entrer dans [zone] (à ces [hours]) : le trajet la traverse. */
 data class ZfeWarning(val zone: LowEmissionZone, val vehicle: CritAir, val destinationInside: Boolean)

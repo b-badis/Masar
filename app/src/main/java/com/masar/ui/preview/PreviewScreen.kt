@@ -25,15 +25,9 @@ import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.DirectionsBoat
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.Navigation
-import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Toll
 import androidx.compose.material3.AssistChip
@@ -50,8 +44,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,6 +92,12 @@ fun PreviewScreen(
     onParkAt: (com.masar.data.places.Poi) -> Unit = {},
     /** Retour à la voiture : photo de la place prise en se garant (null s'il n'y en a pas). */
     carPhoto: java.io.File? = null,
+    /** Chercher un lieu sur le trajet avant de partir (station, recharge, aire). */
+    onAlongRoute: (com.masar.data.places.PoiCategory) -> Unit = {},
+    onRemoveStop: () -> Unit = {},
+    onAvoidZfe: () -> Unit = {},
+    /** Autonomie avec un plein (km) : conseil de pause carburant sur les longs trajets. */
+    autonomyKm: Int? = null,
     carPhotoVersion: Int = 0,
 ) {
     val currentOnInteraction by androidx.compose.runtime.rememberUpdatedState(onInteraction)
@@ -142,7 +140,20 @@ fun PreviewScreen(
                     else -> RoutesBlock(state, onSelectRoute, onStart)
                 }
                 carPhoto?.let { CarPhoto(it, carPhotoVersion) }
-                state.zfe?.let { ZfeLine(it) }
+                state.stop?.let { StopLine(it, onRemoveStop) }
+                val selectedRoute = state.routes.getOrNull(state.selected)
+                if (state.mode == TravelMode.CAR && selectedRoute != null && needsFuelStop(selectedRoute, autonomyKm)) {
+                    FuelStopTip(selectedRoute.distanceMeters) { onAlongRoute(com.masar.data.places.PoiCategory.FUEL) }
+                }
+                state.zfe?.let {
+                    ZfeLine(
+                        it,
+                        onAvoid = onAvoidZfe.takeIf { _ ->
+                            it.zone.avoidable &&
+                                !it.destinationInside
+                        },
+                    )
+                }
                 if (state.mode == TravelMode.CAR && !state.isLoading && state.error == null) {
                     state.selectedCost?.let { CostDetails(it, state) }
                 }
@@ -158,6 +169,12 @@ fun PreviewScreen(
                         onInteraction()
                         onParkAt(it)
                     }, onSeeAll = onParking)
+                }
+                if (state.mode == TravelMode.CAR && !state.isLoading && state.routes.isNotEmpty()) {
+                    AlongRouteRow { category ->
+                        onInteraction()
+                        onAlongRoute(category)
+                    }
                 }
                 if (state.mode == TravelMode.CAR) {
                     OptionsRow(options = options, onParking = onParking, onChange = {
@@ -468,7 +485,7 @@ private const val PHOTO_MAX_PX = 1_080
 
 /** « Zone à faibles émissions : interdite à votre Crit'Air 4 · Mo-Fr 08:00-20:00 ». */
 @Composable
-private fun ZfeLine(warning: com.masar.data.zfe.ZfeWarning) {
+private fun ZfeLine(warning: com.masar.data.zfe.ZfeWarning, onAvoid: (() -> Unit)?) {
     val zone = warning.zone
     val vehicle = if (warning.vehicle == com.masar.data.zfe.CritAir.UNCLASSIFIED) {
         stringResource(R.string.critair_unclassified)
@@ -499,258 +516,15 @@ private fun ZfeLine(warning: com.masar.data.zfe.ZfeWarning) {
             )
         }
     }
-}
-
-/**
- * « Partir à… » / « Arriver à… » : heure d'arrivée pour un départ choisi, ou heure de départ pour arriver à
- * l'heure (durée de l'itinéraire choisi, retard des bouchons actuels compris).
- */
-@Composable
-private fun TimePlanner(durationSeconds: Double) {
-    val context = LocalContext.current
-    var plan by rememberSaveable { mutableStateOf<Pair<Boolean, Int>?>(null) }
-    fun pick(arriveBy: Boolean) {
-        val now = java.time.LocalTime.now()
-        android.app.TimePickerDialog(
-            context,
-            { _, hour, minute -> plan = arriveBy to (hour * MINUTES_PER_HOUR + minute) },
-            now.hour,
-            now.minute,
-            android.text.format.DateFormat.is24HourFormat(context),
-        ).show()
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.AssistChip(
-            onClick = { pick(arriveBy = false) },
-            label = { Text(stringResource(R.string.plan_depart_at)) },
-            leadingIcon = { Icon(Icons.Rounded.Schedule, contentDescription = null) },
-        )
-        androidx.compose.material3.AssistChip(
-            onClick = { pick(arriveBy = true) },
-            label = { Text(stringResource(R.string.plan_arrive_by)) },
-            leadingIcon = { Icon(Icons.Rounded.Flag, contentDescription = null) },
-        )
-    }
-    plan?.let { (arriveBy, minutes) ->
-        val chosen = java.time.LocalTime.of(minutes / MINUTES_PER_HOUR, minutes % MINUTES_PER_HOUR)
-        val other = TripTimes.other(chosen, durationSeconds, arriveBy)
-        val format = java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
-        Text(
-            stringResource(
-                if (arriveBy) R.string.plan_result_arrive else R.string.plan_result_depart,
-                chosen.format(format),
-                other.format(format),
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
-}
-
-/** Calcul pur (testé) : départ ↔ arrivée pour une durée donnée. */
-internal object TripTimes {
-    fun other(chosen: java.time.LocalTime, durationSeconds: Double, arriveBy: Boolean): java.time.LocalTime =
-        if (arriveBy) chosen.minusSeconds(durationSeconds.toLong()) else chosen.plusSeconds(durationSeconds.toLong())
-}
-
-private const val MINUTES_PER_HOUR = 60
-
-/**
- * Détail du coût : carburant (litres × prix au litre, origine du prix), péage, parking conseillé et
- * marche jusqu'à l'arrivée ; aller-retour et partage entre passagers.
- */
-@Composable
-private fun CostDetails(cost: com.masar.data.cost.TripCost, state: Screen.Preview) {
-    val context = LocalContext.current
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    var roundTrip by rememberSaveable { mutableStateOf(false) }
-    var people by rememberSaveable { mutableStateOf(1) }
-    val money = { amount: Double -> Formatters.money(context, amount, cost.currency) }
-    Surface(
-        onClick = { expanded = !expanded },
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                IconBadge(Icons.Rounded.Payments, size = 36.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.cost_total, money(cost.adjusted(roundTrip, people))),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        listOfNotNull(
-                            stringResource(R.string.cost_fuel_short, money(cost.fuelCost)),
-                            cost.toll?.let { stringResource(R.string.cost_toll_short, money(it.amount)) },
-                        ).joinToString(" + "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                    contentDescription = stringResource(if (expanded) R.string.cost_hide else R.string.cost_show),
-                )
-            }
-            if (expanded) {
-                val amount = Formatters.numbers(context).apply { maximumFractionDigits = 1 }.format(cost.energyAmount)
-                val unit = Formatters.numbers(context).apply {
-                    minimumFractionDigits = 3
-                    maximumFractionDigits = 3
-                }.format(cost.unitPrice)
-                Text(
-                    stringResource(
-                        if (cost.energy ==
-                            com.masar.data.cost.Energy.ELECTRIC
-                        ) {
-                            R.string.cost_energy_kwh
-                        } else {
-                            R.string.cost_energy_liters
-                        },
-                        amount,
-                        unit,
-                        if (cost.currency == "TND") "DT" else "€",
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    stringResource(if (cost.localPrice) R.string.cost_price_local else R.string.cost_price_default),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                cost.toll?.let {
-                    Text(
-                        stringResource(
-                            R.string.cost_toll_detail,
-                            money(it.amount),
-                            Formatters.distance(context, it.tollMeters),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                state.nearbyParkings.firstOrNull()?.let { parking ->
-                    val walk = (parking.distanceMeters * WALK_DETOUR / WALK_M_PER_MIN).toInt().coerceAtLeast(1)
-                    val price = parking.poi.hourlyPrice
-                    Text(
-                        if (price != null) {
-                            stringResource(
-                                R.string.cost_parking_walk_price,
-                                parking.poi.name ?: "Parking",
-                                walk,
-                                money(price),
-                            )
-                        } else {
-                            stringResource(R.string.cost_parking_walk, parking.poi.name ?: "Parking", walk)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    androidx.compose.material3.FilterChip(
-                        selected = roundTrip,
-                        onClick = { roundTrip = !roundTrip },
-                        label = { Text(stringResource(R.string.cost_round_trip)) },
-                    )
-                    for (n in 1..MAX_PEOPLE) {
-                        androidx.compose.material3.FilterChip(
-                            selected = people == n,
-                            onClick = { people = n },
-                            label = { Text(pluralStringResource(R.plurals.cost_people, n, n)) },
-                        )
-                    }
-                }
-                Text(
-                    stringResource(R.string.cost_estimate_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    onAvoid?.let {
+        androidx.compose.material3.OutlinedButton(
+            onClick = it,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+            Text(stringResource(R.string.zfe_avoid))
         }
     }
 }
-
-/** Étapes de l'itinéraire avant de partir (repliées par défaut). */
-@Composable
-private fun StepsList(route: Route) {
-    val context = LocalContext.current
-    var open by rememberSaveable { mutableStateOf(false) }
-    val steps = route.maneuvers.drop(1)
-    androidx.compose.material3.TextButton(onClick = { open = !open }) {
-        Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null)
-        Text(
-            pluralStringResource(R.plurals.steps_count, steps.size, steps.size),
-            modifier = Modifier.padding(start = 8.dp),
-        )
-    }
-    if (open) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            steps.forEach { maneuver ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    com.masar.ui.components.ManeuverIcon(
-                        maneuver.type,
-                        size = 24.dp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        maneuver.instruction,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (maneuver.lengthMeters > 0) {
-                        Text(
-                            Formatters.distance(context, maneuver.lengthMeters),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Partager l'itinéraire choisi avant de partir : destination, durée, distance, coût et lien de carte. */
-@Composable
-private fun ShareRouteButton(state: Screen.Preview, route: Route) {
-    val context = LocalContext.current
-    val start = route.geometry.points.first()
-    val end = state.destination.location
-    val link = "https://www.openstreetmap.org/directions?engine=fossgis_valhalla_car&route=" +
-        "${start.latitude},${start.longitude};${end.latitude},${end.longitude}"
-    val cost = state.selectedCost?.let {
-        stringResource(R.string.cost_about, Formatters.money(context, it.total, it.currency))
-    }
-    val text = listOfNotNull(
-        stringResource(
-            R.string.share_route,
-            state.destination.name,
-            Formatters.duration(context, route.durationSeconds),
-            Formatters.distance(context, route.distanceMeters),
-        ),
-        cost,
-        link,
-    ).joinToString("\n")
-    androidx.compose.material3.TextButton(onClick = {
-        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(android.content.Intent.EXTRA_TEXT, text)
-        runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
-    }) {
-        Icon(Icons.Rounded.Share, contentDescription = null)
-        Text(stringResource(R.string.share_route_button), modifier = Modifier.padding(start = 8.dp))
-    }
-}
-
-private const val MAX_PEOPLE = 4
-private const val WALK_M_PER_MIN = 80.0
-private const val WALK_DETOUR = 1.3
 
 /** Événements sur l'itinéraire : les deux premiers en clair, puis le nombre restant, et le retard total. */
 @Composable

@@ -447,4 +447,12 @@
     <string name="favorite_removed">%1$s removed from favourites</string>
     <string name="car_forgotten">Car forgotten</string>
     <string name="trips_month_cost">This month: ≈ %1$s of fuel and tolls</string>
+    <string name="stop_remove">Remove</string>
+    <string name="fuel_stop_tip">%1$s trip, longer than your range: plan a fill-up.</string>
+    <string name="fuel_stop_find">Stations</string>
+    <string name="along_route_title">On the way</string>
+    <string name="along_route_fuel">Fuel</string>
+    <string name="along_route_charging">Charging</string>
+    <string name="along_route_rest">Rest area</string>
+    <string name="zfe_avoid">Avoid the zone</string>
 </resources>
