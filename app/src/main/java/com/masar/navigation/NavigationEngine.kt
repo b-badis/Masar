@@ -7,6 +7,7 @@ import android.media.ToneGenerator
 import android.os.SystemClock
 import com.masar.core.common.Outcome
 import com.masar.core.geo.GeoPoint
+import com.masar.core.geo.RouteGeometry
 import com.masar.data.location.LocationRepository
 import com.masar.data.notes.RoadNote
 import com.masar.data.notes.RoadNoteType
@@ -18,6 +19,9 @@ import com.masar.data.routing.RoutingRepository
 import com.masar.data.routing.ShapeSpan
 import com.masar.data.routing.TravelMode
 import com.masar.data.search.Place
+import com.masar.data.traffic.IncidentSource
+import com.masar.data.traffic.RouteIncident
+import com.masar.data.traffic.TrafficReport
 import com.masar.navigation.tunnel.BeaconScanner
 import com.masar.navigation.tunnel.BeaconStore
 import com.masar.navigation.tunnel.TunnelSession
@@ -63,6 +67,13 @@ sealed interface NavigationState {
         val dangerZoneRemainingMeters: Double? = null,
         /** Position dans le tunnel recalée par une balise Bluetooth connue. */
         val beaconAssisted: Boolean = false,
+        /** Prochain événement de circulation sur le trajet et sa distance (FEATURES I2). */
+        val nextIncident: RouteIncident? = null,
+        val nextIncidentMeters: Double? = null,
+        /** Retard dû au trafic encore devant (TomTom), en secondes. */
+        val trafficDelaySeconds: Int = 0,
+        /** Source des informations de circulation (null : aucune donnée). */
+        val trafficSource: IncidentSource? = null,
     ) : NavigationState
 
     data class Arrived(val destination: Place) : NavigationState
@@ -92,6 +103,11 @@ class NavigationEngine(
     private val beaconStore: BeaconStore,
     private val beaconScanner: BeaconScanner,
     private val beaconsEnabled: () -> Boolean,
+    /** Événements de circulation le long d'un tracé (vide si indisponible). */
+    private val traffic: suspend (
+        RouteGeometry,
+        List<GeoPoint>,
+    ) -> TrafficReport = { _, _ -> TrafficReport(emptyList(), null) },
 ) {
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow<NavigationState>(NavigationState.Idle)
@@ -114,6 +130,8 @@ class NavigationEngine(
     private var tunnelSessionEnd = 0.0
     private var lastFixAccuracy = Float.MAX_VALUE
     private var lastLimitChangeMs = 0L
+    private val incidentAlerts = IncidentAlerts()
+    private var trafficJob: Job? = null
     private val phrases = InstructionLanguage.phrases()
 
     fun start(destination: Place, route: Route, routeOptions: RouteOptions, muted: Boolean) {
@@ -155,6 +173,8 @@ class NavigationEngine(
         dangerZones = emptyList()
         currentZone = null
         lastLimit = null
+        trafficJob = null
+        incidentAlerts.clear()
         endTunnelSession()
         _state.value = NavigationState.Idle
     }
@@ -229,6 +249,7 @@ class NavigationEngine(
         if ((_state.value as? NavigationState.Active)?.options?.mode == TravelMode.WALK) return
         dangerZones = emptyList()
         currentZone = null
+        startTrafficUpdates(route)
         scope?.launch {
             val attributes = routing.roadAttributes(route)
             var current = route
@@ -250,6 +271,27 @@ class NavigationEngine(
                 updateActive { it.copy(route = current) }
             }
             if (dangerZonesEnabled()) loadDangerZones(current)
+        }
+    }
+
+    /**
+     * Circulation (FEATURES I1–I3) : événements sur la partie restante du trajet, mis à jour toutes les
+     * 3 minutes. Les annonces déjà faites ne sont pas répétées après une mise à jour.
+     */
+    private fun startTrafficUpdates(route: Route) {
+        trafficJob?.cancel()
+        incidentAlerts.clear()
+        trafficJob = scope?.launch {
+            while (true) {
+                val geometry = route.geometry
+                val along = (_state.value as? NavigationState.Active)?.progress?.distanceAlongMeters ?: 0.0
+                val step = (geometry.lengthMeters / MAX_TRAFFIC_SAMPLES).coerceAtLeast(TRAFFIC_SAMPLE_STEP_M)
+                val report = traffic(geometry, geometry.sample(along, geometry.lengthMeters, step))
+                if (tracker?.route?.geometry !== geometry) break
+                incidentAlerts.update(report.incidents)
+                updateActive { it.copy(trafficSource = report.source) }
+                delay(TRAFFIC_REFRESH_MS)
+            }
         }
     }
 
@@ -301,15 +343,15 @@ class NavigationEngine(
         val zone = dangerZones.firstOrNull { progress.distanceAlongMeters in it }
         announceDangerZone(zone, progress.distanceAlongMeters)
         manageTunnelSession(route, progress, now)
+        val along = progress.distanceAlongMeters
+        val incidentSpeech = incidentAlerts.speech(along, phrases)
+        val nextIncident = incidentAlerts.next(along)
 
         val announcement = planner?.next(progress)
         val currentNotes = notes.notes.value
         val noteAhead = noteAlerts?.toAnnounce(currentNotes, progress.distanceAlongMeters, progress.speedKmh ?: 0)
         val passed = noteAlerts?.justPassed(currentNotes, progress.distanceAlongMeters)
-        when {
-            announcement != null -> voice?.speak(announcement)
-            noteAhead != null -> voice?.speak(phrases.noteAhead(noteAhead.type))
-        }
+        voice.speakInOrder(announcement, incidentSpeech, noteAhead?.let { phrases.noteAhead(it.type) })
         updateActive {
             it.copy(
                 progress = progress,
@@ -321,6 +363,9 @@ class NavigationEngine(
                 limitChangedRecently = lastLimitChangeMs > 0 && now - lastLimitChangeMs < LIMIT_CHANGE_DISPLAY_MS,
                 dangerZoneRemainingMeters = zone?.let { z -> z.endMeters - progress.distanceAlongMeters },
                 beaconAssisted = tunnelSession?.beaconAssisted == true,
+                nextIncident = nextIncident,
+                nextIncidentMeters = nextIncident?.let { n -> (n.alongMeters - along).coerceAtLeast(0.0) },
+                trafficDelaySeconds = incidentAlerts.delayAheadSeconds(along),
             )
         }
         if (passed != null) {
@@ -494,5 +539,14 @@ class NavigationEngine(
         const val RELIABLE_EXIT_ACCURACY_M = 20f
         const val MAX_CAMERA_SAMPLES = 400
         const val CAMERA_SAMPLE_STEP_M = 500.0
+        const val MAX_TRAFFIC_SAMPLES = 300
+        const val TRAFFIC_SAMPLE_STEP_M = 1_000.0
+        const val TRAFFIC_REFRESH_MS = 180_000L
     }
+}
+
+/** Une manœuvre passe avant tout ; l'événement de circulation suit ; la note de route seulement seule. */
+private fun VoiceGuide?.speakInOrder(maneuver: String?, incident: String?, note: String?) {
+    listOfNotNull(maneuver, incident, note.takeIf { maneuver == null && incident == null })
+        .forEachIndexed { index, text -> this?.speak(text, afterCurrent = index > 0) }
 }

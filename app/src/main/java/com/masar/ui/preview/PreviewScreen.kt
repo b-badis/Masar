@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +60,9 @@ import com.masar.ui.components.IconBadge
 import com.masar.ui.components.MyLocationButton
 import com.masar.ui.components.errorMessage
 import com.masar.ui.format.Formatters
+import com.masar.ui.traffic.color
+import com.masar.ui.traffic.icon
+import com.masar.ui.traffic.label
 
 /** Hauteur réservée au panneau du bas : la carte cadre l'itinéraire au-dessus. */
 val PreviewPanelHeight = 360.dp
@@ -109,6 +113,7 @@ fun PreviewScreen(
                     state.error != null -> ErrorBlock(state.error, onRetry)
                     else -> RoutesBlock(state, onSelectRoute, onStart)
                 }
+                state.traffic?.takeIf { it.incidents.isNotEmpty() }?.let { TrafficSummary(it) }
                 if (state.streetParking != null || state.nearbyParkings.isNotEmpty()) {
                     ParkingSuggestions(state, onParkAt = {
                         onInteraction()
@@ -336,6 +341,46 @@ private fun OptionChip(label: String, icon: ImageVector, selected: Boolean, onCl
         modifier = Modifier.heightIn(min = 48.dp),
     )
 }
+
+/** Événements sur l'itinéraire : les deux premiers en clair, puis le nombre restant, et le retard total. */
+@Composable
+private fun TrafficSummary(report: com.masar.data.traffic.TrafficReport) {
+    val context = LocalContext.current
+    val first = report.incidents.first().incident
+    val delay = report.incidents.sumOf { it.incident.delaySeconds ?: 0 }
+    val lines = report.incidents.take(2).map { routeIncident ->
+        val incident = routeIncident.incident
+        listOfNotNull(
+            incident.kind.label(),
+            incident.road,
+            stringResource(R.string.incident_at_km, Formatters.distance(context, routeIncident.alongMeters)),
+        ).joinToString(" · ")
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        IconBadge(
+            first.kind.icon(),
+            size = 36.dp,
+            container = first.kind.color(),
+            content = androidx.compose.ui.graphics.Color.White,
+        )
+        Column {
+            lines.forEach {
+                Text(it, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            val extra = report.incidents.size - lines.size
+            val footer = listOfNotNull(
+                extra.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.incident_more, it, it) },
+                delay.takeIf { it >= MIN_DELAY_S }?.let {
+                    stringResource(R.string.incident_delay, Formatters.duration(context, it.toDouble()))
+                },
+                report.source?.label(),
+            ).joinToString(" · ")
+            Text(footer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private const val MIN_DELAY_S = 60
 
 /** « Se garer » : parkings recommandés à distance de marche et stationnement en rue (FEATURES O1). */
 @Composable

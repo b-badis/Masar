@@ -57,6 +57,7 @@ import com.masar.R
 import com.masar.data.notes.RoadNoteType
 import com.masar.data.prayer.NextPrayer
 import com.masar.data.prefs.SpeedDisplay
+import com.masar.data.traffic.TrafficIncident
 import com.masar.navigation.NavigationState
 import com.masar.ui.components.IconBadge
 import com.masar.ui.components.MyLocationButton
@@ -66,6 +67,9 @@ import com.masar.ui.components.icon
 import com.masar.ui.format.Formatters
 import com.masar.ui.places.label
 import com.masar.ui.theme.GuidanceColors
+import com.masar.ui.traffic.color
+import com.masar.ui.traffic.icon
+import com.masar.ui.traffic.label
 
 /**
  * Écran de guidage (FEATURES C1, D1, D2, F1) : un grand bandeau de manœuvre lisible d'un coup d'œil,
@@ -131,7 +135,8 @@ private fun ActiveGuidance(
         val gap = cumulative[then.beginShapeIndex] - cumulative[maneuvers[nextIndex].beginShapeIndex]
         gap in 0.0..THEN_MAX_GAP_METERS
     }
-    val remaining = progress?.remainingSeconds ?: state.route.durationSeconds
+    // Heure d'arrivée : durée restante plus le retard des bouchons encore devant (TomTom).
+    val remaining = (progress?.remainingSeconds ?: state.route.durationSeconds) + state.trafficDelaySeconds
     val distanceLeft = progress?.remainingDistanceMeters ?: state.route.distanceMeters
     val arrival = Formatters.arrivalTime(context, remaining)
     val shareText = stringResource(R.string.share_arrival, state.destination.name, arrival)
@@ -160,6 +165,15 @@ private fun ActiveGuidance(
                 DangerZoneBanner(
                     Formatters.distance(context, remainingMeters),
                     radarLabel,
+                    Modifier.padding(top = 8.dp),
+                )
+            }
+            val incident = state.nextIncident
+            val incidentMeters = state.nextIncidentMeters
+            if (incident != null && incidentMeters != null && incidentMeters <= INCIDENT_BANNER_M) {
+                IncidentBanner(
+                    incident.incident,
+                    Formatters.distance(context, incidentMeters),
                     Modifier.padding(top = 8.dp),
                 )
             }
@@ -303,6 +317,56 @@ private fun DangerZoneBanner(remaining: String, radar: Boolean, modifier: Modifi
         }
     }
 }
+
+/** Prochain événement de circulation : « Accident · A6 · dans 1,2 km · +8 min ». */
+@Composable
+private fun IncidentBanner(incident: TrafficIncident, distance: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val details = listOfNotNull(
+        incident.road,
+        stringResource(R.string.incident_in, distance),
+        incident.delaySeconds?.takeIf { it >= MIN_DELAY_SHOWN_S }?.let {
+            stringResource(R.string.incident_delay, Formatters.duration(context, it.toDouble()))
+        },
+    ).joinToString(" · ")
+    Surface(
+        color = incident.kind.color(),
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = 6.dp,
+        modifier = modifier,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Icon(incident.kind.icon(), contentDescription = null, tint = Color.White)
+            Column {
+                Text(incident.kind.label(), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    details,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                incident.description?.let {
+                    Text(
+                        it,
+                        color = Color.White.copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Le bandeau n'apparaît qu'à l'approche, pour ne pas encombrer l'écran. */
+private const val INCIDENT_BANNER_M = 5_000.0
+private const val MIN_DELAY_SHOWN_S = 60
 
 @Composable
 private fun InfoChip(text: String, modifier: Modifier = Modifier) {

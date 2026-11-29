@@ -1,0 +1,34 @@
+[
+ {
+  "identifiant": "CP003150",
+  "voie": "rue du Théâtre",
+  "description": "Aménagement quai bus.",
+  "objet": "REAMENAGEMENT_VOIRIE",
+  "date_debut": "2026-11-09",
+  "date_fin": "2026-12-18",
+  "impact_circulation": "BARRAGE_TOTAL",
+  "impact_circulation_detail": "fermeture du coté impair de la rue Emeriau à la rue Robert de Flers",
+  "niveau_perturbation": "Perturbant",
+  "statut": "En cours",
+  "geo_point_2d": {
+   "lon": 2.2855826469991496,
+   "lat": 48.84989473641694
+  }
+ },
+ {
+  "identifiant": "CP002958",
+  "voie": "pont Saint Michel",
+  "description": null,
+  "objet": "CREATION_RESEAUX",
+  "date_debut": "2026-07-15",
+  "date_fin": "2026-12-16",
+  "impact_circulation": "RESTREINTE",
+  "impact_circulation_detail": "Travaux par phase avec circulation restreinte -",
+  "niveau_perturbation": "Très perturbant",
+  "statut": "En cours",
+  "geo_point_2d": {
+   "lon": 2.344411485730561,
+   "lat": 48.85396741087808
+  }
+ }
+]

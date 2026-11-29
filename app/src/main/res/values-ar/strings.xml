@@ -243,4 +243,33 @@
     <string name="preview_park_go">الذهاب إلى هذا الموقف</string>
     <string name="parking_hourly">%1$s €/س</string>
     <string name="parking_unnamed">موقف سيارات</string>
+    <string name="settings_traffic">حركة المرور على الطريق</string>
+    <string name="traffic_open_data_active">المصدر الحالي: Bison Futé (الطرق الرئيسية في فرنسا) وأشغال مدينة باريس، مجانًا ودون مفتاح.</string>
+    <string name="traffic_tomtom_active">المصدر الحالي: TomTom (حركة مباشرة، فرنسا وتونس). يتولى Bison Futé وباريس الأمر عند حدوث مشكلة.</string>
+    <string name="traffic_tomtom_key">مفتاح TomTom (اختياري)</string>
+    <string name="traffic_tomtom_hint">مجاني للاستخدام الشخصي. يبقى على هذا الهاتف ولا يُرسل إلا إلى TomTom.</string>
+    <string name="traffic_tomtom_get_key">إنشاء مفتاح مجاني</string>
+    <string name="save">حفظ</string>
+    <string name="incident_accident">حادث</string>
+    <string name="incident_jam">ازدحام</string>
+    <string name="incident_roadworks">أشغال</string>
+    <string name="incident_road_closed">طريق مغلق</string>
+    <string name="incident_lane_closed">مسار مغلق</string>
+    <string name="incident_hazard">خطر</string>
+    <string name="incident_weather">ظروف صعبة</string>
+    <string name="incident_broken_down">مركبة معطلة</string>
+    <string name="incident_in">بعد %1$s</string>
+    <string name="incident_at_km">على بعد %1$s</string>
+    <string name="incident_delay">+%1$s</string>
+    <string name="traffic_source_tomtom">TomTom</string>
+    <string name="traffic_source_bison_fute">Bison Futé</string>
+    <string name="traffic_source_paris">مدينة باريس</string>
+    <plurals name="incident_more">
+        <item quantity="zero">+ %d أخرى</item>
+        <item quantity="one">+ %d أخرى</item>
+        <item quantity="two">+ %d أخرى</item>
+        <item quantity="few">+ %d أخرى</item>
+        <item quantity="many">+ %d أخرى</item>
+        <item quantity="other">+ %d أخرى</item>
+    </plurals>
 </resources>

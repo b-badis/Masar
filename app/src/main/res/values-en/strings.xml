@@ -235,4 +235,29 @@
     <string name="preview_park_go">Go to this car park</string>
     <string name="parking_hourly">€%1$s/h</string>
     <string name="parking_unnamed">Car park</string>
+    <string name="settings_traffic">Traffic on the route</string>
+    <string name="traffic_open_data_active">Current source: Bison Futé (major roads in France) and City of Paris roadworks, free and keyless.</string>
+    <string name="traffic_tomtom_active">Current source: TomTom (live traffic, France and Tunisia). Bison Futé and Paris take over if it fails.</string>
+    <string name="traffic_tomtom_key">TomTom key (optional)</string>
+    <string name="traffic_tomtom_hint">Free for personal use. It stays on this phone and is only sent to TomTom.</string>
+    <string name="traffic_tomtom_get_key">Get a free key</string>
+    <string name="save">Save</string>
+    <string name="incident_accident">Accident</string>
+    <string name="incident_jam">Traffic jam</string>
+    <string name="incident_roadworks">Road works</string>
+    <string name="incident_road_closed">Road closed</string>
+    <string name="incident_lane_closed">Lane closed</string>
+    <string name="incident_hazard">Hazard</string>
+    <string name="incident_weather">Difficult conditions</string>
+    <string name="incident_broken_down">Broken-down vehicle</string>
+    <string name="incident_in">in %1$s</string>
+    <string name="incident_at_km">at %1$s</string>
+    <string name="incident_delay">+%1$s</string>
+    <string name="traffic_source_tomtom">TomTom</string>
+    <string name="traffic_source_bison_fute">Bison Futé</string>
+    <string name="traffic_source_paris">City of Paris</string>
+    <plurals name="incident_more">
+        <item quantity="one">+ %d more</item>
+        <item quantity="other">+ %d more</item>
+    </plurals>
 </resources>

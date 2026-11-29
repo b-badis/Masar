@@ -33,6 +33,7 @@ import com.masar.data.routing.RouteOptions
 import com.masar.data.routing.TravelMode
 import com.masar.data.search.Place
 import com.masar.data.search.PlaceKind
+import com.masar.data.traffic.TrafficReport
 import com.masar.navigation.NavigationState
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -85,6 +86,8 @@ sealed interface Screen {
         val streetParking: StreetParkingInfo? = null,
         /** Parkings recommandés près de la destination (temps de marche, prix), affichés dans l'aperçu. */
         val nearbyParkings: List<RankedPoi> = emptyList(),
+        /** Circulation sur l'itinéraire choisi : accidents, travaux, bouchons (FEATURES I2). */
+        val traffic: TrafficReport? = null,
     ) : Screen
 
     data object Navigation : Screen
@@ -429,7 +432,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             )
             when (result) {
                 is Outcome.Success -> {
-                    updatePreview { it.copy(routes = result.value, selected = 0, isLoading = false) }
+                    updatePreview { it.copy(routes = result.value, selected = 0, isLoading = false, traffic = null) }
+                    loadPreviewTraffic()
                     if (preview.startImmediately) startNavigation() else startCountdown()
                 }
                 is Outcome.Failure -> updatePreview { it.copy(isLoading = false, error = result.error) }
@@ -448,7 +452,23 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun selectRoute(index: Int) {
         cancelCountdown()
-        updatePreview { it.copy(selected = index) }
+        updatePreview { it.copy(selected = index, traffic = null) }
+        loadPreviewTraffic()
+    }
+
+    private var trafficJob: Job? = null
+
+    private fun loadPreviewTraffic() {
+        val preview = _screen.value as? Screen.Preview ?: return
+        val route = preview.routes.getOrNull(preview.selected) ?: return
+        if (preview.mode != TravelMode.CAR || !settings.value.trafficEnabled) return
+        trafficJob?.cancel()
+        trafficJob = viewModelScope.launch {
+            val geometry = route.geometry
+            val step = (geometry.lengthMeters / TRAFFIC_SAMPLES).coerceAtLeast(TRAFFIC_STEP_M)
+            val report = container.traffic.along(geometry, geometry.sample(0.0, geometry.lengthMeters, step))
+            updatePreview { if (it.routes.getOrNull(it.selected) === route) it.copy(traffic = report) else it }
+        }
     }
 
     fun setRouteOptions(options: RouteOptions) {
@@ -725,6 +745,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         const val PARKING_RADIUS_M = 800
         const val NEARBY_PARKING_RADIUS_M = 600
         const val NEARBY_PARKING_COUNT = 3
+        const val TRAFFIC_SAMPLES = 300
+        const val TRAFFIC_STEP_M = 1_000.0
         const val EMERGENCY_RADIUS_M = 30_000
         const val ALONG_ROUTE_RADIUS_M = 2_000
         const val ALONG_ROUTE_LOOKAHEAD_M = 40_000.0

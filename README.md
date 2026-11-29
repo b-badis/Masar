@@ -45,11 +45,15 @@ vitesse, péages, parkings, lieux sur la route, mosquées et horaires de prière
 | L1 Données hors ligne par région (Île-de-France, Tunisie) : parkings, stations, grandes surfaces, boulangeries, pharmacies, hôpitaux, mosquées, radars (zones uniquement), mises à jour chaque semaine ; recherches instantanées sans réseau, calques sur la carte | ✅ |
 | O1 Stationnement en rue : zone et tarif indicatif à destination, zone voisine moins chère (Paris) | ✅ |
 | E1 Prix des péages en € | ⏳ données tarifaires à intégrer |
-| I1–I3 Trafic temps réel | ⏳ nécessite une clé TomTom |
+| I1–I3 Circulation sur le trajet : accidents, bouchons, travaux, fermetures — TomTom (clé gratuite, trafic en direct, France et Tunisie) sinon Bison Futé (réseau national) et chantiers de la Ville de Paris ; résumé dans l'aperçu, bandeau et annonce vocale à 2 km puis 400 m, heure d'arrivée corrigée des bouchons | ✅ |
 | K1 Android Auto, L1 fond de carte hors ligne, N3 carnet de trajets, N4 prix des carburants, M7 scan d'adresse | ⏳ à venir |
 
 Services utilisés, tous gratuits et sans clé : carte OpenFreeMap, itinéraires Valhalla (FOSSGIS),
-recherche BAN / Recherche d'entreprises / Photon, lieux Overpass (OpenStreetMap).
+recherche BAN / Recherche d'entreprises / Photon, lieux Overpass (OpenStreetMap), circulation Bison Futé et
+Open Data Paris. Facultatif : TomTom Traffic (clé gratuite saisie dans Réglages, gardée sur le téléphone).
+
+Données hors ligne : fabriquées chaque semaine dans le dépôt public
+[`masar-data`](https://github.com/b-badis/masar-data) (outils et tâche automatique), publiées dans sa release `data`.
 
 ## Compiler en local
 Prérequis : JDK 17 ou plus, Android SDK (platform 36).
@@ -68,7 +72,6 @@ Prérequis : JDK 17 ou plus, Android SDK (platform 36).
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | Chaque push et pull request | ktlint, Detekt, Android Lint (avertissements = erreurs), tests unitaires → compilation debug + release, contrôle de la taille de l'APK (≤ 20 Mo) → tests d'interface sur émulateur avec LeakCanary (échec en cas de fuite mémoire) |
 | [`release.yml`](.github/workflows/release.yml) | Tag `v*` (ex. `v0.1.0`) | Vérifications, APK signés par architecture + App Bundle, publication dans GitHub Releases |
-| [`data-packs.yml`](.github/workflows/data-packs.yml) | Chaque lundi, ou à la main | Packs de données hors ligne fabriqués depuis OpenStreetMap (Geofabrik) avec `tools/build_pack.py`, publiés dans la release `data` du dépôt public [`masar-data`](https://github.com/b-badis/masar-data/releases/tag/data) (copie de secours dans ce dépôt) |
 | [`dependabot.yml`](.github/dependabot.yml) | Chaque semaine | Mises à jour des dépendances Gradle et des actions GitHub |
 
 **Télécharger l'application** : page [Releases → « Version de test »](https://github.com/b-badis/Masar/releases/tag/dev),

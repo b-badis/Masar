@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -144,6 +145,17 @@ fun SettingsScreen(
                 ChoiceRow(AsrMadhab.entries, settings.asrMadhab, label = { stringResource(it.label()) }) { v ->
                     onUpdate { it.copy(asrMadhab = v) }
                 }
+            }
+        }
+
+        Section {
+            SwitchRow(
+                Icons.Rounded.Traffic,
+                stringResource(R.string.settings_traffic),
+                settings.trafficEnabled,
+            ) { v -> onUpdate { it.copy(trafficEnabled = v) } }
+            if (settings.trafficEnabled) {
+                TrafficKeySection(settings.tomTomKey) { key -> onUpdate { it.copy(tomTomKey = key) } }
             }
         }
 

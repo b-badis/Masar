@@ -56,14 +56,15 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
         pending = null
     }
 
-    fun speak(text: String) {
+    /** [afterCurrent] : à la suite de l'annonce en cours au lieu de l'interrompre. */
+    fun speak(text: String, afterCurrent: Boolean = false) {
         if (muted || text.isBlank()) return
         if (!ready) {
-            pending = text
+            pending = if (afterCurrent) listOfNotNull(pending, text).joinToString(" ") else text
             return
         }
         requestFocus()
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
+        tts.speak(text, if (afterCurrent) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
     }
 
     fun shutdown() {

@@ -72,6 +72,8 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             zoneLabel = enumOrDefault(prefs.getString(KEY_ZONE_LABEL, null), ZoneLabel.RADAR),
             tunnelBeaconsEnabled = prefs.getBoolean(KEY_TUNNEL_BEACONS, true),
             mapLayers = prefs.getStringSet(KEY_MAP_LAYERS, emptySet()).orEmpty().toSet(),
+            trafficEnabled = prefs.getBoolean(KEY_TRAFFIC, true),
+            tomTomKey = prefs.getString(KEY_TOMTOM_KEY, null).orEmpty(),
         )
     }
 
@@ -96,6 +98,8 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putString(KEY_ZONE_LABEL, updated.zoneLabel.name)
             putBoolean(KEY_TUNNEL_BEACONS, updated.tunnelBeaconsEnabled)
             putStringSet(KEY_MAP_LAYERS, updated.mapLayers)
+            putBoolean(KEY_TRAFFIC, updated.trafficEnabled)
+            putString(KEY_TOMTOM_KEY, updated.tomTomKey.trim())
         }
     }
 
@@ -215,6 +219,8 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_ZONE_LABEL = "zone_label"
         const val KEY_TUNNEL_BEACONS = "tunnel_beacons"
         const val KEY_MAP_LAYERS = "map_layers"
+        const val KEY_TRAFFIC = "traffic_enabled"
+        const val KEY_TOMTOM_KEY = "tomtom_key"
         const val DEFAULT_SPEED_TOLERANCE = 5
         const val MAX_HISTORY = 8
     }
@@ -236,6 +242,10 @@ data class AppSettings(
     val tunnelBeaconsEnabled: Boolean = true,
     /** Calques affichés sur la carte : noms de catégories de lieux, et [ZONES_LAYER] pour le stationnement en rue. */
     val mapLayers: Set<String> = emptySet(),
+    /** Circulation sur le trajet : TomTom avec [tomTomKey], sinon Bison Futé et chantiers de Paris. */
+    val trafficEnabled: Boolean = true,
+    /** Clé TomTom personnelle (gratuite), gardée uniquement sur le téléphone. */
+    val tomTomKey: String = "",
 )
 
 const val ZONES_LAYER = "STREET_PARKING_ZONES"

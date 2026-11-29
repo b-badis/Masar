@@ -19,6 +19,8 @@ import com.masar.data.search.PhotonPlaceSource
 import com.masar.data.search.Place
 import com.masar.data.search.PlaceKind
 import com.masar.data.search.SearchRepository
+import com.masar.data.traffic.TrafficReport
+import com.masar.data.traffic.TrafficRepository
 import com.masar.navigation.InstructionLanguage
 import com.masar.navigation.NavigationEngine
 import com.masar.navigation.NavigationService
@@ -64,6 +66,11 @@ class AppContainer(context: Context) {
         language = { InstructionLanguage.valhallaCode() },
     )
 
+    val traffic = TrafficRepository(
+        client = httpClient,
+        tomTomKey = { preferences.settings.value.tomTomKey.takeIf { preferences.settings.value.trafficEnabled } },
+    )
+
     val navigation = NavigationEngine(
         context = appContext,
         locationRepository = location,
@@ -81,6 +88,13 @@ class AppContainer(context: Context) {
         beaconStore = beacons,
         beaconScanner = beaconScanner,
         beaconsEnabled = { preferences.settings.value.tunnelBeaconsEnabled },
+        traffic = { geometry, line ->
+            if (preferences.settings.value.trafficEnabled) {
+                traffic.along(geometry, line)
+            } else {
+                TrafficReport(emptyList(), null)
+            }
+        },
     )
 
     fun startNavigationService() = NavigationService.start(appContext)
