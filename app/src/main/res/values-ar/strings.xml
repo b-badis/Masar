@@ -39,8 +39,6 @@
     <string name="error_no_location">الموقع غير معروف. فعّل تحديد الموقع.</string>
 
     <string name="navigation_stop">إيقاف</string>
-    <string name="navigation_mute">الصوت مكتوم</string>
-    <string name="navigation_unmute">الصوت مفعّل</string>
     <string name="navigation_rerouting">إعادة الحساب…</string>
     <string name="navigation_channel">الإرشاد</string>
     <string name="navigation_notification_starting">الإرشاد جارٍ</string>
@@ -595,7 +593,6 @@
     <string name="update_downloading_percent">جارٍ التنزيل… %1$d٪</string>
     <string name="update_check">التحقق من التحديثات</string>
     <string name="update_up_to_date">مسار محدّث.</string>
-    <string name="navigation_voice_off">مكتوم</string>
     <string name="navigation_weak_gps">إشارة GPS ضعيفة</string>
     <string name="speed_limit_probable_description">الحد المحتمل للسرعة %1$d كم/س (غير مؤكد)</string>
     <string name="maneuver_arrive_right">الوجهة على اليمين</string>
@@ -612,4 +609,8 @@
     <string name="settings_voice_keep">اختيار</string>
     <string name="update_checking">جارٍ البحث عن إصدار جديد…</string>
     <string name="update_check_failed">تعذر التحقق. تحقق من الاتصال وحاول مجدداً.</string>
+    <string name="voice_level_all">كل الرسائل الصوتية</string>
+    <string name="voice_level_important">التنبيهات المهمة فقط</string>
+    <string name="voice_level_off">الصوت مكتوم</string>
+    <string name="voice_level_button">صوت التوجيه: %1$s. المس للتغيير.</string>
 </resources>

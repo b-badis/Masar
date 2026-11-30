@@ -350,6 +350,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
         else -> null
     }
     val mapDescription = stringResource(R.string.map_description)
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
     // Toucher la carte replie le panneau de l'aperçu ouvert (comme dans les applis de cartes).
     var mapTaps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val share = { text: String -> shareText(context, text) }
@@ -367,10 +369,15 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
             selectedRoute = if (isNavigating) 0 else preview?.selected ?: 0,
             destination = destination,
             contentPadding = PaddingValues(
-                start = 48.dp,
+                // Paysage en guidage : le bandeau occupe la gauche, la flèche se place dans la zone libre.
+                start = if (isNavigating && landscape) LANDSCAPE_MAP_START else 48.dp,
                 end = 48.dp,
                 top = 120.dp,
-                bottom = if (preview != null) PreviewPanelHeight + 24.dp else 48.dp,
+                bottom = when {
+                    preview != null -> PreviewPanelHeight + 24.dp
+                    isNavigating && landscape -> LANDSCAPE_MAP_BOTTOM
+                    else -> 48.dp
+                },
             ),
             onUserMovedMap = { following = false },
             recenterRequest = recenterRequest,
@@ -831,6 +838,8 @@ private const val ARRIVAL_ZOOM = 17.0
 
 /** Tracé restant : de ma position (recalée) jusqu'à l'arrivée. */
 private const val ROUTE_TRAIL_M = 25.0
+private val LANDSCAPE_MAP_START = 460.dp
+private val LANDSCAPE_MAP_BOTTOM = 190.dp
 
 /** Partage du dernier trajet GPS enregistré (fichier CSV), par l'appli choisie par l'utilisateur. */
 private fun shareTrace(context: android.content.Context, file: java.io.File?) {

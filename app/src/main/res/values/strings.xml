@@ -45,8 +45,6 @@
 
     <!-- Guidage -->
     <string name="navigation_stop">Arrêter</string>
-    <string name="navigation_mute">Son coupé</string>
-    <string name="navigation_unmute">Son activé</string>
     <string name="navigation_rerouting">Recalcul…</string>
     <string name="navigation_channel">Guidage</string>
     <string name="navigation_notification_starting">Guidage en cours</string>
@@ -575,7 +573,6 @@
     <string name="update_downloading_percent">Téléchargement… %1$d %%</string>
     <string name="update_check">Vérifier les mises à jour</string>
     <string name="update_up_to_date">Masar est à jour.</string>
-    <string name="navigation_voice_off">Coupée</string>
     <string name="navigation_weak_gps">GPS faible</string>
     <string name="speed_limit_probable_description">Limitation probable %1$d km/h (non confirmée)</string>
     <string name="maneuver_arrive_right">Destination à droite</string>
@@ -592,4 +589,8 @@
     <string name="settings_voice_keep">Choisir</string>
     <string name="update_checking">Recherche d\'une nouvelle version…</string>
     <string name="update_check_failed">Vérification impossible. Vérifiez la connexion et réessayez.</string>
+    <string name="voice_level_all">Tous les messages vocaux</string>
+    <string name="voice_level_important">Alertes importantes seulement</string>
+    <string name="voice_level_off">Son coupé</string>
+    <string name="voice_level_button">Son du guidage : %1$s. Toucher pour changer.</string>
 </resources>

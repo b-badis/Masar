@@ -48,7 +48,7 @@ internal suspend fun glide(
         }
         holder.shown = shown
         updateUserLocation(style, shown, navigationMode = true)
-        camera?.let { moveNavigationCamera(map, it, shown) }
+        camera?.let { moveNavigationCamera(map, holder, it, shown) }
         // Sans nouvelle position au bout de 1,5 s (signal faible), la flèche s'arrête : pas d'invention.
         if (elapsedS >= MAX_PREDICT_S) break
     }
@@ -106,7 +106,12 @@ private fun predicted(location: Location, meters: Double): Location = Location(l
     longitude += meters * kotlin.math.sin(rad) / (METERS_PER_DEGREE * kotlin.math.cos(Math.toRadians(latitude)))
 }
 
-private fun moveNavigationCamera(map: MapLibreMap, camera: MapCamera.Navigation, location: Location) {
+private fun moveNavigationCamera(
+    map: MapLibreMap,
+    holder: MapHolder,
+    camera: MapCamera.Navigation,
+    location: Location,
+) {
     map.moveCamera(
         CameraUpdateFactory.newCameraPosition(
             CameraPosition.Builder()
@@ -115,7 +120,13 @@ private fun moveNavigationCamera(map: MapLibreMap, camera: MapCamera.Navigation,
                 .zoom(map.cameraPosition.zoom + (camera.zoom - map.cameraPosition.zoom) * ZOOM_EASING)
                 .tilt(NAVIGATION_TILT)
                 .bearing(if (location.hasBearing()) location.bearing.toDouble() else map.cameraPosition.bearing)
-                .padding(0.0, map.height * NAVIGATION_TOP_PADDING_RATIO, 0.0, 0.0)
+                // Haut : la route devant soi ; côtés : la zone libre (bandeau de guidage à gauche en paysage).
+                .padding(
+                    holder.padding?.left?.toDouble() ?: 0.0,
+                    map.height * if (map.width > map.height) LANDSCAPE_TOP_RATIO else NAVIGATION_TOP_PADDING_RATIO,
+                    holder.padding?.right?.toDouble() ?: 0.0,
+                    if (map.width > map.height) holder.padding?.bottom?.toDouble() ?: 0.0 else 0.0,
+                )
                 .build(),
         ),
     )
@@ -167,3 +178,6 @@ private fun roadLines(geometry: org.maplibre.geojson.Geometry?): List<List<GeoPo
 /** Classes de routes (schéma OpenMapTiles) où une voiture peut rouler. */
 private val DRIVABLE_CLASSES = setOf("motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service")
 private const val SNAP_METERS = 20.0
+
+/** Paysage : moins de marge en haut, la rangée de boutons et la barre d'arrivée occupent le bas. */
+private const val LANDSCAPE_TOP_RATIO = 0.2

@@ -55,8 +55,11 @@ class SheetScrollTest {
             }
         }
         compose.onNodeWithContentDescription("Plus d'options").performClick()
+        compose.waitForIdle()
+        // Le menu existe en entier (toutes ses lignes), même la dernière, hors de l'écran au départ.
+        compose.onNodeWithText("Partager mon heure d'arrivée").assertExists()
         compose.onNodeWithText("Autres itinéraires").performTouchInput { swipeUp() }
-        compose.onNodeWithText("Autres itinéraires").performTouchInput { swipeUp() }
+        compose.waitForIdle()
         compose.onNodeWithText("Partager mon heure d'arrivée").assertIsDisplayed()
     }
 }

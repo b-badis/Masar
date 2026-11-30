@@ -1,8 +1,8 @@
 package com.masar.ui.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,12 +12,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -49,8 +49,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -285,6 +287,19 @@ private fun ActiveGuidance(
 ) {
     val context = LocalContext.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
+    val voiceLevel = when {
+        state.isMuted -> VoiceLevel.OFF
+        actions.voiceImportantOnly -> VoiceLevel.IMPORTANT
+        else -> VoiceLevel.ALL
+    }
+    // Message bref après un changement de son (« Alertes importantes seulement »), lu aussi par TalkBack.
+    var voiceHint by remember { mutableStateOf<VoiceLevel?>(null) }
+    LaunchedEffect(voiceHint) {
+        if (voiceHint != null) {
+            kotlinx.coroutines.delay(VOICE_HINT_MS)
+            voiceHint = null
+        }
+    }
     val progress = state.progress
     val maneuvers = state.route.maneuvers
     val nextIndex = progress?.nextManeuverIndex ?: 1.coerceAtMost(maneuvers.size - 1)
@@ -464,16 +479,38 @@ private fun ActiveGuidance(
                         )
                     }
                 }
-                if (actions.leftHanded) buttons() else speedPanel()
-                Spacer(Modifier.weight(1f))
-                if (actions.leftHanded) speedPanel() else buttons()
+                if (landscape) {
+                    // Paysage : la gauche est au bandeau de guidage (et au trafic) ; vitesse et boutons à droite.
+                    Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+                        speedPanel()
+                        buttons()
+                    }
+                } else {
+                    if (actions.leftHanded) buttons() else speedPanel()
+                    Spacer(Modifier.weight(1f))
+                    if (actions.leftHanded) speedPanel() else buttons()
+                }
             }
+            voiceHint?.let { VoiceHint(it, Modifier.align(Alignment.CenterHorizontally)) }
             BottomBar(
                 arrival = arrival,
                 details = "${Formatters.duration(context, remaining)} · ${Formatters.distance(context, distanceLeft)}",
-                isMuted = state.isMuted,
+                voice = voiceLevel,
                 onStop = actions.onStop,
-                onToggleVoice = actions.onToggleVoice,
+                // Un toucher, trois états comme dans les applis de navigation : tout → alertes → coupé → tout.
+                onCycleVoice = {
+                    val next = voiceLevel.next()
+                    when (next) {
+                        VoiceLevel.ALL -> {
+                            actions.onVoiceImportantOnly(false)
+                            if (state.isMuted) actions.onToggleVoice()
+                        }
+                        VoiceLevel.IMPORTANT -> actions.onVoiceImportantOnly(true)
+                        VoiceLevel.OFF -> if (!state.isMuted) actions.onToggleVoice()
+                    }
+                    voiceHint = next
+                },
                 onMore = { sheet = Sheet.MORE },
             )
         }
@@ -488,10 +525,6 @@ private fun ActiveGuidance(
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
             Sheet.MORE -> MoreSheet(
-                voice = VoiceChoice(state.isMuted, actions.voiceImportantOnly) { muted, important ->
-                    if (muted != state.isMuted) actions.onToggleVoice()
-                    if (important != actions.voiceImportantOnly) actions.onVoiceImportantOnly(important)
-                },
                 prayerDuringTrip = prayerDuringTrip,
                 onOtherRoutes = {
                     sheet = Sheet.NONE
@@ -647,9 +680,9 @@ private fun InfoChip(text: String, modifier: Modifier = Modifier) {
 private fun BottomBar(
     arrival: String,
     details: String,
-    isMuted: Boolean,
+    voice: VoiceLevel,
     onStop: () -> Unit,
-    onToggleVoice: () -> Unit,
+    onCycleVoice: () -> Unit,
     onMore: () -> Unit,
 ) {
     Surface(
@@ -685,13 +718,36 @@ private fun BottomBar(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            FilledTonalIconButton(onClick = onToggleVoice, modifier = Modifier.size(56.dp)) {
-                Icon(
-                    if (isMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                    contentDescription = stringResource(
-                        if (isMuted) R.string.navigation_unmute else R.string.navigation_mute,
-                    ),
-                )
+            FilledTonalIconButton(
+                onClick = onCycleVoice,
+                modifier = Modifier.size(56.dp).testTag("voice_level"),
+            ) {
+                // Haut-parleur, haut-parleur avec « ! » (alertes seulement), haut-parleur barré.
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (voice ==
+                            VoiceLevel.OFF
+                        ) {
+                            Icons.AutoMirrored.Rounded.VolumeOff
+                        } else {
+                            Icons.AutoMirrored.Rounded.VolumeUp
+                        },
+                        contentDescription = stringResource(R.string.voice_level_button, stringResource(voice.label())),
+                    )
+                    if (voice == VoiceLevel.IMPORTANT) {
+                        Text(
+                            "!",
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 8.dp, y = (-8).dp)
+                                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                .padding(horizontal = 5.dp),
+                        )
+                    }
+                }
             }
             FilledTonalIconButton(onClick = onMore, modifier = Modifier.size(56.dp).testTag("navigation_more")) {
                 Icon(Icons.Rounded.MoreHoriz, contentDescription = stringResource(R.string.navigation_more))
@@ -748,7 +804,6 @@ private fun ReportSheet(onSelect: (RoadNoteType) -> Unit, onDismiss: () -> Unit,
 
 @Composable
 private fun MoreSheet(
-    voice: VoiceChoice,
     prayerDuringTrip: NextPrayer?,
     onOtherRoutes: () -> Unit,
     onChangeDestination: () -> Unit,
@@ -760,7 +815,6 @@ private fun MoreSheet(
     modifier: Modifier = Modifier,
 ) {
     com.masar.ui.components.DismissibleSheet(onDismiss = onDismiss, modifier = modifier) {
-        VoiceLevelRow(voice)
         SheetAction(
             Icons.AutoMirrored.Rounded.AltRoute,
             stringResource(R.string.navigation_other_routes),
@@ -786,36 +840,36 @@ private fun MoreSheet(
     }
 }
 
-/** Réglage de la voix pendant le trajet : muette, messages importants ou tous. */
-internal data class VoiceChoice(
-    val muted: Boolean,
-    val importantOnly: Boolean,
-    val onChange: (muted: Boolean, importantOnly: Boolean) -> Unit,
-)
+/** Son du guidage : tous les messages, alertes importantes seulement, ou coupé. */
+internal enum class VoiceLevel {
+    ALL,
+    IMPORTANT,
+    OFF,
+    ;
+
+    fun next(): VoiceLevel = entries[(ordinal + 1) % entries.size]
+}
 
 @Composable
-private fun VoiceLevelRow(voice: VoiceChoice) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.settings_voice_level), style = MaterialTheme.typography.labelLarge)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-        ) {
-            listOf(
-                Triple(R.string.settings_voice_all, false, false),
-                Triple(R.string.settings_voice_important, false, true),
-                Triple(R.string.navigation_voice_off, true, voice.importantOnly),
-            ).forEach { (label, muted, important) ->
-                val selected = if (muted) voice.muted else !voice.muted && voice.importantOnly == important
-                androidx.compose.material3.FilterChip(
-                    selected = selected,
-                    onClick = { voice.onChange(muted, important) },
-                    label = { Text(stringResource(label)) },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                )
-            }
-        }
+private fun VoiceHint(level: VoiceLevel, modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shape = CircleShape,
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Text(
+            stringResource(level.label()),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+        )
     }
+}
+
+private fun VoiceLevel.label(): Int = when (this) {
+    VoiceLevel.ALL -> R.string.voice_level_all
+    VoiceLevel.IMPORTANT -> R.string.voice_level_important
+    VoiceLevel.OFF -> R.string.voice_level_off
 }
 
 @Composable
@@ -1085,6 +1139,7 @@ private const val MINUTES_PER_HOUR_INT = 60
 private val ARRIVAL_CARD_TOP = 190.dp
 
 private const val REPORT_COLUMNS = 3
+private const val VOICE_HINT_MS = 2_000L
 private val LANDSCAPE_PANEL_WIDTH = 440.dp
 private const val MS_PER_SECOND = 1000L
 private const val PRAYER_MARGIN_SECONDS = 15 * 60

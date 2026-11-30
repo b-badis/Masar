@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.location.Location
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -225,6 +226,18 @@ fun MasarMap(
     LaunchedEffect(holder.ready, userLocation, navigationMode) {
         if (!navigationMode) holder.style?.let { updateUserLocation(it, userLocation, false) }
     }
+    // Boussole : cachée pendant le guidage (la carte suit déjà la route), sinon gardée hors des barres
+    // du téléphone (barre de navigation à droite en paysage, encoche).
+    val safe = androidx.compose.foundation.layout.WindowInsets.safeDrawing
+    val insetTop = safe.getTop(density)
+    val insetRight = safe.getRight(density, layoutDirection)
+    LaunchedEffect(holder.ready, navigationMode, insetTop, insetRight) {
+        val map = holder.map ?: return@LaunchedEffect
+        map.uiSettings.isCompassEnabled = !navigationMode
+        val margin = (COMPASS_MARGIN_DP * density.density).toInt()
+        map.uiSettings.setCompassMargins(margin, insetTop + margin, insetRight + margin, margin)
+    }
+    holder.padding = paddingPx
     LaunchedEffect(holder.ready, camera, routes, selectedRoute, paddingPx) {
         val map = holder.map ?: return@LaunchedEffect
         holder.followInitialized = false
@@ -288,6 +301,9 @@ private fun follow(map: MapLibreMap, holder: MapHolder, camera: MapCamera, locat
 /** État de la carte native, vidé à la destruction de la vue pour ne rien retenir. */
 @Stable
 internal class MapHolder {
+    /** Marges de la carte (bandeau de guidage à gauche en paysage) : la flèche reste dans la zone libre. */
+    var padding: PixelPadding? = null
+
     /** Position affichée par la flèche du guidage (prédite et lissée). */
     var shown: Location? = null
     var map: MapLibreMap? = null
@@ -707,7 +723,9 @@ private const val FIT_ANIMATION_MS = 600
 private const val FOLLOW_ANIMATION_MS = 500
 private const val NAVIGATION_ANIMATION_MS = 900
 
-private data class PixelPadding(val left: Int, val top: Int, val right: Int, val bottom: Int)
+private const val COMPASS_MARGIN_DP = 16
+
+internal data class PixelPadding(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
 private fun applyCamera(map: MapLibreMap, camera: MapCamera, selected: RouteGeometry?, padding: PixelPadding) {
     when (camera) {

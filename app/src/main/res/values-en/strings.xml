@@ -39,8 +39,6 @@
     <string name="error_no_location">Location unknown. Turn on location.</string>
 
     <string name="navigation_stop">Stop</string>
-    <string name="navigation_mute">Sound off</string>
-    <string name="navigation_unmute">Sound on</string>
     <string name="navigation_rerouting">Rerouting…</string>
     <string name="navigation_channel">Navigation</string>
     <string name="navigation_notification_starting">Navigating</string>
@@ -559,7 +557,6 @@
     <string name="update_downloading_percent">Downloading… %1$d%%</string>
     <string name="update_check">Check for updates</string>
     <string name="update_up_to_date">Masar is up to date.</string>
-    <string name="navigation_voice_off">Off</string>
     <string name="navigation_weak_gps">Weak GPS</string>
     <string name="speed_limit_probable_description">Probable speed limit %1$d km/h (not confirmed)</string>
     <string name="maneuver_arrive_right">Destination on the right</string>
@@ -576,4 +573,8 @@
     <string name="settings_voice_keep">Choose</string>
     <string name="update_checking">Looking for a new version…</string>
     <string name="update_check_failed">Could not check. Check your connection and try again.</string>
+    <string name="voice_level_all">All voice messages</string>
+    <string name="voice_level_important">Important alerts only</string>
+    <string name="voice_level_off">Sound off</string>
+    <string name="voice_level_button">Guidance sound: %1$s. Tap to change.</string>
 </resources>

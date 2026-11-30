@@ -392,6 +392,13 @@ class ScreenshotsTest {
     @Test
     fun navigation() = capture("04-guidage") { NavigationContent() }
 
+    /** Paysage (support de voiture) : bandeau à gauche, boutons en ligne, barre d'arrivée entière. */
+    @Test
+    fun navigationLandscape() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w891dp-h411dp-land")
+        capture("09-guidage-paysage") { NavigationContent() }
+    }
+
     @Composable
     private fun NavigationContent() {
         NavigationScreen(
