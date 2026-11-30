@@ -590,4 +590,6 @@
     <string name="settings_voice_hq">haute qualité</string>
     <string name="settings_voice_none">Aucune autre voix installée. Vous pouvez en ajouter dans les réglages Android › Synthèse vocale.</string>
     <string name="settings_voice_keep">Choisir</string>
+    <string name="update_checking">Recherche d\'une nouvelle version…</string>
+    <string name="update_check_failed">Vérification impossible. Vérifiez la connexion et réessayez.</string>
 </resources>

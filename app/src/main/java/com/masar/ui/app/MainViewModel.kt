@@ -1432,10 +1432,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     /** Nouvelle version disponible, en téléchargement, ou téléchargement échoué ; null : rien à proposer. */
     val update: StateFlow<UpdateState?> = _update.asStateFlow()
 
-    private val _updateCheckResult = MutableStateFlow<Boolean?>(null)
+    private val _updateCheckResult = MutableStateFlow<UpdateCheckResult?>(null)
 
-    /** Vérification demandée dans les réglages : true si une version a été trouvée, false si déjà à jour. */
-    val updateCheckResult: StateFlow<Boolean?> = _updateCheckResult.asStateFlow()
+    /** Résultat de « Vérifier les mises à jour » (réglages), pour le message affiché. */
+    val updateCheckResult: StateFlow<UpdateCheckResult?> = _updateCheckResult.asStateFlow()
 
     private val updatePrefs by lazy {
         container.appContext.getSharedPreferences("updates", android.content.Context.MODE_PRIVATE)
@@ -1449,11 +1449,19 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val now = System.currentTimeMillis()
         if (!manual && now - updatePrefs.getLong(KEY_LAST_CHECK, 0) < UPDATE_CHECK_INTERVAL_MS) return
         viewModelScope.launch {
-            val found = container.updates.check(current)
-            updatePrefs.edit { putLong(KEY_LAST_CHECK, now) }
+            if (manual) _updateCheckResult.value = UpdateCheckResult.CHECKING
+            val result = container.updates.check(current)
+            val found = result.getOrNull()
+            if (result.isSuccess) updatePrefs.edit { putLong(KEY_LAST_CHECK, now) }
             val dismissed = updatePrefs.getInt(KEY_DISMISSED, 0)
             if (found != null && (manual || found.build > dismissed)) _update.value = UpdateState.Available(found)
-            if (manual) _updateCheckResult.value = found != null
+            if (manual) {
+                _updateCheckResult.value = when {
+                    result.isFailure -> UpdateCheckResult.FAILED
+                    found != null -> UpdateCheckResult.FOUND
+                    else -> UpdateCheckResult.UP_TO_DATE
+                }
+            }
         }
     }
 
@@ -1734,6 +1742,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         const val UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1_000L
     }
 }
+
+/** « Vérifier les mises à jour » : en cours, version trouvée, déjà à jour, ou vérification impossible. */
+enum class UpdateCheckResult { CHECKING, FOUND, UP_TO_DATE, FAILED }
 
 /** Mise à jour de Masar : proposée, en téléchargement, ou téléchargement échoué. */
 sealed interface UpdateState {

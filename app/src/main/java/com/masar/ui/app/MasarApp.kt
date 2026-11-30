@@ -164,10 +164,17 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val upToDate = stringResource(R.string.update_up_to_date)
+    val checkMessages = mapOf(
+        UpdateCheckResult.CHECKING to stringResource(R.string.update_checking),
+        UpdateCheckResult.UP_TO_DATE to stringResource(R.string.update_up_to_date),
+        UpdateCheckResult.FAILED to stringResource(R.string.update_check_failed),
+    )
     LaunchedEffect(updateCheckResult) {
-        if (updateCheckResult == false) snackbar.showSnackbar(upToDate)
-        if (updateCheckResult != null) viewModel.updateCheckShown()
+        val result = updateCheckResult ?: return@LaunchedEffect
+        snackbar.currentSnackbarData?.dismiss()
+        if (result != UpdateCheckResult.CHECKING) viewModel.updateCheckShown()
+        // Version trouvée : le bandeau « Mettre à jour » apparaît en bas, pas de message par-dessus.
+        checkMessages[result]?.let { snackbar.showSnackbar(it) }
     }
     LaunchedEffect(mapErrorSent) {
         if (mapErrorSent != null) {
@@ -688,7 +695,9 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
         }
 
         val pendingUpdate = update
-        if (pendingUpdate != null && screen is Screen.Home && !showLayers) {
+        // Bandeau de mise à jour : sur l'accueil, et dans les réglages juste après « Vérifier les mises à jour ».
+        val showsUpdate = (screen is Screen.Home && !showLayers) || screen is Screen.Settings
+        if (pendingUpdate != null && showsUpdate) {
             UpdateBanner(
                 state = pendingUpdate,
                 onUpdate = viewModel::installUpdate,
@@ -696,7 +705,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .safeDrawingPadding()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 180.dp),
+                    .padding(start = 12.dp, end = 12.dp, bottom = if (screen is Screen.Home) 180.dp else 16.dp),
             )
         }
         if (showLayers && screen is Screen.Home) {

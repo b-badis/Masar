@@ -610,4 +610,6 @@
     <string name="settings_voice_hq">جودة عالية</string>
     <string name="settings_voice_none">لا توجد أصوات أخرى مثبتة. يمكنك إضافتها من إعدادات أندرويد › تحويل النص إلى كلام.</string>
     <string name="settings_voice_keep">اختيار</string>
+    <string name="update_checking">جارٍ البحث عن إصدار جديد…</string>
+    <string name="update_check_failed">تعذر التحقق. تحقق من الاتصال وحاول مجدداً.</string>
 </resources>

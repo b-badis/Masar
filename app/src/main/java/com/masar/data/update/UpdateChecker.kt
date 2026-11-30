@@ -29,20 +29,27 @@ class UpdateChecker(
     private val io: CoroutineDispatcher,
     private val releaseUrl: String = RELEASE_URL,
 ) {
-    /** Nouvelle version si elle est plus récente que [currentBuild], sinon null (ou en cas d'échec). */
-    suspend fun check(currentBuild: Int, abis: List<String> = Build.SUPPORTED_ABIS.toList()): AvailableUpdate? =
+    /**
+     * Nouvelle version si elle est plus récente que [currentBuild] ; succès vide si Masar est à jour ;
+     * échec si la vérification n'a pas pu se faire (pas de réseau, GitHub indisponible).
+     */
+    suspend fun check(currentBuild: Int, abis: List<String> = Build.SUPPORTED_ABIS.toList()): Result<AvailableUpdate?> =
         withContext(io) {
             try {
                 val response = client.execute(
                     Request.Builder().url(releaseUrl).header("Accept", "application/vnd.github+json").build(),
                 )
-                if (!response.isSuccessful) null else parse(response.body, currentBuild, abis)
-            } catch (ignored: IOException) {
-                null
-            } catch (ignored: SerializationException) {
-                null
-            } catch (ignored: IllegalArgumentException) {
-                null
+                if (!response.isSuccessful) {
+                    Result.failure(IOException("HTTP ${response.code}"))
+                } else {
+                    Result.success(parse(response.body, currentBuild, abis))
+                }
+            } catch (e: IOException) {
+                Result.failure(e)
+            } catch (e: SerializationException) {
+                Result.failure(e)
+            } catch (e: IllegalArgumentException) {
+                Result.failure(e)
             }
         }
 

@@ -574,4 +574,6 @@
     <string name="settings_voice_hq">high quality</string>
     <string name="settings_voice_none">No other voice installed. You can add some in Android settings › Text-to-speech.</string>
     <string name="settings_voice_keep">Choose</string>
+    <string name="update_checking">Looking for a new version…</string>
+    <string name="update_check_failed">Could not check. Check your connection and try again.</string>
 </resources>
