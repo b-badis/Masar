@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -25,6 +26,7 @@ import androidx.core.graphics.toColorInt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.masar.core.geo.GeoMath
 import com.masar.core.geo.GeoPoint
 import com.masar.core.geo.RouteGeometry
 import com.masar.core.geo.RouteLegs
@@ -221,19 +223,29 @@ fun MasarMap(
             PropertyFactory.visibility(if (night) Property.VISIBLE else Property.NONE),
         )
     }
+    // Hors guidage : point bleu à chaque position. En guidage, la flèche glisse (effet ci-dessous).
     LaunchedEffect(holder.ready, userLocation, navigationMode) {
-        holder.style?.let { updateUserLocation(it, userLocation, navigationMode) }
+        if (!navigationMode) holder.style?.let { updateUserLocation(it, userLocation, false) }
     }
     LaunchedEffect(holder.ready, camera, routes, selectedRoute, paddingPx) {
         val map = holder.map ?: return@LaunchedEffect
         holder.followInitialized = false
+        // En guidage, la caméra suit déjà la flèche image par image : pas d'animation concurrente.
+        if (camera is MapCamera.Navigation && holder.shown != null) return@LaunchedEffect
         applyCamera(map, camera, routes.getOrNull(selectedRoute), paddingPx)
     }
     // Suivi de la position : la caméra accompagne chaque nouvelle position en mode suivi ou guidage.
-    LaunchedEffect(holder.ready, camera, userLocation) {
+    LaunchedEffect(holder.ready, camera, userLocation, navigationMode) {
         val map = holder.map ?: return@LaunchedEffect
         val location = userLocation ?: return@LaunchedEffect
-        follow(map, holder, camera, location)
+        if (navigationMode) {
+            // Guidage : flèche et caméra avancent ensemble, image par image, jusqu'à la nouvelle position.
+            val style = holder.style ?: return@LaunchedEffect
+            glide(map, style, holder, camera as? MapCamera.Navigation, location)
+        } else {
+            holder.shown = null
+            follow(map, holder, camera, location)
+        }
     }
     // « Ma position » : retour au zoom de suivi, même si la caméra suivait déjà.
     LaunchedEffect(recenterRequest) {
@@ -244,6 +256,73 @@ fun MasarMap(
         follow(map, holder, if (camera is MapCamera.Navigation) camera else MapCamera.FollowUser, location)
     }
 }
+
+/**
+ * Glissement fluide entre deux positions du guidage (une par seconde environ) : interpolation linéaire de la
+ * position et du cap, sur la durée qui sépare les positions, pour la flèche et la caméra à la fois.
+ */
+private suspend fun glide(
+    map: MapLibreMap,
+    style: Style,
+    holder: MapHolder,
+    camera: MapCamera.Navigation?,
+    target: Location,
+) {
+    val now = android.os.SystemClock.elapsedRealtime()
+    val interval = (now - holder.lastFixAt).toDouble().coerceIn(MIN_GLIDE_MS, MAX_GLIDE_MS)
+    holder.lastFixAt = now
+    val from = holder.shown
+    // Premier affichage, ou saut trop grand (nouvel itinéraire) : on se place directement.
+    val far = from == null ||
+        GeoMath.distanceMeters(
+            GeoPoint(from.latitude, from.longitude),
+            GeoPoint(target.latitude, target.longitude),
+        ) > MAX_GLIDE_METERS
+    val start = withFrameNanos { it }
+    while (true) {
+        val elapsedMs = (withFrameNanos { it } - start) / NANOS_PER_MS
+        val t = if (far) 1.0 else (elapsedMs / interval).coerceIn(0.0, 1.0)
+        val shown = if (far) target else interpolate(checkNotNull(from), target, t)
+        holder.shown = shown
+        updateUserLocation(style, shown, navigationMode = true)
+        camera?.let { moveNavigationCamera(map, it, shown) }
+        if (t >= 1.0) break
+    }
+}
+
+private fun interpolate(from: Location, to: Location, t: Double): Location = Location(to).apply {
+    latitude = from.latitude + (to.latitude - from.latitude) * t
+    longitude = from.longitude + (to.longitude - from.longitude) * t
+    if (from.hasBearing() && to.hasBearing()) {
+        // Par le plus court chemin : de 350° à 10° on tourne de 20°, pas de 340°.
+        val delta = ((to.bearing - from.bearing + HALF_TURN + FULL_TURN) % FULL_TURN) - HALF_TURN
+        bearing = ((from.bearing + delta * t.toFloat()) + FULL_TURN) % FULL_TURN
+    }
+}
+
+private fun moveNavigationCamera(map: MapLibreMap, camera: MapCamera.Navigation, location: Location) {
+    map.moveCamera(
+        CameraUpdateFactory.newCameraPosition(
+            CameraPosition.Builder()
+                .target(location.toLatLng())
+                // Le zoom (selon la vitesse) change en douceur, sans à-coup.
+                .zoom(map.cameraPosition.zoom + (camera.zoom - map.cameraPosition.zoom) * ZOOM_EASING)
+                .tilt(NAVIGATION_TILT)
+                .bearing(if (location.hasBearing()) location.bearing.toDouble() else map.cameraPosition.bearing)
+                .padding(0.0, map.height * NAVIGATION_TOP_PADDING_RATIO, 0.0, 0.0)
+                .build(),
+        ),
+    )
+}
+
+private const val ZOOM_EASING = 0.04
+
+private const val MIN_GLIDE_MS = 300.0
+private const val MAX_GLIDE_MS = 2_200.0
+private const val MAX_GLIDE_METERS = 150.0
+private const val NANOS_PER_MS = 1_000_000.0
+private const val HALF_TURN = 180f
+private const val FULL_TURN = 360f
 
 private fun follow(map: MapLibreMap, holder: MapHolder, camera: MapCamera, location: Location) {
     when (camera) {
@@ -277,6 +356,9 @@ private fun follow(map: MapLibreMap, holder: MapHolder, camera: MapCamera, locat
 /** État de la carte native, vidé à la destruction de la vue pour ne rien retenir. */
 @Stable
 private class MapHolder {
+    /** Position affichée par la flèche du guidage (interpolée) et heure de la dernière position reçue. */
+    var shown: Location? = null
+    var lastFixAt: Long = 0L
     var map: MapLibreMap? = null
         private set
     var style: Style? = null

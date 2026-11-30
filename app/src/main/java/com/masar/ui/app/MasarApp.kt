@@ -380,7 +380,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 (
                     settings.nightMode == NightMode.AUTO &&
                         isNavigating &&
-                        (activeNavigation?.inTunnel == true || activeNavigation?.progress?.isEstimated == true)
+                        activeNavigation?.inTunnel == true
                     ),
             modifier = Modifier
                 .fillMaxSize()
@@ -775,11 +775,15 @@ private const val MANEUVER_ZOOM = 17.3
 private const val MANEUVER_ZOOM_METERS = 250.0
 
 /** Tracé restant : de ma position (recalée) jusqu'à l'arrivée. */
+private const val ROUTE_TRAIL_M = 25.0
+
 private fun remainingGeometry(state: NavigationState.Active): RouteGeometry {
     val geometry = state.route.geometry
     val progress = state.progress ?: return geometry
-    val from = (progress.shapeIndex + 1).coerceAtMost(geometry.points.size - 1)
-    val points = listOf(progress.position) + geometry.points.drop(from)
+    // Coupé un peu derrière moi : la flèche glisse entre deux positions GPS sans « décrocher » du tracé.
+    val back = (progress.distanceAlongMeters - ROUTE_TRAIL_M).coerceAtLeast(0.0)
+    val from = geometry.cumulativeMeters.indexOfFirst { it > back }.let { if (it < 0) geometry.points.size - 1 else it }
+    val points = listOf(geometry.pointAt(back)) + geometry.points.drop(from)
     return if (points.size >= 2) RouteGeometry(points) else geometry
 }
 

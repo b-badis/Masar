@@ -396,7 +396,8 @@ class NavigationEngine(
         val fix = NavigationFix(
             position = GeoPoint(location.latitude, location.longitude),
             accuracyMeters = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE,
-            speedMetersPerSecond = if (location.hasSpeed()) location.speed else null,
+            // Position sans vitesse (fréquent en ville) : la dernière vitesse connue, plutôt qu'un « – ».
+            speedMetersPerSecond = if (location.hasSpeed()) location.speed else lastSpeedMps.toFloat(),
             bearingDegrees = if (location.hasBearing()) location.bearing else null,
         )
         // Dans un tunnel, le GPS renvoie souvent des positions fausses avant de se taire : on les ignore
@@ -556,8 +557,10 @@ class NavigationEngine(
         val last = active.progress ?: return
         val silenceMs = SystemClock.elapsedRealtime() - lastFixElapsedMs
         val signalLost = silenceMs in GPS_LOST_AFTER_MS..MAX_ESTIMATION_MS
-        if (!signalLost || lastSpeedMps < MIN_ESTIMATION_SPEED) return
         val session = tunnelSession
+        // Hors tunnel, le GPS revient vite : on n'estime qu'à vitesse de route, pour ne pas faire sauter la flèche.
+        val minSpeed = if (session != null) MIN_ESTIMATION_SPEED else MIN_OPEN_AIR_ESTIMATION_SPEED
+        if (!signalLost || lastSpeedMps < minSpeed) return
         val estimated = if (session != null) {
             // Dans un tunnel : filtre de Kalman à une dimension, recalé par les balises connues.
             val s = session.predict(SystemClock.elapsedRealtime(), lastSpeedMps)
@@ -637,7 +640,10 @@ class NavigationEngine(
         private const val NOTE_PROMPT_MS = 8_000L
         private const val DEAD_RECKONING_TICK_MS = 1_000L
         private const val MS_PER_SECOND = 1_000.0
-        private const val GPS_LOST_AFTER_MS = 3_000L
+
+        // Au-delà de l'intervalle GPS le plus long (4 s à l'arrêt) : pas de « position estimée » dans un bouchon.
+        private const val GPS_LOST_AFTER_MS = 5_000L
+        private const val MIN_OPEN_AIR_ESTIMATION_SPEED = 8.0
         private const val MAX_ESTIMATION_MS = 120_000L
         private const val MIN_ESTIMATION_SPEED = 2.0
         private const val LIMIT_CHANGE_DISPLAY_MS = 15_000L

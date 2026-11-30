@@ -39,6 +39,7 @@ class RouteProgressTracker(val route: Route) {
     private val maneuverDistances = route.maneuvers.map { geometry.cumulativeMeters[it.beginShapeIndex] }
     private var lastSegment = 0
     private var offRouteCount = 0
+    private var lastAlong = -1.0
 
     val needsReroute: Boolean get() = offRouteCount >= OFF_ROUTE_FIXES_BEFORE_REROUTE
 
@@ -61,14 +62,19 @@ class RouteProgressTracker(val route: Route) {
             projection.offRouteMeters < BACK_ON_ROUTE_METERS -> offRouteCount = 0
         }
 
-        val along = projection.distanceAlongMeters
+        // Bruit du GPS : sur l'itinéraire, la position ne recule jamais de quelques mètres (la flèche tremblerait).
+        val measured = projection.distanceAlongMeters
+        val along = if (isOffRoute) measured else withoutJitter(measured)
+        lastAlong = along
+        val point = if (along == measured) projection.point else geometry.pointAt(along)
         val next = nextManeuverIndex(along)
         val distanceToNext = (maneuverDistances.getOrElse(next) { geometry.lengthMeters } - along).coerceAtLeast(0.0)
         val remaining = (geometry.lengthMeters - along).coerceAtLeast(0.0)
 
         return RouteProgress(
-            position = if (isOffRoute) fix.position else projection.point,
-            bearingDegrees = fix.bearingDegrees,
+            position = if (isOffRoute) fix.position else point,
+            // Sur l'itinéraire : le cap de la route (stable, même au pas) ; sinon celui du GPS.
+            bearingDegrees = if (isOffRoute) fix.bearingDegrees else routeBearing(along) ?: fix.bearingDegrees,
             shapeIndex = projection.segmentIndex,
             nextManeuverIndex = next,
             distanceToNextManeuverMeters = distanceToNext,
@@ -94,10 +100,12 @@ class RouteProgressTracker(val route: Route) {
         val point = geometry.pointAt(along)
         val segment = geometry.cumulativeMeters.indexOfFirst { it > along }.let { if (it <= 0) 0 else it - 1 }
         lastSegment = segment
+        lastAlong = along
         val next = nextManeuverIndex(along)
         val remaining = (geometry.lengthMeters - along).coerceAtLeast(0.0)
         return lastProgress.copy(
             position = point,
+            bearingDegrees = routeBearing(along) ?: lastProgress.bearingDegrees,
             shapeIndex = segment,
             nextManeuverIndex = next,
             distanceToNextManeuverMeters =
@@ -109,6 +117,19 @@ class RouteProgressTracker(val route: Route) {
             distanceAlongMeters = along,
             isEstimated = true,
         )
+    }
+
+    private fun withoutJitter(measured: Double): Double {
+        val back = lastAlong - measured
+        return if (back > 0 && back < BACKWARD_JITTER_METERS) lastAlong else measured
+    }
+
+    /** Cap de la route un peu devant [along] (lissé sur 20 m, pour ne pas suivre chaque petit coude). */
+    private fun routeBearing(along: Double): Float? {
+        val from = geometry.pointAt(along)
+        val to = geometry.pointAt((along + BEARING_LOOKAHEAD_METERS).coerceAtMost(geometry.lengthMeters))
+        if (from == to) return null
+        return com.masar.core.geo.GeoMath.bearingDegrees(from, to).toFloat()
     }
 
     private fun nextManeuverIndex(along: Double): Int {
@@ -133,6 +154,8 @@ class RouteProgressTracker(val route: Route) {
 
     private companion object {
         const val LOOK_AHEAD = 60
+        const val BACKWARD_JITTER_METERS = 15.0
+        const val BEARING_LOOKAHEAD_METERS = 20.0
         const val LOCAL_SEARCH_LIMIT_METERS = 40.0
         const val OFF_ROUTE_METERS = 50.0
         const val BACK_ON_ROUTE_METERS = 30.0

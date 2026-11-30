@@ -88,4 +88,24 @@ class DeadReckoningTest {
         assertEquals(TestRoutes.route.geometry.lengthMeters, estimated.distanceAlongMeters, 0.01)
         assertTrue(estimated.hasArrived)
     }
+
+    @Test
+    fun `small backward gps jitter does not move the position back`() {
+        val tracker = RouteProgressTracker(TestRoutes.route)
+        val ahead = tracker.update(TestRoutes.fix(0.0, 0.003))
+        // 5 m en arrière (bruit du GPS) : la position reste où elle était.
+        val jitter = tracker.update(TestRoutes.fix(0.0, 0.00295))
+        assertEquals(ahead.distanceAlongMeters, jitter.distanceAlongMeters, 0.01)
+        // Un vrai recul (demi-tour, 100 m) est suivi.
+        val back = tracker.update(TestRoutes.fix(0.0, 0.002))
+        assertTrue(back.distanceAlongMeters < ahead.distanceAlongMeters - 50)
+    }
+
+    @Test
+    fun `on route the arrow follows the road heading, not the noisy gps bearing`() {
+        val tracker = RouteProgressTracker(TestRoutes.route)
+        val progress = tracker.update(TestRoutes.fix(0.0, 0.001).copy(bearingDegrees = 30f))
+        // Le tracé de test va plein est.
+        assertEquals(90f, progress.bearingDegrees!!, 1f)
+    }
 }
