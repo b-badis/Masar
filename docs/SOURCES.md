@@ -22,6 +22,20 @@ d'usage si vous réutilisez ce code ; pour un usage important, hébergez vos pro
 | Signaler une erreur de carte | [Notes OpenStreetMap](https://wiki.openstreetmap.org/wiki/Notes) (API 0.6, anonyme) | Texte et position publics, à la demande de l'utilisateur | — |
 | Horaires de prière | Calcul sur le téléphone (méthodes de calcul publiques) ; horaires des mosquées saisis à la main | — | — |
 
+## Confidentialité : ce que voient ces services
+
+Masar n'a ni serveur, ni compte, ni statistiques. Mais comme toute appli de cartes en ligne, les services
+ci-dessus reçoivent l'adresse IP du téléphone et ce qui leur est demandé : la zone de carte affichée
+(OpenFreeMap), le départ, les étapes et l'arrivée d'un itinéraire (Valhalla), le texte d'une recherche,
+quelques points du trajet (météo, trafic TomTom, lieux). Aucun identifiant n'est envoyé ; l'en-tête des
+requêtes ne contient que le nom et la version de l'appli. Les cartes et les lieux hors ligne évitent la
+plupart de ces requêtes.
+
+Restent sur le téléphone, jamais envoyés : Maison, Travail, favoris, historique, carnet de trajets, voiture
+garée et sa photo, balises des tunnels, enregistrements GPS (partagés seulement à la main), journal des
+plantages, rendez-vous de l'agenda. La clé TomTom est chiffrée avec le Keystore d'Android. La sauvegarde
+manuelle (Réglages › Données) n'est pas chiffrée : c'est un fichier personnel.
+
 ## Zones de danger
 Conformément au décret n° 2012-3, Masar n'affiche ni n'annonce jamais l'emplacement d'un radar : il annonce des
 **zones de danger** de longueur fixe (300 m en ville, 2 km sur route, 4 km sur autoroute), le point étant placé à

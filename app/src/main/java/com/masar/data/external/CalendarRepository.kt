@@ -33,21 +33,25 @@ class CalendarRepository(context: Context, private val io: CoroutineDispatcher) 
                 CalendarContract.Instances.BEGIN,
             )
             runCatching {
-                appContext.contentResolver.query(
+                val cursor = appContext.contentResolver.query(
                     uri,
                     projection,
                     "${CalendarContract.Instances.EVENT_LOCATION} != ''",
                     null,
                     "${CalendarContract.Instances.BEGIN} ASC",
-                )?.use { cursor ->
-                    while (cursor.moveToNext()) {
+                ) ?: return@runCatching null
+                try {
+                    var found: Appointment? = null
+                    while (found == null && cursor.moveToNext()) {
                         val location = cursor.getString(1)?.trim().orEmpty()
                         val begin = cursor.getLong(2)
                         if (location.isNotEmpty() && begin >= now) {
-                            return@use Appointment(cursor.getString(0).orEmpty(), location, begin)
+                            found = Appointment(cursor.getString(0).orEmpty(), location, begin)
                         }
                     }
-                    null
+                    found
+                } finally {
+                    cursor.close()
                 }
             }.getOrNull()
         }

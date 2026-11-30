@@ -14,7 +14,7 @@ class ContrastTest {
     private fun ratio(a: Color, b: Color): Double {
         val la = a.luminance() + 0.05
         val lb = b.luminance() + 0.05
-        return maxOf(la, lb).toDouble() / minOf(la, lb)
+        return maxOf(la, lb) / minOf(la, lb)
     }
 
     private fun pairs(c: ColorScheme) = mapOf(

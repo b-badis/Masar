@@ -410,13 +410,16 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Cherche [text] et ouvre directement l'aperçu du meilleur résultat ; sinon la recherche pré-remplie. */
     /** Assistant Google (« cherche … sur Masar ») : destination trouvée directement, sinon la recherche. */
-    fun goToQueryOrSearch(query: String?) = if (query.isNullOrBlank()) openSearch() else goToQuery(query)
+    fun goToQueryOrSearch(query: String?) =
+        if (query.isNullOrBlank()) openSearch() else goToQuery(query, autoStart = false)
 
-    fun goToQuery(text: String) {
+    /** [autoStart] : false pour une demande venue d'une autre appli (l'utilisateur confirme le départ). */
+    fun goToQuery(text: String, autoStart: Boolean = true) {
         viewModelScope.launch {
             val near = userLocation.value?.toGeoPoint()
             when (val result = container.search.search(text, near)) {
-                is Outcome.Success -> result.value.firstOrNull()?.let { showPreview(it) } ?: openSearch(query = text)
+                is Outcome.Success -> result.value.firstOrNull()?.let { showPreview(it, autoStart = autoStart) }
+                    ?: openSearch(query = text)
                 is Outcome.Failure -> openSearch(query = text)
             }
         }
@@ -424,10 +427,15 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     // --- Entrées externes (liens, partage, contacts) ----------------------------------------------
 
+    /**
+     * Destination venue d'une autre appli (lien, partage, Assistant) : l'aperçu s'ouvre sans compte à rebours,
+     * pour qu'aucune appli ne puisse lancer un guidage sans que l'utilisateur appuie sur « Démarrer ».
+     */
     fun handleExternal(destination: ExternalDestination) {
         when (destination) {
             is ExternalDestination.Coordinates -> showPreview(
-                Place.of(
+                autoStart = false,
+                destination = Place.of(
                     name =
                     destination.label
                         ?: "%.5f, %.5f".format(destination.point.latitude, destination.point.longitude),
@@ -436,7 +444,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                     kind = PlaceKind.POI,
                 ),
             )
-            is ExternalDestination.Query -> goToQuery(destination.text)
+            is ExternalDestination.Query -> goToQuery(destination.text, autoStart = false)
             is ExternalDestination.ShortLink -> viewModelScope.launch {
                 container.shortLinks.resolve(destination.url)?.let { handleExternal(it) }
             }

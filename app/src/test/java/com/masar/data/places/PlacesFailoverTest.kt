@@ -63,7 +63,7 @@ class RetryOnResetTest {
             .addInterceptor(flaky)
             .build()
         val body = client.newCall(okhttp3.Request.Builder().url("https://example.invalid/").build()).execute()
-            .use { it.body?.string() }
+            .use { it.body.string() }
         assertEquals("ok", body)
         assertEquals(2, calls)
     }

@@ -175,7 +175,7 @@ class BasemapRepository(
         return try {
             client.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 val body = response.body
-                if (!response.isSuccessful || body == null) return false
+                if (!response.isSuccessful) return false
                 tmp.outputStream().use { out -> body.byteStream().copyTo(out) }
             }
             tmp.renameTo(target) ||
@@ -192,7 +192,7 @@ class BasemapRepository(
     private fun get(name: String): String? = try {
         val url = baseUrl.resolve(name) ?: return null
         client.newCall(Request.Builder().url(url).build()).execute().use {
-            if (it.isSuccessful) it.body?.string() else null
+            if (it.isSuccessful) it.body.string() else null
         }
     } catch (ignored: IOException) {
         null

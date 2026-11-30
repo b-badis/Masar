@@ -27,7 +27,17 @@ object ExternalDestinationParser {
     private val AT_COORDS = Regex("""@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)""")
     private val PAIR_COORDS = Regex("""^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$""")
     private val URL = Regex("""https?://\S+""")
-    private val SHORT_LINK_HOSTS = listOf("maps.app.goo.gl", "goo.gl/maps")
+
+    /**
+     * Lien court Google Maps reconnu au nom d'hôte exact (pas « contient ») : une adresse piégée qui citerait
+     * maps.app.goo.gl ailleurs ne fait pas appeler un autre site par le téléphone.
+     */
+    internal fun isShortLink(url: String): Boolean {
+        val uri = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return false
+        if (uri.scheme?.lowercase() != "https" && uri.scheme?.lowercase() != "http") return false
+        val host = uri.host?.lowercase() ?: return false
+        return host == "maps.app.goo.gl" || (host == "goo.gl" && uri.path.orEmpty().startsWith("/maps"))
+    }
 
     /** Ligne qui ressemble à une adresse : un code postal à 4 (Tunisie) ou 5 (France) chiffres suivi d'une ville. */
     private val POSTAL_LINE = Regex("""\b\d{4,5}\s+\p{L}[\p{L}\s'\-]+""")
@@ -97,7 +107,7 @@ object ExternalDestinationParser {
     @Suppress("ReturnCount", "CyclomaticComplexMethod") // Une branche par format de lien.
     private fun parseMapUrl(url: String): ExternalDestination? {
         val lower = url.lowercase()
-        if (SHORT_LINK_HOSTS.any { lower.contains(it) }) return ExternalDestination.ShortLink(url)
+        if (isShortLink(url)) return ExternalDestination.ShortLink(url)
         val isMap = lower.contains("google.") &&
             lower.contains("map") ||
             lower.contains("openstreetmap.org") ||

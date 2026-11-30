@@ -192,8 +192,8 @@ class LowEmissionZoneRepository(
     private fun download() {
         try {
             client.newCall(Request.Builder().url(URL).build()).execute().use { response ->
-                val body = response.body?.string()
-                if (response.isSuccessful && body != null && LowEmissionZoneParser.parse(body).isNotEmpty()) {
+                val body = response.body.string()
+                if (response.isSuccessful && LowEmissionZoneParser.parse(body).isNotEmpty()) {
                     val tmp = File(file.parentFile, "${file.name}.tmp")
                     tmp.writeText(body)
                     tmp.renameTo(file)

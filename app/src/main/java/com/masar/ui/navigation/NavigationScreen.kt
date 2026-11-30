@@ -441,10 +441,9 @@ private fun ActiveGuidance(
                     }
                 }
                 val buttons: @Composable () -> Unit = {
-                    Column(
-                        horizontalAlignment = if (actions.leftHanded) Alignment.Start else Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
+                    // Paysage : boutons en ligne, sinon leur colonne dépasse la hauteur de l'écran et
+                    // repousse la barre du bas (heure d'arrivée) hors de l'écran.
+                    ButtonGroup(landscape, if (actions.leftHanded) Alignment.Start else Alignment.End) {
                         MyLocationButton(onClick = actions.onRecenter)
                         actions.onVoice?.let { onVoice ->
                             MapRoundButton(Icons.Rounded.Mic, stringResource(R.string.voice_command), onVoice)
@@ -816,6 +815,15 @@ private fun VoiceLevelRow(voice: VoiceChoice) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ButtonGroup(horizontal: Boolean, alignment: Alignment.Horizontal, content: @Composable () -> Unit) {
+    if (horizontal) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) { content() }
+    } else {
+        Column(horizontalAlignment = alignment, verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
     }
 }
 

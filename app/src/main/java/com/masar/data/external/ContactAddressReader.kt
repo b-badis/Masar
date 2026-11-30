@@ -16,13 +16,18 @@ class ContactAddressReader(context: Context, private val io: CoroutineDispatcher
 
     suspend fun read(uri: Uri): String? = withContext(io) {
         runCatching {
-            appContext.contentResolver.query(
+            val cursor = appContext.contentResolver.query(
                 uri,
                 arrayOf(ContactsContract.CommonDataKinds.StructuredPostal.FORMATTED_ADDRESS),
                 null,
                 null,
                 null,
-            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            ) ?: return@runCatching null
+            try {
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            } finally {
+                cursor.close()
+            }
         }.getOrNull()?.replace('\n', ' ')?.trim()?.ifEmpty { null }
     }
 }

@@ -89,7 +89,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             tunnelBeaconsEnabled = prefs.getBoolean(KEY_TUNNEL_BEACONS, true),
             mapLayers = prefs.getStringSet(KEY_MAP_LAYERS, emptySet()).orEmpty().toSet(),
             trafficEnabled = prefs.getBoolean(KEY_TRAFFIC, true),
-            tomTomKey = prefs.getString(KEY_TOMTOM_KEY, null).orEmpty(),
+            tomTomKey = readTomTomKey(),
             fuelType = enumOrDefault(prefs.getString(KEY_FUEL_TYPE, null), FuelType.GAZOLE),
             keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
             lastReport = prefs.getString(KEY_LAST_REPORT, null),
@@ -147,7 +147,10 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putBoolean(KEY_TUNNEL_BEACONS, updated.tunnelBeaconsEnabled)
             putStringSet(KEY_MAP_LAYERS, updated.mapLayers)
             putBoolean(KEY_TRAFFIC, updated.trafficEnabled)
-            putString(KEY_TOMTOM_KEY, updated.tomTomKey.trim())
+            // Clé TomTom chiffrée (Keystore) ; en clair seulement si le Keystore est indisponible.
+            val key = updated.tomTomKey.trim()
+            val sealed = key.takeIf { it.isNotEmpty() }?.let { com.masar.core.common.SecretCipher.encrypt(it) }
+            putString(KEY_TOMTOM_KEY, sealed ?: key)
             putString(KEY_FUEL_TYPE, updated.fuelType.name)
             putBoolean(KEY_KEEP_SCREEN_ON, updated.keepScreenOn)
             putString(KEY_LAST_REPORT, updated.lastReport)
@@ -192,6 +195,12 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
     suspend fun clearAll() {
         write { clear() }
         load()
+    }
+
+    /** Clé TomTom : déchiffrée si elle l'est ; une ancienne clé en clair est relue telle quelle. */
+    private fun readTomTomKey(): String {
+        val stored = prefs.getString(KEY_TOMTOM_KEY, null).orEmpty()
+        return if (stored.startsWith("v1:")) com.masar.core.common.SecretCipher.decrypt(stored).orEmpty() else stored
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =

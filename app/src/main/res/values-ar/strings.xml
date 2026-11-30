@@ -339,7 +339,7 @@
     <string name="ticket_text">تبقّى نحو 10 دقائق. المس للعثور على السيارة.</string>
     <string name="arrival_parking_distance">على بعد %1$s من الوجهة</string>
     <string name="car_photo_title">مكان ركن سيارتي</string>
-    <string name="settings_backup_hint">نسخة احتياطية كاملة لتغيير الهاتف: المنزل، العمل، السجل، السيارة، مواقيت المساجد، الرحلات، منارات الأنفاق.</string>
+    <string name="settings_backup_hint">نسخة احتياطية كاملة لتغيير الهاتف: المنزل، العمل، السجل، السيارة، مواقيت المساجد، الرحلات، منارات الأنفاق. هذا الملف غير مشفر: يحتوي على عناوينك ورحلاتك، احتفظ به لنفسك.</string>
     <string name="settings_backup_save">حفظ نسخة احتياطية</string>
     <string name="settings_backup_restore">استعادة نسخة احتياطية</string>
     <string name="settings_backup_restored">تمت الاستعادة.</string>

@@ -69,7 +69,7 @@ suspend fun OkHttpClient.execute(request: Request): HttpResponse = suspendCancel
             }
 
             override fun onResponse(call: Call, response: Response) {
-                val result = runCatching { response.use { HttpResponse(it.code, it.body?.string().orEmpty()) } }
+                val result = runCatching { response.use { HttpResponse(it.code, it.body.string()) } }
                 result.fold(
                     onSuccess = { if (continuation.isActive) continuation.resume(it) },
                     onFailure = { if (continuation.isActive) continuation.resumeWithException(it) },

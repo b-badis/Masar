@@ -93,4 +93,15 @@ class ExternalDestinationParserTest {
         assertNull(ExternalDestinationParser.fromSharedText("   "))
         assertNull(ExternalDestinationParser.fromUri("geo:abc"))
     }
+
+    @Test
+    fun `short links are recognised by their exact host only`() {
+        assertTrue(ExternalDestinationParser.isShortLink("https://maps.app.goo.gl/AbC123"))
+        assertTrue(ExternalDestinationParser.isShortLink("https://goo.gl/maps/xyz"))
+        // Adresse piégée qui cite le domaine ailleurs : pas un lien court, rien n'est appelé.
+        assertFalse(ExternalDestinationParser.isShortLink("https://site.exemple/?maps.app.goo.gl"))
+        assertFalse(ExternalDestinationParser.isShortLink("https://maps.app.goo.gl.site.exemple/a"))
+        assertFalse(ExternalDestinationParser.isShortLink("https://goo.gl/autre"))
+        assertFalse(ExternalDestinationParser.isShortLink("javascript:maps.app.goo.gl"))
+    }
 }

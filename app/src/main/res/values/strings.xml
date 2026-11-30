@@ -334,7 +334,7 @@
     <string name="ticket_text">Il reste environ 10 minutes. Toucher pour retrouver la voiture.</string>
     <string name="arrival_parking_distance">à %1$s de l\'arrivée</string>
     <string name="car_photo_title">Ma place de parking</string>
-    <string name="settings_backup_hint">Sauvegarde complète pour changer de téléphone : Maison, Travail, historique, voiture, horaires des mosquées, carnet de trajets, balises des tunnels.</string>
+    <string name="settings_backup_hint">Sauvegarde complète pour changer de téléphone : Maison, Travail, historique, voiture, horaires des mosquées, carnet de trajets, balises des tunnels. Ce fichier n\'est pas chiffré : il contient vos adresses et trajets, gardez-le pour vous.</string>
     <string name="settings_backup_save">Enregistrer une sauvegarde</string>
     <string name="settings_backup_restore">Restaurer une sauvegarde</string>
     <string name="settings_backup_restored">Sauvegarde restaurée.</string>

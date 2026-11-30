@@ -81,7 +81,7 @@ class ParisParkingPrices(
             .build()
         val text = try {
             client.newCall(Request.Builder().url(url).build()).execute().use {
-                if (it.isSuccessful) it.body?.string() else null
+                if (it.isSuccessful) it.body.string() else null
             }
         } catch (ignored: IOException) {
             null

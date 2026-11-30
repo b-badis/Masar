@@ -121,7 +121,7 @@ class OfflinePacksRepository(
             downloadClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 if (response.isSuccessful) {
                     Outcome.Success(
-                        json.decodeFromString(PackCatalog.serializer(), response.body?.string().orEmpty()).packs,
+                        json.decodeFromString(PackCatalog.serializer(), response.body.string()).packs,
                     )
                 } else {
                     Outcome.Failure(AppError.Service(response.code))
@@ -153,7 +153,7 @@ class OfflinePacksRepository(
             val tmp = File(dir, "${info.region}.tmp")
             downloadClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 if (!response.isSuccessful) return@withContext Outcome.Failure(AppError.Service(response.code))
-                val body = response.body ?: return@withContext Outcome.Failure(AppError.InvalidData)
+                val body = response.body
                 tmp.outputStream().use { out -> body.byteStream().copyTo(out) }
             }
             install(tmp, info)

@@ -70,10 +70,10 @@ fun rememberTunnelBluetooth(state: NavigationState, enabled: Boolean): (() -> Un
         }
     }
     // Demande automatique une seule fois par trajet (clé : destination et longueur de l'itinéraire).
-    val tripKey = active?.let { "${it.destination.point}-${it.route.distanceMeters}" }
+    val tripKey = "${active.destination.point}-${active.route.distanceMeters}"
     var askedFor by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(tripKey) {
-        if (tripKey != null && askedFor != tripKey) {
+        if (askedFor != tripKey) {
             askedFor = tripKey
             request()
         }

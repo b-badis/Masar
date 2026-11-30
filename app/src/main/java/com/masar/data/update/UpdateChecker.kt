@@ -66,7 +66,7 @@ class UpdateChecker(
             try {
                 downloadClient.newCall(Request.Builder().url(update.apkUrl).build()).execute().use { response ->
                     val body = response.body
-                    if (!response.isSuccessful || body == null) return@withContext null
+                    if (!response.isSuccessful) return@withContext null
                     val total = body.contentLength().takeIf { it > 0 } ?: update.bytes
                     partial.outputStream().use { out ->
                         body.byteStream().use { input -> copy(input, out, total, onProgress) }

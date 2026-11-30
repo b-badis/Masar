@@ -323,7 +323,7 @@
     <string name="ticket_text">About 10 minutes left. Tap to find the car.</string>
     <string name="arrival_parking_distance">%1$s from the destination</string>
     <string name="car_photo_title">My parking spot</string>
-    <string name="settings_backup_hint">Full backup to change phones: Home, Work, history, car, mosque times, trip log, tunnel beacons.</string>
+    <string name="settings_backup_hint">Full backup to change phones: Home, Work, history, car, mosque times, trip log, tunnel beacons. This file is not encrypted: it holds your addresses and trips, keep it private.</string>
     <string name="settings_backup_save">Save a backup</string>
     <string name="settings_backup_restore">Restore a backup</string>
     <string name="settings_backup_restored">Backup restored.</string>

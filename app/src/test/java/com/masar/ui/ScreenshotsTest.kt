@@ -1,4 +1,5 @@
-@file:Suppress("MaxLineLength")
+// Règle de test Compose v1 : la v2 change l'ordonnancement des coroutines, migration à part.
+@file:Suppress("MaxLineLength", "DEPRECATION")
 
 package com.masar.ui
 

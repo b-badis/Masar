@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
             FavoritesWidget.ACTION_GO_WORK -> viewModel.onShortcut(SearchTarget.WORK)
             ACTION_AROUND_FUEL -> viewModel.openPlaces(PlacesMode.AROUND_ME, PoiCategory.FUEL)
             ACTION_GO_CAR -> viewModel.goToCar()
-            ACTION_SEARCH -> viewModel.goToQueryOrSearch(intent?.getStringExtra(EXTRA_QUERY))
+            ACTION_SEARCH -> viewModel.goToQueryOrSearch(intent.getStringExtra(EXTRA_QUERY))
             else -> return false
         }
         return true
