@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -258,6 +259,8 @@ data class NavigationActions(
     val onRepeatTipSeen: () -> Unit = {},
     /** Voix : messages importants seulement, et changement depuis le menu « … ». */
     val voiceImportantOnly: Boolean = false,
+    /** Correction apprise de mes trajets à cette heure (durée réelle / prévue). */
+    val etaFactor: Double = 1.0,
     val onVoiceImportantOnly: (Boolean) -> Unit = {},
     /** Pause conseillée (2 h de route) et réponse. */
     val restStop: com.masar.ui.app.RestSuggestion? = null,
@@ -292,7 +295,8 @@ private fun ActiveGuidance(
         gap in 0.0..THEN_MAX_GAP_METERS
     }
     // Heure d'arrivée : durée restante plus le retard des bouchons encore devant (TomTom).
-    val remaining = (progress?.remainingSeconds ?: state.route.durationSeconds) + state.trafficDelaySeconds
+    val remaining = (progress?.remainingSeconds ?: state.route.durationSeconds) * actions.etaFactor +
+        state.trafficDelaySeconds
     val distanceLeft = progress?.remainingDistanceMeters ?: state.route.distanceMeters
     val arrival = Formatters.arrivalTime(context, remaining)
     val mapLink = state.destination.location.let {
@@ -316,11 +320,14 @@ private fun ActiveGuidance(
         it.time.toEpochSecond() - System.currentTimeMillis() / MS_PER_SECOND <= remaining + PRAYER_MARGIN_SECONDS
     }
 
+    // Paysage (support de voiture à l'horizontale) : bandeau de guidage à gauche, la carte reste visible.
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
+                .align(if (landscape) Alignment.TopStart else Alignment.TopCenter)
+                .then(if (landscape) Modifier.widthIn(max = LANDSCAPE_PANEL_WIDTH) else Modifier.fillMaxWidth())
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
             val repeatLabel = stringResource(R.string.navigation_repeat)
@@ -368,6 +375,8 @@ private fun ActiveGuidance(
             }
             if (!actions.simpleMode) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                    // Signal GPS faible : on explique pourquoi la flèche peut hésiter (immeubles, parking).
+                    if (state.weakGps) InfoChip(text = stringResource(R.string.navigation_weak_gps))
                     state.lanes?.takeIf { it > 1 }?.let { lanes ->
                         InfoChip(text = pluralStringResource(R.plurals.navigation_lanes, lanes, lanes))
                     }
@@ -427,6 +436,7 @@ private fun ActiveGuidance(
                             speedKmh = progress?.speedKmh,
                             limitKmh = state.speedLimitKmh,
                             isOverSpeed = state.isOverSpeed,
+                            probableLimitKmh = state.probableLimitKmh,
                         )
                     }
                 }
@@ -1067,6 +1077,7 @@ private const val MINUTES_PER_HOUR_INT = 60
 private val ARRIVAL_CARD_TOP = 190.dp
 
 private const val REPORT_COLUMNS = 3
+private val LANDSCAPE_PANEL_WIDTH = 440.dp
 private const val MS_PER_SECOND = 1000L
 private const val PRAYER_MARGIN_SECONDS = 15 * 60
 private const val THEN_MAX_GAP_METERS = 400.0

@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 interface Phrases {
     fun inDistance(distanceMeters: Double, instruction: String): String
     fun rerouting(): String
-    fun arrived(): String
+    fun arrived(side: com.masar.data.routing.Side? = null): String
     fun stopReached(name: String): String
     fun overSpeed(limitKmh: Int): String
     fun noteAhead(type: RoadNoteType): String
@@ -62,7 +62,11 @@ object FrenchPhrases : Phrases {
     }
 
     override fun rerouting() = "Nouvel itinéraire."
-    override fun arrived() = "Vous êtes arrivé."
+    override fun arrived(side: com.masar.data.routing.Side?) = when (side) {
+        com.masar.data.routing.Side.RIGHT -> "Vous êtes arrivé. Votre destination est à droite."
+        com.masar.data.routing.Side.LEFT -> "Vous êtes arrivé. Votre destination est à gauche."
+        null -> "Vous êtes arrivé."
+    }
     override fun stopReached(name: String) = if (name.isBlank()) "Étape atteinte." else "Étape atteinte : $name."
     override fun overSpeed(limitKmh: Int) = "Attention, limitation à $limitKmh."
     override fun dangerZone(lengthMeters: Double): String {
@@ -132,7 +136,11 @@ object EnglishPhrases : Phrases {
     }
 
     override fun rerouting() = "New route."
-    override fun arrived() = "You have arrived."
+    override fun arrived(side: com.masar.data.routing.Side?) = when (side) {
+        com.masar.data.routing.Side.RIGHT -> "You have arrived. Your destination is on the right."
+        com.masar.data.routing.Side.LEFT -> "You have arrived. Your destination is on the left."
+        null -> "You have arrived."
+    }
     override fun stopReached(name: String) = if (name.isBlank()) "Stop reached." else "Stop reached: $name."
     override fun overSpeed(limitKmh: Int) = "Caution, speed limit $limitKmh."
     override fun dangerZone(lengthMeters: Double): String {

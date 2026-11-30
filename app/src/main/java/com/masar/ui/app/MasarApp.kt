@@ -591,6 +591,9 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     },
                     onShareArrival = share,
                     voiceImportantOnly = settings.voiceImportantOnly,
+                    etaFactor = remember(trips) {
+                        com.masar.data.trips.EtaLearning.factor(trips, java.time.LocalTime.now().hour)
+                    },
                     onVoiceImportantOnly = { v -> viewModel.updateSettings { it.copy(voiceImportantOnly = v) } },
                     restStop = restStop,
                     onRestStop = viewModel::answerRestStop,

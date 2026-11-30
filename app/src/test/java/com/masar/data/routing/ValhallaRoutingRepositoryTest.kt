@@ -229,4 +229,25 @@ class ValhallaRoutingRepositoryTest {
         assertEquals(listOf("A 6", "Lyon", "Mâcon"), exit.exitToward)
         assertTrue(exit.hasSign)
     }
+
+    @Test
+    fun `destination side and road class are read`() = runTest {
+        val trip = """
+            {"legs":[{"shape":"$shape","maneuvers":[
+              {"type":1,"instruction":"Départ.","begin_shape_index":0},
+              {"type":5,"instruction":"Arrivée, à droite.","begin_shape_index":2}
+            ]}],"summary":{"time":60,"length":1.0}}
+        """.trimIndent()
+        server.enqueue(MockResponse().setBody("""{"trip":$trip}"""))
+        val route = (repository.routes(GeoPoint(48.85, 2.35), GeoPoint(48.87, 2.37), RouteOptions()) as Outcome.Success)
+            .value.first()
+        assertEquals(Side.RIGHT, route.maneuvers.last().arrivalSide)
+        val attributes = repository.parseAttributes(
+            ValhallaRoutingRepository.json.decodeFromString(
+                ValhallaTraceResponse.serializer(),
+                """{"edges":[{"road_class":"motorway","begin_shape_index":0,"end_shape_index":2,"lane_count":3}]}""",
+            ),
+        )
+        assertEquals(listOf(SpeedLimitSpan(0, 2, 130)), attributes.probableLimits)
+    }
 }

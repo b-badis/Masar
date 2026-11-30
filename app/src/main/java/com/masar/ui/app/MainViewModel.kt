@@ -737,6 +737,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             cost?.currency,
             route.distanceMeters,
             cost?.co2Kg,
+            route.durationSeconds,
         )
         companion.clearSummary()
         countdownJob?.cancel()

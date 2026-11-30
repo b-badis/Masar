@@ -136,6 +136,7 @@ internal data class ValhallaTraceFilters(
         "edge.speed_limit",
         "edge.tunnel",
         "edge.lane_count",
+        "edge.road_class",
         "edge.toll",
         "edge.length",
         "edge.begin_shape_index",
@@ -153,6 +154,8 @@ internal data class ValhallaEdge(
     @SerialName("speed_limit") val speedLimit: JsonElement? = null,
     val tunnel: Boolean? = null,
     @SerialName("lane_count") val laneCount: Int? = null,
+    /** motorway, trunk, primary… residential : sert à estimer la limitation quand OSM ne la donne pas. */
+    @SerialName("road_class") val roadClass: String? = null,
     val toll: Boolean? = null,
     /** Kilomètres. */
     val length: Double? = null,

@@ -64,6 +64,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
     /** Lecture initiale hors du fil principal (docs/QUALITE.md §3.2). */
+    @Suppress("LongMethod") // Un champ par réglage, rien d'autre.
     suspend fun load() = withContext(io) {
         _routeOptions.value = RouteOptions(
             avoidTolls = prefs.getBoolean(KEY_AVOID_TOLLS, false),
@@ -117,6 +118,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             carBluetoothName = prefs.getString(KEY_CAR_BLUETOOTH_NAME, null),
             recordGps = prefs.getBoolean(KEY_RECORD_GPS, false),
             voiceImportantOnly = prefs.getBoolean(KEY_VOICE_IMPORTANT, false),
+            voiceName = prefs.getString(KEY_VOICE_NAME, null),
         )
         _favorites.value = prefs.getString(KEY_FAVORITES, null)?.let {
             runCatching { json.decodeFromString(ListSerializer(Place.serializer()), it) }.getOrNull()
@@ -166,6 +168,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putString(KEY_CAR_BLUETOOTH_NAME, updated.carBluetoothName)
             putBoolean(KEY_RECORD_GPS, updated.recordGps)
             putBoolean(KEY_VOICE_IMPORTANT, updated.voiceImportantOnly)
+            putString(KEY_VOICE_NAME, updated.voiceName)
         }
     }
 
@@ -292,6 +295,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_CAR_BLUETOOTH_NAME = "car_bluetooth_name"
         const val KEY_RECORD_GPS = "record_gps"
         const val KEY_VOICE_IMPORTANT = "voice_important_only"
+        const val KEY_VOICE_NAME = "voice_name"
         const val MAX_FAVORITES = 12
         const val MAX_HISTORY_RESTORE = 50
         const val KEY_VOICE = "voice"
@@ -378,6 +382,8 @@ data class AppSettings(
     val recordGps: Boolean = false,
     /** Voix : seulement les messages importants (manœuvres proches, zones de danger, arrivée). */
     val voiceImportantOnly: Boolean = false,
+    /** Voix de synthèse choisie (nom Android) ; null : voix par défaut. */
+    val voiceName: String? = null,
 ) {
     /** Consommation utilisée pour les calculs. */
     val effectiveConsumption: Double get() = consumption ?: vehicleType.consumption

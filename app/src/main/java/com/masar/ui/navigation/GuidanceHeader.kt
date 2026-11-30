@@ -295,7 +295,8 @@ private fun LaneStrip(lanes: List<Lane>, maneuverType: ManeuverType?) {
 }
 
 /** Flèche à dessiner : pour une voie conseillée, la direction qui correspond à la manœuvre. */
-private fun laneArrow(lane: Lane, maneuverType: ManeuverType?): LaneDirection {
+/** Flèche à montrer pour une voie : la direction de la manœuvre si la voie la permet. */
+fun laneArrow(lane: Lane, maneuverType: ManeuverType?): LaneDirection {
     val preferred = when (maneuverType) {
         ManeuverType.RIGHT, ManeuverType.SHARP_RIGHT -> listOf(LaneDirection.RIGHT, LaneDirection.SHARP_RIGHT)
         ManeuverType.SLIGHT_RIGHT, ManeuverType.EXIT_RIGHT -> listOf(LaneDirection.SLIGHT_RIGHT, LaneDirection.RIGHT)
@@ -370,5 +371,9 @@ fun maneuverAction(maneuver: Maneuver): String = when (maneuver.type) {
             ?.let { stringResource(R.string.maneuver_roundabout_exit, it) }
             ?: stringResource(R.string.maneuver_roundabout)
     ManeuverType.FERRY -> stringResource(R.string.maneuver_ferry)
-    ManeuverType.DESTINATION -> stringResource(R.string.maneuver_destination)
+    ManeuverType.DESTINATION -> when (maneuver.arrivalSide) {
+        com.masar.data.routing.Side.RIGHT -> stringResource(R.string.maneuver_arrive_right)
+        com.masar.data.routing.Side.LEFT -> stringResource(R.string.maneuver_arrive_left)
+        null -> stringResource(R.string.maneuver_destination)
+    }
 }

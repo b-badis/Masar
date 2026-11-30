@@ -328,6 +328,7 @@ fun SettingsScreen(
                         },
                     )
                 }) { v -> onUpdate { it.copy(voiceRate = v) } }
+                VoicePicker(settings.voiceName) { name -> onUpdate { it.copy(voiceName = name) } }
                 SwitchRow(
                     Icons.Rounded.PanTool,
                     stringResource(R.string.settings_left_handed),

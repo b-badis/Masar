@@ -15,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -26,7 +25,6 @@ import androidx.core.graphics.toColorInt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.masar.core.geo.GeoMath
 import com.masar.core.geo.GeoPoint
 import com.masar.core.geo.RouteGeometry
 import com.masar.core.geo.RouteLegs
@@ -258,115 +256,6 @@ fun MasarMap(
     }
 }
 
-/**
- * Suivi fluide du guidage, comme dans les applis de navigation : entre deux positions GPS, la flèche continue
- * d'avancer à la vitesse et dans la direction mesurées (prédiction), et l'écart avec chaque nouvelle position
- * est rattrapé en douceur. Flèche et caméra bougent ensemble, image par image, sans retard ni saut.
- */
-private suspend fun glide(
-    map: MapLibreMap,
-    style: Style,
-    holder: MapHolder,
-    camera: MapCamera.Navigation?,
-    target: Location,
-    route: () -> RouteGeometry?,
-) {
-    val from = holder.shown
-    val onRoute = routeAnchor(route(), target)
-    // Premier affichage, ou saut trop grand (nouvel itinéraire) : on se place directement.
-    val far = from == null ||
-        GeoMath.distanceMeters(
-            GeoPoint(from.latitude, from.longitude),
-            GeoPoint(target.latitude, target.longitude),
-        ) > MAX_GLIDE_METERS
-    val offsetLat = if (far) 0.0 else checkNotNull(from).latitude - target.latitude
-    val offsetLon = if (far) 0.0 else checkNotNull(from).longitude - target.longitude
-    val bearingOffset = if (far) 0f else bearingGap(checkNotNull(from), target)
-    val speed = predictionSpeed(target)
-    val start = withFrameNanos { it }
-    while (true) {
-        val elapsedS = (withFrameNanos { it } - start) / NANOS_PER_SECOND
-        val ahead = speed * elapsedS.coerceAtMost(MAX_PREDICT_S)
-        val remaining = 1.0 - (elapsedS / BLEND_S).coerceIn(0.0, 1.0)
-        val base = onRoute?.let { (geometry, along) -> alongRoute(target, geometry, along + ahead) }
-            ?: predicted(target, ahead)
-        val shown = base.apply {
-            latitude += offsetLat * remaining
-            longitude += offsetLon * remaining
-            if (base.hasBearing()) {
-                bearing = (base.bearing + bearingOffset * remaining.toFloat() + FULL_TURN) % FULL_TURN
-            }
-        }
-        holder.shown = shown
-        updateUserLocation(style, shown, navigationMode = true)
-        camera?.let { moveNavigationCamera(map, it, shown) }
-        // Sans nouvelle position au bout de 1,5 s (signal faible), la flèche s'arrête : pas d'invention.
-        if (elapsedS >= MAX_PREDICT_S) break
-    }
-}
-
-/** Écart de cap de [from] à [to], par le plus court chemin (de 350° à 10° : 20°, pas 340°). */
-private fun bearingGap(from: Location, to: Location): Float = if (from.hasBearing() && to.hasBearing()) {
-    ((from.bearing - to.bearing + HALF_TURN + FULL_TURN) % FULL_TURN) - HALF_TURN
-} else {
-    0f
-}
-
-private fun predictionSpeed(target: Location): Double =
-    if (target.hasSpeed() && target.speed >= MIN_PREDICT_MPS) target.speed.toDouble() else 0.0
-
-/** Sur le tracé : la prédiction suit la forme de la route (virages, ronds-points) plutôt qu'une ligne droite. */
-private fun routeAnchor(geometry: RouteGeometry?, target: Location): Pair<RouteGeometry, Double>? {
-    geometry ?: return null
-    val projection = geometry.project(GeoPoint(target.latitude, target.longitude))
-    return if (projection.offRouteMeters < ON_ROUTE_PREDICT_M) geometry to projection.distanceAlongMeters else null
-}
-
-/** Position à [along] mètres du début de [geometry], avec le cap de la route à cet endroit. */
-private fun alongRoute(base: Location, geometry: RouteGeometry, along: Double): Location = Location(base).apply {
-    val point = geometry.pointAt(along)
-    val ahead = geometry.pointAt((along + ROUTE_HEADING_M).coerceAtMost(geometry.lengthMeters))
-    latitude = point.latitude
-    longitude = point.longitude
-    if (point != ahead) bearing = GeoMath.bearingDegrees(point, ahead).toFloat()
-}
-
-/** Point situé [meters] devant [location], dans sa direction. */
-private fun predicted(location: Location, meters: Double): Location = Location(location).apply {
-    if (meters <= 0.0 || !location.hasBearing()) return@apply
-    val rad = Math.toRadians(location.bearing.toDouble())
-    latitude += meters * kotlin.math.cos(rad) / METERS_PER_DEGREE
-    longitude += meters * kotlin.math.sin(rad) / (METERS_PER_DEGREE * kotlin.math.cos(Math.toRadians(latitude)))
-}
-
-private fun moveNavigationCamera(map: MapLibreMap, camera: MapCamera.Navigation, location: Location) {
-    map.moveCamera(
-        CameraUpdateFactory.newCameraPosition(
-            CameraPosition.Builder()
-                .target(location.toLatLng())
-                // Le zoom (selon la vitesse) change en douceur, sans à-coup.
-                .zoom(map.cameraPosition.zoom + (camera.zoom - map.cameraPosition.zoom) * ZOOM_EASING)
-                .tilt(NAVIGATION_TILT)
-                .bearing(if (location.hasBearing()) location.bearing.toDouble() else map.cameraPosition.bearing)
-                .padding(0.0, map.height * NAVIGATION_TOP_PADDING_RATIO, 0.0, 0.0)
-                .build(),
-        ),
-    )
-}
-
-private const val ZOOM_EASING = 0.04
-
-private const val MAX_PREDICT_S = 1.5
-private const val ON_ROUTE_PREDICT_M = 20.0
-private const val ROUTE_HEADING_M = 15.0
-private const val BLEND_S = 0.6
-private const val MIN_PREDICT_MPS = 1.0f
-private const val METERS_PER_DEGREE = 111_320.0
-private const val MAX_GLIDE_METERS = 150.0
-private const val NANOS_PER_SECOND = 1_000_000_000.0
-private const val HALF_TURN = 180f
-private const val FULL_TURN = 360f
-
 private fun follow(map: MapLibreMap, holder: MapHolder, camera: MapCamera, location: Location) {
     when (camera) {
         MapCamera.FollowUser -> {
@@ -398,7 +287,7 @@ private fun follow(map: MapLibreMap, holder: MapHolder, camera: MapCamera, locat
 
 /** État de la carte native, vidé à la destruction de la vue pour ne rien retenir. */
 @Stable
-private class MapHolder {
+internal class MapHolder {
     /** Position affichée par la flèche du guidage (prédite et lissée). */
     var shown: Location? = null
     var map: MapLibreMap? = null
@@ -768,7 +657,7 @@ private fun updateRoutes(style: Style, data: RoutesData) {
         ?.setGeoJson(FeatureCollection.fromFeatures(destinationFeatures))
 }
 
-private fun updateUserLocation(style: Style, location: Location?, navigationMode: Boolean) {
+internal fun updateUserLocation(style: Style, location: Location?, navigationMode: Boolean) {
     val features = listOfNotNull(
         location?.let {
             Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)).apply {
@@ -781,7 +670,7 @@ private fun updateUserLocation(style: Style, location: Location?, navigationMode
     style.getSourceAs<GeoJsonSource>(USER_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
-private fun Location.toLatLng() = LatLng(latitude, longitude)
+internal fun Location.toLatLng() = LatLng(latitude, longitude)
 
 /** Flèche de navigation (dessinée une fois, ~2 Ko) : bleue, bord blanc, pointe vers le haut. */
 @Suppress("MagicNumber")
@@ -812,8 +701,8 @@ private const val ARROW_SIZE_DP = 44
 
 private const val FOLLOW_ZOOM = 15.0
 const val NAVIGATION_ZOOM = 16.5
-private const val NAVIGATION_TILT = 50.0
-private const val NAVIGATION_TOP_PADDING_RATIO = 0.4
+internal const val NAVIGATION_TILT = 50.0
+internal const val NAVIGATION_TOP_PADDING_RATIO = 0.4
 private const val FIT_ANIMATION_MS = 600
 private const val FOLLOW_ANIMATION_MS = 500
 private const val NAVIGATION_ANIMATION_MS = 900

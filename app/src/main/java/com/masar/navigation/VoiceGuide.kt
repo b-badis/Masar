@@ -33,6 +33,9 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
 
     @Volatile var muted: Boolean = false
 
+    /** Voix choisie dans les réglages (nom Android) ; null : la voix par défaut de la langue. */
+    @Volatile var voiceName: String? = null
+
     /** Vitesse de la voix (1 = normale). */
     @Volatile var rate: Float = 1f
         set(value) {
@@ -45,6 +48,9 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
         val result = tts.setLanguage(locale)
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
             tts.setLanguage(Locale.getDefault())
+        }
+        voiceName?.let { name ->
+            runCatching { tts.voices?.firstOrNull { it.name == name } }.getOrNull()?.let { tts.voice = it }
         }
         tts.setAudioAttributes(attributes)
         tts.setSpeechRate(rate)

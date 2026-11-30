@@ -32,7 +32,14 @@ private val SignRed = Color(0xFFD32F2F)
  * et vitesse actuelle, en rouge en cas de dépassement (D2).
  */
 @Composable
-fun SpeedPanel(speedKmh: Int?, limitKmh: Int?, isOverSpeed: Boolean, modifier: Modifier = Modifier) {
+fun SpeedPanel(
+    speedKmh: Int?,
+    limitKmh: Int?,
+    isOverSpeed: Boolean,
+    modifier: Modifier = Modifier,
+    /** Limitation probable (type de route), affichée en gris « ≈ 80 » quand la vraie est inconnue. */
+    probableLimitKmh: Int? = null,
+) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -62,6 +69,24 @@ fun SpeedPanel(speedKmh: Int?, limitKmh: Int?, isOverSpeed: Boolean, modifier: M
                     )
                 }
             }
+            if (limitKmh == null && probableLimitKmh != null) {
+                val description = stringResource(R.string.speed_limit_probable_description, probableLimitKmh)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .background(Color.White, CircleShape)
+                        .border(4.dp, ProbableGrey, CircleShape)
+                        .semantics { contentDescription = description },
+                ) {
+                    Text(
+                        text = "≈" + probableLimitKmh,
+                        color = ProbableText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                    )
+                }
+            }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(end = 6.dp)) {
                 Text(
                     text = speedKmh?.toString() ?: "–",
@@ -78,3 +103,7 @@ fun SpeedPanel(speedKmh: Int?, limitKmh: Int?, isOverSpeed: Boolean, modifier: M
         }
     }
 }
+
+/** Panneau « probable » : gris, pour ne pas le confondre avec une vraie limitation (texte à 7:1 sur blanc). */
+private val ProbableGrey = Color(0xFF8A93A6)
+private val ProbableText = Color(0xFF3F4A66)

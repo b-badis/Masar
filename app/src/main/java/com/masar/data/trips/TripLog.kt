@@ -34,6 +34,8 @@ data class TripRecord(
     val currency: String? = null,
     /** CO₂ estimé (kg), proportionnel à la distance parcourue. */
     val co2Kg: Double? = null,
+    /** Durée prévue au départ (secondes) : comparée à la durée réelle pour corriger les heures d'arrivée. */
+    val predictedSeconds: Double? = null,
 ) {
     val start: Instant get() = Instant.ofEpochMilli(startEpochMs)
 }
@@ -122,12 +124,14 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
     private var costPerMeter: Double? = null
     private var currency: String? = null
     private var co2PerMeter: Double? = null
+    private var predicted: Double? = null
     private var traveled = 0.0
     private var lastRouteLength = -1.0
     private var lastAlong = 0.0
     private var active = false
 
     /** [cost] : coût estimé de l'itinéraire choisi ([routeMeters] de long), pour le carnet. */
+    @Suppress("LongParameterList") // Valeurs facultatives, passées par nom.
     fun start(
         destinationName: String,
         point: com.masar.core.geo.GeoPoint? = null,
@@ -135,7 +139,9 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
         currency: String? = null,
         routeMeters: Double? = null,
         co2Kg: Double? = null,
+        predictedSeconds: Double? = null,
     ) {
+        predicted = predictedSeconds
         costPerMeter = if (cost != null && routeMeters != null && routeMeters > 0) cost / routeMeters else null
         co2PerMeter = if (co2Kg != null && routeMeters != null && routeMeters > 0) co2Kg / routeMeters else null
         this.currency = currency
@@ -177,6 +183,7 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
             costPerMeter?.let { it * traveled },
             currency.takeIf { costPerMeter != null },
             co2PerMeter?.let { it * traveled },
+            predicted,
         )
             .takeIf { traveled >= MIN_TRIP_M }
     }
@@ -184,5 +191,29 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
     private companion object {
         const val MS_PER_SECOND = 1_000L
         const val MIN_TRIP_M = 200.0
+    }
+}
+
+/**
+ * Heure d'arrivée apprise (logique pure, testée) : sur mes trajets récents commencés à la même heure, la durée
+ * réelle comparée à la durée prévue donne un facteur de correction (bouchons habituels, ma façon de conduire).
+ */
+object EtaLearning {
+    private const val MIN_TRIPS = 3
+    private const val MIN_SECONDS = 300.0
+    private const val HOUR_WINDOW = 1
+    private const val MIN_FACTOR = 0.85
+    private const val MAX_FACTOR = 1.4
+    private const val RECENT = 30
+
+    /** Facteur à appliquer à la durée prévue (1.0 : pas assez de trajets comparables). */
+    fun factor(trips: List<TripRecord>, hour: Int, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Double {
+        val ratios = trips.takeLast(RECENT)
+            .filter { (it.predictedSeconds ?: 0.0) >= MIN_SECONDS }
+            .filter { kotlin.math.abs(it.start.atZone(zone).hour - hour) <= HOUR_WINDOW }
+            .map { it.durationSeconds / checkNotNull(it.predictedSeconds) }
+            .sorted()
+        if (ratios.size < MIN_TRIPS) return 1.0
+        return ratios[ratios.size / 2].coerceIn(MIN_FACTOR, MAX_FACTOR)
     }
 }

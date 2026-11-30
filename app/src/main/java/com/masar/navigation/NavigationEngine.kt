@@ -79,6 +79,10 @@ sealed interface NavigationState {
         val trafficSource: IncidentSource? = null,
         /** Tous les événements de circulation sur le trajet (affichés sur la carte). */
         val incidents: List<RouteIncident> = emptyList(),
+        /** Limitation probable (type de route) quand la vraie est inconnue : affichée « ≈ », sans alerte. */
+        val probableLimitKmh: Int? = null,
+        /** Signal GPS faible (précision au-delà de 30 m) : la flèche peut hésiter, on le dit. */
+        val weakGps: Boolean = false,
     ) : NavigationState {
         /** Prochaine étape. */
         val stop: Place? get() = stops.firstOrNull()
@@ -124,6 +128,8 @@ class NavigationEngine(
     private val onTripEnded: () -> Unit = {},
     /** Messages vocaux importants seulement : manœuvres proches, zones de danger, arrivée. */
     private val importantOnly: () -> Boolean = { false },
+    /** Voix choisie dans les réglages (nom Android), ou null. */
+    private val voiceName: () -> String? = { null },
 ) {
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow<NavigationState>(NavigationState.Idle)
@@ -166,6 +172,7 @@ class NavigationEngine(
         voice = VoiceGuide(appContext, InstructionLanguage.locale()).also {
             it.muted = muted
             it.rate = voiceRate()
+            it.voiceName = voiceName()
         }
         tone = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, BEEP_VOLUME) }.getOrNull()
         _state.value = NavigationState.Active(
@@ -179,6 +186,8 @@ class NavigationEngine(
             options = routeOptions,
             stops = stops,
         )
+        startedAtMs = SystemClock.elapsedRealtime()
+        pendingDeparture = null
         newScope.launch {
             useRoute(route, announceDeparture = true)
             lastFixElapsedMs = SystemClock.elapsedRealtime()
@@ -343,7 +352,7 @@ class NavigationEngine(
                 lanesFor = { index -> tracker?.route?.laneGuidance?.get(index) },
                 importantOnly = importantOnly,
             ).also { p ->
-                if (announceDeparture && !importantOnly()) p.departure()?.let { voice?.speak(it) }
+                if (announceDeparture && !importantOnly()) pendingDeparture = p.departure()
             }
         updateActive { it.copy(route = route, progress = null, speedLimitKmh = null) }
         if ((_state.value as? NavigationState.Active)?.options?.mode == TravelMode.WALK) return
@@ -420,13 +429,12 @@ class NavigationEngine(
         )
         lastFixElapsedMs = SystemClock.elapsedRealtime()
         lastFixAccuracy = fix.accuracyMeters
+        updateWeakGps(active, raw.accuracyMeters)
+        releaseDeparture(raw.accuracyMeters)
         lastRawPosition = raw.position
         fix.speedMetersPerSecond?.let { lastSpeedMps = it.toDouble() }
         val progress = activeTracker.update(fix)
-        // Près d'une manœuvre en roulant : positions GPS plus fréquentes (jusqu'à 5 par seconde).
-        com.masar.data.location.LocationRepository.burst =
-            progress.distanceToNextManeuverMeters < BURST_METERS &&
-            (fix.speedMetersPerSecond ?: 0f) > BURST_MIN_MPS
+        updateBurst(progress, fix)
         handleProgress(active, activeTracker, progress)
         // Après un échec (serveur saturé, pas de réseau), on garde l'itinéraire et on réessaie 10 s plus tard.
         val retryOk = SystemClock.elapsedRealtime() - lastRerouteFailureMs > REROUTE_RETRY_MS
@@ -434,6 +442,32 @@ class NavigationEngine(
     }
 
     /** « Nouvel itinéraire » : pas en mode messages importants (le bandeau l'affiche). */
+    private var pendingDeparture: String? = null
+    private var startedAtMs = 0L
+
+    /** Près d'une manœuvre en roulant : positions GPS plus fréquentes (jusqu'à 5 par seconde). */
+    private fun updateBurst(progress: RouteProgress, fix: NavigationFix) {
+        com.masar.data.location.LocationRepository.burst =
+            progress.distanceToNextManeuverMeters < BURST_METERS &&
+            (fix.speedMetersPerSecond ?: 0f) > BURST_MIN_MPS
+    }
+
+    /** Départ : la première consigne attend une position précise (ou 8 s), pour ne pas partir de travers. */
+    private fun releaseDeparture(accuracy: Float) {
+        val text = pendingDeparture ?: return
+        if (accuracy > GOOD_START_ACCURACY_M && !startedLongAgo()) return
+        pendingDeparture = null
+        voice?.speak(text)
+    }
+
+    private fun startedLongAgo() = SystemClock.elapsedRealtime() - startedAtMs > START_WAIT_MS
+
+    /** « GPS faible » au-delà de 30 m, et retour à la normale sous 20 m (pas de clignotement). */
+    private fun updateWeakGps(active: NavigationState.Active, accuracy: Float) {
+        val weak = if (active.weakGps) accuracy > GPS_RECOVERED_M else accuracy > GPS_WEAK_M
+        if (weak != active.weakGps) updateActive { it.copy(weakGps = weak) }
+    }
+
     private fun speakRerouting() {
         if (!importantOnly()) voice?.speak(phrases.rerouting())
     }
@@ -475,6 +509,7 @@ class NavigationEngine(
             it.copy(
                 progress = progress,
                 speedLimitKmh = limit,
+                probableLimitKmh = route.probableLimitAt(progress.shapeIndex),
                 isOverSpeed = overSpeed,
                 notePrompt = passed ?: it.notePrompt,
                 inTunnel = route.isTunnelAt(progress.shapeIndex),
@@ -497,7 +532,8 @@ class NavigationEngine(
 
     /** Annonces vocales (manœuvre, trafic, note) et vibration ; renvoie la note tout juste dépassée. */
     private fun announceAhead(progress: RouteProgress, incidentSpeech: String?): RoadNote? {
-        val announcement = planner?.next(progress)
+        // Tant que la consigne de départ attend une position précise, pas d'autre annonce de manœuvre.
+        val announcement = if (pendingDeparture == null) planner?.next(progress) else null
         val currentNotes = notes.notes.value
         val noteAhead = noteAlerts?.toAnnounce(currentNotes, progress.distanceAlongMeters, progress.speedKmh ?: 0)
         // Messages importants : ni trafic ni notes de route à la voix (ils restent affichés).
@@ -619,13 +655,13 @@ class NavigationEngine(
                 to = active.destination.location,
                 options = active.options,
                 headingDegrees = fix.bearingDegrees?.toDouble(),
-                alternatives = 0,
+                alternatives = if (active.stops.isEmpty()) 1 else 0,
                 via = active.stops.map { it.location },
             )
             when (result) {
                 is Outcome.Success -> {
                     speakRerouting()
-                    useRoute(result.value.first(), announceDeparture = false)
+                    useRoute(RerouteChoice.pick(result.value), announceDeparture = false)
                 }
                 // Échec (pas de réseau…) : on garde l'itinéraire et on réessaiera après quelques positions.
                 is Outcome.Failure -> {
@@ -638,7 +674,7 @@ class NavigationEngine(
     }
 
     private suspend fun onArrived(active: NavigationState.Active) {
-        voice?.speak(phrases.arrived())
+        voice?.speak(phrases.arrived(active.route.maneuvers.lastOrNull()?.arrivalSide))
         if (active.options.mode == TravelMode.CAR) {
             (lastRawPosition ?: active.progress?.position)?.let { onCarParked(it) }
         }
@@ -679,6 +715,10 @@ class NavigationEngine(
         private const val NANOS_PER_MS = 1_000_000L
         private const val BURST_METERS = 300.0
         private const val REROUTE_RETRY_MS = 10_000L
+        private const val GPS_WEAK_M = 30f
+        private const val GPS_RECOVERED_M = 20f
+        private const val GOOD_START_ACCURACY_M = 20f
+        private const val START_WAIT_MS = 8_000L
         private const val BURST_MIN_MPS = 5f
         private const val BEEP_VOLUME = 80
         private const val BEEP_DURATION_MS = 200
@@ -712,4 +752,29 @@ class NavigationEngine(
 private fun VoiceGuide?.speakInOrder(maneuver: String?, incident: String?, note: String?) {
     listOfNotNull(maneuver, incident, note.takeIf { maneuver == null && incident == null })
         .forEachIndexed { index, text -> this?.speak(text, afterCurrent = index > 0) }
+}
+
+/**
+ * Choix après une sortie d'itinéraire (logique pure, testée) : on évite un demi-tour immédiat quand un autre
+ * itinéraire continue vers l'avant pour 2 minutes de plus au plus ; sinon le plus rapide.
+ */
+object RerouteChoice {
+    private const val UTURN_SOON_M = 300.0
+    private const val MAX_EXTRA_S = 120.0
+
+    fun pick(routes: List<com.masar.data.routing.Route>): com.masar.data.routing.Route {
+        val fastest = routes.first()
+        if (!startsWithUTurn(fastest)) return fastest
+        return routes.drop(1).firstOrNull {
+            !startsWithUTurn(it) && it.durationSeconds - fastest.durationSeconds <= MAX_EXTRA_S
+        } ?: fastest
+    }
+
+    private fun startsWithUTurn(route: com.masar.data.routing.Route): Boolean {
+        val cumulative = route.geometry.cumulativeMeters
+        return route.maneuvers.any {
+            it.type == com.masar.data.routing.ManeuverType.UTURN &&
+                cumulative[it.beginShapeIndex.coerceIn(0, cumulative.size - 1)] < UTURN_SOON_M
+        }
+    }
 }

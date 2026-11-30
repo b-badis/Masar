@@ -326,7 +326,6 @@
     <string name="navigation_overview">Vue d\'ensemble du trajet</string>
     <string name="settings_keep_screen_on">Écran allumé pendant le guidage</string>
     <string name="settings_keep_screen_on_hint">Désactivé : l\'écran peut s\'éteindre ; la voix et la notification (prochaine manœuvre, arrivée) continuent, et la batterie dure plus longtemps.</string>
-    <string name="navigation_notification_text">%1$s · %2$s · arrivée %3$s</string>
     <string name="car_photo">Photo de la place (étage, numéro)</string>
     <string name="ticket_remind">Me prévenir avant la fin du ticket</string>
     <string name="ticket_duration">%1$d h</string>
@@ -577,4 +576,18 @@
     <string name="update_check">Vérifier les mises à jour</string>
     <string name="update_up_to_date">Masar est à jour.</string>
     <string name="navigation_voice_off">Coupée</string>
+    <string name="navigation_weak_gps">GPS faible</string>
+    <string name="speed_limit_probable_description">Limitation probable %1$d km/h (non confirmée)</string>
+    <string name="maneuver_arrive_right">Destination à droite</string>
+    <string name="maneuver_arrive_left">Destination à gauche</string>
+    <string name="navigation_notification_arrival">Arrivée %1$s</string>
+    <string name="settings_voice_choose">Choisir la voix</string>
+    <string name="settings_voice_default">Voix par défaut du téléphone.</string>
+    <string name="settings_voice_custom">Voix choisie dans la liste.</string>
+    <string name="settings_voice_sample">Dans 300 mètres, tournez à droite.</string>
+    <string name="settings_voice_n">Voix %1$d</string>
+    <string name="settings_voice_online">Voix %1$d (en ligne)</string>
+    <string name="settings_voice_hq">haute qualité</string>
+    <string name="settings_voice_none">Aucune autre voix installée. Vous pouvez en ajouter dans les réglages Android › Synthèse vocale.</string>
+    <string name="settings_voice_keep">Choisir</string>
 </resources>

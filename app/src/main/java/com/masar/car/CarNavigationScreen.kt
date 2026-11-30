@@ -11,6 +11,7 @@ import androidx.car.app.model.Distance
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.NavigationManager
 import androidx.car.app.navigation.NavigationManagerCallback
+import androidx.car.app.navigation.model.LaneDirection as CarLane
 import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.navigation.model.MessageInfo
 import androidx.car.app.navigation.model.NavigationTemplate
@@ -92,6 +93,9 @@ class CarNavigationScreen(carContext: CarContext, private val container: AppCont
                     .build(),
             )
             .apply { maneuver?.streetName?.let { setRoad(it) } }
+            // Panneau de sortie (« Sortie 12 · A 6 · Lyon ») et voies conseillées, comme sur le téléphone.
+            .apply { maneuver?.let { signCue(it) }?.let { setCue(it) } }
+            .apply { addLanes(this, state, progress.nextManeuverIndex, progress.distanceToNextManeuverMeters) }
             .build()
         builder.setNavigationInfo(
             RoutingInfo.Builder().setCurrentStep(step, distance(progress.distanceToNextManeuverMeters)).build(),
@@ -104,6 +108,42 @@ class CarNavigationScreen(carContext: CarContext, private val container: AppCont
                 DateTimeWithZone.create(arrival.toInstant().toEpochMilli(), TimeZone.getDefault()),
             ).setRemainingTimeSeconds(remaining.toLong()).build(),
         )
+    }
+
+    private fun signCue(maneuver: com.masar.data.routing.Maneuver): String? {
+        if (!maneuver.hasSign) return null
+        val number = maneuver.exitNumber?.let { carContext.getString(R.string.navigation_exit_number, it) }
+        return (listOfNotNull(number) + maneuver.exitToward).joinToString(" · ")
+    }
+
+    private fun addLanes(step: Step.Builder, state: NavigationState.Active, index: Int, distanceMeters: Double) {
+        val lanes = state.route.laneGuidance[index] ?: return
+        if (lanes.size < 2 || lanes.all { it.valid } || distanceMeters > LANES_METERS) return
+        lanes.forEach { lane ->
+            val builder = androidx.car.app.navigation.model.Lane.Builder()
+            lane.directions.ifEmpty { setOf(com.masar.data.routing.LaneDirection.STRAIGHT) }.forEach { direction ->
+                builder.addDirection(
+                    CarLane.create(carShape(direction), lane.valid),
+                )
+            }
+            step.addLane(builder.build())
+        }
+        val px = (LANE_DP * carContext.resources.displayMetrics.density).toInt()
+        val image = com.masar.navigation.ManeuverDrawables.lanes(carContext, lanes, px) { lane ->
+            com.masar.ui.navigation.laneArrow(lane, state.route.maneuvers.getOrNull(index)?.type)
+        }
+        step.setLanesImage(CarIcon.Builder(IconCompat.createWithBitmap(image)).build())
+    }
+
+    private fun carShape(direction: com.masar.data.routing.LaneDirection): Int = when (direction) {
+        com.masar.data.routing.LaneDirection.SHARP_LEFT -> CarLane.SHAPE_SHARP_LEFT
+        com.masar.data.routing.LaneDirection.LEFT -> CarLane.SHAPE_NORMAL_LEFT
+        com.masar.data.routing.LaneDirection.SLIGHT_LEFT -> CarLane.SHAPE_SLIGHT_LEFT
+        com.masar.data.routing.LaneDirection.STRAIGHT -> CarLane.SHAPE_STRAIGHT
+        com.masar.data.routing.LaneDirection.SLIGHT_RIGHT -> CarLane.SHAPE_SLIGHT_RIGHT
+        com.masar.data.routing.LaneDirection.RIGHT -> CarLane.SHAPE_NORMAL_RIGHT
+        com.masar.data.routing.LaneDirection.SHARP_RIGHT -> CarLane.SHAPE_SHARP_RIGHT
+        com.masar.data.routing.LaneDirection.UTURN -> CarLane.SHAPE_U_TURN_LEFT
     }
 
     private fun stop() {
@@ -141,19 +181,12 @@ class CarNavigationScreen(carContext: CarContext, private val container: AppCont
         ManeuverType.DESTINATION -> Maneuver.TYPE_DESTINATION
     }
 
-    private fun icon(type: ManeuverType?): Int = when (type) {
-        ManeuverType.RIGHT, ManeuverType.SHARP_RIGHT, ManeuverType.EXIT_RIGHT -> R.drawable.car_right
-        ManeuverType.LEFT, ManeuverType.SHARP_LEFT, ManeuverType.EXIT_LEFT -> R.drawable.car_left
-        ManeuverType.SLIGHT_RIGHT -> R.drawable.car_slight_right
-        ManeuverType.SLIGHT_LEFT -> R.drawable.car_slight_left
-        ManeuverType.UTURN -> R.drawable.car_uturn
-        ManeuverType.ROUNDABOUT -> R.drawable.car_roundabout
-        ManeuverType.DESTINATION -> R.drawable.car_destination
-        else -> R.drawable.car_straight
-    }
+    private fun icon(type: ManeuverType?): Int = com.masar.navigation.ManeuverDrawables.of(type)
 
     private companion object {
         const val KM = 1_000.0
         const val ROUND_M = 10
+        const val LANES_METERS = 1_000.0
+        const val LANE_DP = 32
     }
 }

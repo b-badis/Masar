@@ -118,6 +118,7 @@ class AppContainer(context: Context) {
         onRawLocation = { if (preferences.settings.value.recordGps) gpsTraces.record(it) },
         onTripEnded = { gpsTraces.close() },
         importantOnly = { preferences.settings.value.voiceImportantOnly },
+        voiceName = { preferences.settings.value.voiceName },
     )
 
     fun startNavigationService() = NavigationService.start(appContext)

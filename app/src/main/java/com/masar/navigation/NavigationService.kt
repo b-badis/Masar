@@ -38,7 +38,7 @@ class NavigationService : LifecycleService() {
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            buildNotification(getString(R.string.navigation_notification_starting)),
+            buildNotification(Guidance(getString(R.string.navigation_notification_starting), null, null)),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
         )
         lifecycleScope.launch {
@@ -49,7 +49,7 @@ class NavigationService : LifecycleService() {
                         stopSelf()
                     }
                     is NavigationState.Active -> {
-                        notify(describe(state))
+                        describe(state).let { if (it != lastShown) notify(it) }
                         com.masar.widget.FavoritesWidget.setTrip(this@NavigationService, widgetText(state))
                     }
                 }
@@ -58,15 +58,30 @@ class NavigationService : LifecycleService() {
         return START_NOT_STICKY
     }
 
-    private fun describe(state: NavigationState.Active): String {
-        val progress = state.progress ?: return getString(R.string.navigation_notification_starting)
+    /** Contenu de la notification : « 180 m · Tournez à droite », la rue et l'heure d'arrivée, la flèche. */
+    private data class Guidance(
+        val title: String,
+        val text: String?,
+        val maneuver: com.masar.data.routing.ManeuverType?,
+    )
+
+    private var lastShown: Guidance? = null
+
+    private fun describe(state: NavigationState.Active): Guidance {
+        val progress = state.progress
+            ?: return Guidance(getString(R.string.navigation_notification_starting), null, null)
         val maneuver = state.route.maneuvers.getOrNull(progress.nextManeuverIndex)
         val distance = Formatters.distance(this, progress.distanceToNextManeuverMeters)
         val arrival = java.time.LocalTime.now().plusSeconds(
             (progress.remainingSeconds + state.trafficDelaySeconds).toLong(),
         )
             .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
-        return getString(R.string.navigation_notification_text, distance, maneuver?.instruction.orEmpty(), arrival)
+        val title = listOfNotNull(distance, maneuver?.instruction?.takeIf { it.isNotBlank() }).joinToString(" · ")
+        val text = listOfNotNull(
+            maneuver?.streetName,
+            getString(R.string.navigation_notification_arrival, arrival),
+        ).joinToString(" · ")
+        return Guidance(title, text, maneuver?.type)
     }
 
     /** « Travail · arrivée 18:42 » pour le widget. */
@@ -75,12 +90,13 @@ class NavigationService : LifecycleService() {
         return getString(R.string.widget_trip, state.destination.name, Formatters.arrivalTime(this, remaining))
     }
 
-    private fun notify(text: String) {
+    private fun notify(guidance: Guidance) {
+        lastShown = guidance
         ContextCompat.getSystemService(this, NotificationManager::class.java)
-            ?.notify(NOTIFICATION_ID, buildNotification(text))
+            ?.notify(NOTIFICATION_ID, buildNotification(guidance))
     }
 
-    private fun buildNotification(text: String): Notification {
+    private fun buildNotification(guidance: Guidance): Notification {
         val open = PendingIntent.getActivity(
             this,
             0,
@@ -95,8 +111,18 @@ class NavigationService : LifecycleService() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_navigation)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(text)
+            .setContentTitle(guidance.title)
+            .setContentText(guidance.text ?: getString(R.string.app_name))
+            .setLargeIcon(
+                ManeuverDrawables.bitmap(
+                    this,
+                    ManeuverDrawables.of(guidance.maneuver),
+                    (LARGE_ICON_DP * resources.displayMetrics.density).toInt(),
+                    ARROW_COLOR,
+                ),
+            )
+            // Écran verrouillé : la prochaine manœuvre est visible sans déverrouiller (rien de personnel).
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -117,6 +143,8 @@ class NavigationService : LifecycleService() {
         private const val CHANNEL_ID = "navigation"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "com.masar.action.STOP_NAVIGATION"
+        private const val LARGE_ICON_DP = 48
+        private const val ARROW_COLOR = 0xFF0B6E73.toInt()
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, NavigationService::class.java))

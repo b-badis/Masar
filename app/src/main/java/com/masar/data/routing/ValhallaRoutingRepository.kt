@@ -104,7 +104,10 @@ class ValhallaRoutingRepository(
             json.encodeToString(ValhallaTraceRequest.serializer(), ValhallaTraceRequest(route.encodedShape)),
         )
         if (response.isSuccessful) {
-            parseAttributes(json.decodeFromString(ValhallaTraceResponse.serializer(), response.body))
+            parseAttributes(
+                json.decodeFromString(ValhallaTraceResponse.serializer(), response.body),
+                tunisia = com.masar.data.cost.DefaultPrices.isTunisia(route.geometry.points.first()),
+            )
         } else {
             RoadAttributes()
         }
@@ -185,7 +188,7 @@ class ValhallaRoutingRepository(
         return if (routes.isEmpty()) Outcome.Failure(AppError.NoRoute) else Outcome.Success(routes)
     }
 
-    internal fun parseAttributes(response: ValhallaTraceResponse): RoadAttributes {
+    internal fun parseAttributes(response: ValhallaTraceResponse, tunisia: Boolean = false): RoadAttributes {
         val edges = response.edges.filter { it.beginShapeIndex != null && it.endShapeIndex != null }
         return RoadAttributes(
             tollMeters = response.edges.filter { it.toll == true }.sumOf { (it.length ?: 0.0) * METERS_PER_KM },
@@ -196,6 +199,10 @@ class ValhallaRoutingRepository(
             tunnels = mergeSpans(edges.filter { it.tunnel == true }.map { ShapeSpan(it.begin(), it.end()) }),
             lanes = edges.mapNotNull { edge ->
                 edge.laneCount?.takeIf { it in VALID_LANE_COUNTS }?.let { LaneSpan(edge.begin(), edge.end(), it) }
+            },
+            probableLimits = edges.mapNotNull { edge ->
+                ProbableSpeedLimit.of(edge.roadClass, edge.laneCount, tunisia)
+                    ?.let { SpeedLimitSpan(edge.begin(), edge.end(), it) }
             },
         )
     }
@@ -252,6 +259,11 @@ class ValhallaRoutingRepository(
         durationSeconds = time,
         beginShapeIndex = offset + beginShapeIndex.coerceIn(0, pointCount - 1),
         roundaboutExit = roundaboutExitCount,
+        arrivalSide = when (type) {
+            DESTINATION_RIGHT -> Side.RIGHT
+            DESTINATION_LEFT -> Side.LEFT
+            else -> null
+        },
         exitNumber = sign?.exitNumbers?.firstOrNull()?.text?.takeIf { it.isNotBlank() },
         exitToward = sign?.let { (it.branch + it.toward).map { e -> e.text.trim() } }
             .orEmpty().filter { it.isNotBlank() }.distinct().take(MAX_SIGN_DIRECTIONS),
@@ -263,6 +275,8 @@ class ValhallaRoutingRepository(
         private const val HEADING_TOLERANCE = 45
         private const val METERS_PER_KM = 1000.0
         private const val MAX_SIGN_DIRECTIONS = 3
+        private const val DESTINATION_RIGHT = 5
+        private const val DESTINATION_LEFT = 6
         private val VALID_SPEED_LIMITS = 5..150
         private val VALID_LANE_COUNTS = 1..8
 
