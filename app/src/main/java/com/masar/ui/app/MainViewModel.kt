@@ -1458,18 +1458,35 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val update = _update.value?.update ?: return
         val context = container.appContext
         if (!com.masar.data.update.UpdateChecker.canInstall(context)) {
+            // Autorisation Android d'installer : la mise à jour reprend d'elle-même au retour dans l'appli.
+            awaitingInstallPermission = true
             com.masar.data.update.UpdateChecker.openInstallPermission(context)
             return
         }
+        awaitingInstallPermission = false
         _update.value = UpdateState.Downloading(update)
         viewModelScope.launch {
-            val apk = container.updates.download(context, update)
+            val apk = container.updates.download(context, update) { progress ->
+                _update.value = UpdateState.Downloading(update, progress)
+            }
             if (apk != null && com.masar.data.update.UpdateChecker.install(context, apk)) {
                 _update.value = UpdateState.Available(update)
             } else {
                 _update.value = UpdateState.Failed(update)
             }
         }
+    }
+
+    private var awaitingInstallPermission = false
+
+    /** Retour dans l'appli : si l'installation vient d'être autorisée, la mise à jour continue toute seule. */
+    fun onAppResumed() {
+        if (awaitingInstallPermission &&
+            com.masar.data.update.UpdateChecker.canInstall(container.appContext)
+        ) {
+            installUpdate()
+        }
+        checkForUpdates()
     }
 
     /** « Plus tard » : plus de bandeau pour cette version (la suivante sera proposée). */
@@ -1704,7 +1721,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         const val MIN_WEATHER_DISTANCE_M = 20_000.0
         const val KEY_LAST_CHECK = "last_check"
         const val KEY_DISMISSED = "dismissed_build"
-        const val UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1_000L
+
+        // Toutes les 6 h au plus : une version publiée le jour même est proposée sans attendre le lendemain.
+        const val UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1_000L
     }
 }
 
@@ -1713,7 +1732,11 @@ sealed interface UpdateState {
     val update: com.masar.data.update.AvailableUpdate
 
     data class Available(override val update: com.masar.data.update.AvailableUpdate) : UpdateState
-    data class Downloading(override val update: com.masar.data.update.AvailableUpdate) : UpdateState
+    data class Downloading(
+        override val update: com.masar.data.update.AvailableUpdate,
+        /** Avancement, de 0 à 1. */
+        val progress: Float = 0f,
+    ) : UpdateState
     data class Failed(override val update: com.masar.data.update.AvailableUpdate) : UpdateState
 }
 

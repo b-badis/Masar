@@ -572,7 +572,7 @@
     <string name="update_failed">Téléchargement impossible. Vérifiez la connexion et réessayez.</string>
     <string name="update_later">Plus tard</string>
     <string name="update_install">Mettre à jour</string>
-    <string name="update_downloading">Téléchargement…</string>
+    <string name="update_downloading_percent">Téléchargement… %1$d %%</string>
     <string name="update_check">Vérifier les mises à jour</string>
     <string name="update_up_to_date">Masar est à jour.</string>
     <string name="navigation_voice_off">Coupée</string>

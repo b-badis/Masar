@@ -46,26 +46,61 @@ class UpdateChecker(
             }
         }
 
-    /** Télécharge l'APK dans le cache de l'appli ; renvoie le fichier, ou null en cas d'échec. */
-    suspend fun download(context: Context, update: AvailableUpdate): File? = withContext(io) {
-        val dir = File(context.cacheDir, UPDATES_DIR).apply { mkdirs() }
-        val file = File(dir, "masar-${update.build}.apk")
-        val partial = File(dir, "masar-${update.build}.part")
-        try {
-            client.newCall(Request.Builder().url(update.apkUrl).build()).execute().use { response ->
-                val body = response.body
-                if (!response.isSuccessful || body == null) return@withContext null
-                partial.outputStream().use { out -> body.byteStream().use { it.copyTo(out) } }
+    /**
+     * Client du téléchargement : sans limite de durée totale (16 Mo sur une connexion mobile dépassent
+     * largement les 20 s des autres requêtes), mais coupé si plus rien n'arrive pendant 30 s.
+     */
+    private val downloadClient by lazy {
+        client.newBuilder()
+            .callTimeout(0, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(DOWNLOAD_READ_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
+
+    /** Télécharge l'APK dans le cache de l'appli ([onProgress] : 0 à 1) ; le fichier, ou null en cas d'échec. */
+    suspend fun download(context: Context, update: AvailableUpdate, onProgress: (Float) -> Unit = {}): File? =
+        withContext(io) {
+            val dir = File(context.cacheDir, UPDATES_DIR).apply { mkdirs() }
+            val file = File(dir, "masar-${update.build}.apk")
+            val partial = File(dir, "masar-${update.build}.part")
+            try {
+                downloadClient.newCall(Request.Builder().url(update.apkUrl).build()).execute().use { response ->
+                    val body = response.body
+                    if (!response.isSuccessful || body == null) return@withContext null
+                    val total = body.contentLength().takeIf { it > 0 } ?: update.bytes
+                    partial.outputStream().use { out ->
+                        body.byteStream().use { input -> copy(input, out, total, onProgress) }
+                    }
+                }
+                dir.listFiles()?.filter { it != partial }?.forEach { it.delete() }
+                if (partial.renameTo(file)) file else null
+            } catch (ignored: IOException) {
+                partial.delete()
+                null
             }
-            dir.listFiles()?.filter { it != partial }?.forEach { it.delete() }
-            if (partial.renameTo(file)) file else null
-        } catch (ignored: IOException) {
-            partial.delete()
-            null
+        }
+
+    private fun copy(input: java.io.InputStream, out: java.io.OutputStream, total: Long, onProgress: (Float) -> Unit) {
+        val buffer = ByteArray(BUFFER_BYTES)
+        var done = 0L
+        var lastShown = -1
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            out.write(buffer, 0, read)
+            done += read
+            val percent = if (total > 0) (done * PERCENT / total).toInt() else 0
+            if (percent != lastShown) {
+                lastShown = percent
+                onProgress(percent / PERCENT.toFloat())
+            }
         }
     }
 
     companion object {
+        private const val DOWNLOAD_READ_TIMEOUT_S = 30L
+        private const val BUFFER_BYTES = 64 * 1024
+        private const val PERCENT = 100L
         const val RELEASE_URL = "https://api.github.com/repos/b-badis/Masar/releases/tags/dev"
         const val UPDATES_DIR = "updates"
         private val json = Json { ignoreUnknownKeys = true }

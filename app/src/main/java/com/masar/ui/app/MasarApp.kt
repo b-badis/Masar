@@ -155,7 +155,15 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     val favoriteRemoved = stringResource(R.string.favorite_removed, "\u0000")
     val mapErrorText = stringResource(if (mapErrorSent == true) R.string.map_error_sent else R.string.map_error_failed)
     // Mise à jour : une vérification par jour au démarrage ; résultat de « Vérifier » dans les réglages.
-    LaunchedEffect(Unit) { viewModel.checkForUpdates() }
+    // À chaque retour dans l'appli : vérification (6 h au plus) et reprise après l'autorisation d'installer.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) viewModel.onAppResumed()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     val upToDate = stringResource(R.string.update_up_to_date)
     LaunchedEffect(updateCheckResult) {
         if (updateCheckResult == false) snackbar.showSnackbar(upToDate)

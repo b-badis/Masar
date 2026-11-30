@@ -65,7 +65,12 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, 
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
-                        Text(stringResource(R.string.update_downloading))
+                        Text(
+                            stringResource(
+                                R.string.update_downloading_percent,
+                                (state.progress * PERCENT).toInt(),
+                            ),
+                        )
                     }
                 } else {
                     Button(onClick = onUpdate, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -76,3 +81,5 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, 
         }
     }
 }
+
+private const val PERCENT = 100
