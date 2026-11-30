@@ -558,4 +558,9 @@
     <string name="search_add_stop">Ajouter %1$s comme étape</string>
     <string name="search_choose_final">Étape ajoutée. Cherchez une autre étape (+) ou choisissez la destination finale.</string>
     <string name="navigation_next_stop">Prochaine étape %1$s : %2$s</string>
+    <string name="settings_record_gps">Enregistrer mes trajets GPS</string>
+    <string name="settings_record_gps_hint">Pour signaler un problème de suivi : les positions de vos 5 derniers trajets restent sur le téléphone, et vous seul décidez de les partager.</string>
+    <string name="settings_record_gps_share">Partager le dernier trajet</string>
+    <string name="settings_record_gps_none">Aucun trajet enregistré pour l\'instant.</string>
+    <string name="navigation_exit_number">Sortie %1$s</string>
 </resources>

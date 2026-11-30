@@ -160,6 +160,12 @@ fun GuidanceHeader(
                         }
                     }
                 }
+                if (maneuver?.hasSign == true &&
+                    !isRerouting &&
+                    (distanceMeters ?: Double.MAX_VALUE) <= SIGN_VISIBLE_METERS
+                ) {
+                    ExitSign(maneuver)
+                }
                 ApproachGauge(distanceMeters)
             }
         }
@@ -167,6 +173,46 @@ fun GuidanceHeader(
         if (thenManeuver != null) ThenPill(thenManeuver)
     }
 }
+
+/** Panneau de sortie, comme sur l'autoroute : « Sortie 12 » puis les directions (« A 6 · Lyon · Mâcon »). */
+@Composable
+private fun ExitSign(maneuver: Maneuver) {
+    Surface(
+        color = SIGN_BLUE,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+        ) {
+            maneuver.exitNumber?.let { number ->
+                Surface(color = Color.White, shape = RoundedCornerShape(6.dp)) {
+                    Text(
+                        stringResource(R.string.navigation_exit_number, number),
+                        color = SIGN_BLUE,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            if (maneuver.exitToward.isNotEmpty()) {
+                Text(
+                    maneuver.exitToward.joinToString(" · "),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** Bleu des panneaux d'autoroute français (texte blanc : contraste 7,6:1). */
+private val SIGN_BLUE = Color(0xFF1E4F9C)
+private const val SIGN_VISIBLE_METERS = 3_000.0
 
 @Composable
 private fun ManeuverBadge(maneuver: Maneuver) {

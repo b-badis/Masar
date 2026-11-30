@@ -85,6 +85,8 @@ class AppContainer(context: Context) {
         tomTomKey = { preferences.settings.value.tomTomKey.takeIf { preferences.settings.value.trafficEnabled } },
     )
 
+    val gpsTraces = com.masar.data.location.GpsTraceRecorder(appContext)
+
     val navigation = NavigationEngine(
         context = appContext,
         locationRepository = location,
@@ -112,6 +114,8 @@ class AppContainer(context: Context) {
                 TrafficReport(emptyList(), null)
             }
         },
+        onRawLocation = { if (preferences.settings.value.recordGps) gpsTraces.record(it) },
+        onTripEnded = { gpsTraces.close() },
     )
 
     fun startNavigationService() = NavigationService.start(appContext)

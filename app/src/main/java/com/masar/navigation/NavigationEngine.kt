@@ -119,6 +119,9 @@ class NavigationEngine(
     /** Vibration courte (true : double, pour une alerte) ; le réglage est vérifié par l'appelant. */
     private val haptic: (com.masar.HapticKind) -> Unit = {},
     private val voiceRate: () -> Float = { 1f },
+    /** Position brute reçue (enregistrement du trajet, réglage) et fin du trajet. */
+    private val onRawLocation: (Location) -> Unit = {},
+    private val onTripEnded: () -> Unit = {},
 ) {
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow<NavigationState>(NavigationState.Idle)
@@ -142,6 +145,8 @@ class NavigationEngine(
     private var lastFixAccuracy = Float.MAX_VALUE
     private var lastLimitChangeMs = 0L
     private val incidentAlerts = IncidentAlerts()
+    private val positionFilter = PositionFilter()
+    private var lastRerouteFailureMs = 0L
     private var trafficJob: Job? = null
     private val phrases = InstructionLanguage.phrases()
 
@@ -190,6 +195,9 @@ class NavigationEngine(
         tone = null
         tracker = null
         planner = null
+        positionFilter.reset()
+        onTripEnded()
+        com.masar.data.location.LocationRepository.burst = false
         noteAlerts = null
         lastRawPosition = null
         dangerZones = emptyList()
@@ -391,26 +399,42 @@ class NavigationEngine(
     }
 
     private suspend fun onLocation(location: Location) {
+        onRawLocation(location)
         val activeTracker = tracker ?: return
         val active = _state.value as? NavigationState.Active ?: return
-        val fix = NavigationFix(
-            position = GeoPoint(location.latitude, location.longitude),
-            accuracyMeters = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE,
-            // Position sans vitesse (fréquent en ville) : la dernière vitesse connue, plutôt qu'un « – ».
-            speedMetersPerSecond = if (location.hasSpeed()) location.speed else lastSpeedMps.toFloat(),
-            bearingDegrees = if (location.hasBearing()) location.bearing else null,
-        )
+        val raw = rawFix(location)
         // Dans un tunnel, le GPS renvoie souvent des positions fausses avant de se taire : on les ignore
         // et la navigation à l'estime prend le relais (FEATURES H1).
-        if (active.inTunnel && fix.accuracyMeters > TUNNEL_MAX_ACCURACY_METERS) return
+        if (active.inTunnel && raw.accuracyMeters > TUNNEL_MAX_ACCURACY_METERS) return
+        // Kalman : position et vitesse lissées selon la précision de chaque mesure (plus de rebonds).
+        val filtered = positionFilter.update(raw, location.elapsedRealtimeNanos / NANOS_PER_MS)
+        val fix = raw.copy(
+            position = filtered.position,
+            speedMetersPerSecond = filtered.speedMps?.toFloat() ?: raw.speedMetersPerSecond,
+            bearingDegrees = filtered.bearingDegrees ?: raw.bearingDegrees,
+        )
         lastFixElapsedMs = SystemClock.elapsedRealtime()
         lastFixAccuracy = fix.accuracyMeters
-        lastRawPosition = fix.position
+        lastRawPosition = raw.position
         fix.speedMetersPerSecond?.let { lastSpeedMps = it.toDouble() }
         val progress = activeTracker.update(fix)
+        // Près d'une manœuvre en roulant : positions GPS plus fréquentes (jusqu'à 5 par seconde).
+        com.masar.data.location.LocationRepository.burst =
+            progress.distanceToNextManeuverMeters < BURST_METERS &&
+            (fix.speedMetersPerSecond ?: 0f) > BURST_MIN_MPS
         handleProgress(active, activeTracker, progress)
-        if (activeTracker.needsReroute && rerouteJob?.isActive != true) reroute(active, fix)
+        // Après un échec (serveur saturé, pas de réseau), on garde l'itinéraire et on réessaie 10 s plus tard.
+        val retryOk = SystemClock.elapsedRealtime() - lastRerouteFailureMs > REROUTE_RETRY_MS
+        if (activeTracker.needsReroute && rerouteJob?.isActive != true && retryOk) reroute(active, fix)
     }
+
+    private fun rawFix(location: Location) = NavigationFix(
+        position = GeoPoint(location.latitude, location.longitude),
+        accuracyMeters = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE,
+        // Position sans vitesse (fréquent en ville) : la dernière vitesse connue, plutôt qu'un « – ».
+        speedMetersPerSecond = if (location.hasSpeed()) location.speed else lastSpeedMps.toFloat(),
+        bearingDegrees = if (location.hasBearing()) location.bearing else null,
+    )
 
     private suspend fun handleProgress(
         active: NavigationState.Active,
@@ -588,7 +612,10 @@ class NavigationEngine(
                     useRoute(result.value.first(), announceDeparture = false)
                 }
                 // Échec (pas de réseau…) : on garde l'itinéraire et on réessaiera après quelques positions.
-                is Outcome.Failure -> tracker?.resetOffRoute()
+                is Outcome.Failure -> {
+                    lastRerouteFailureMs = SystemClock.elapsedRealtime()
+                    tracker?.resetOffRoute()
+                }
             }
             updateActive { it.copy(isRerouting = false) }
         }
@@ -633,6 +660,10 @@ class NavigationEngine(
         /** Étapes au plus (le serveur d'itinéraires et la lisibilité limitent). */
         const val MAX_STOPS = 5
         private const val STOP_REACHED_M = 80.0
+        private const val NANOS_PER_MS = 1_000_000L
+        private const val BURST_METERS = 300.0
+        private const val REROUTE_RETRY_MS = 10_000L
+        private const val BURST_MIN_MPS = 5f
         private const val BEEP_VOLUME = 80
         private const val BEEP_DURATION_MS = 200
         private const val ARRIVAL_ANNOUNCE_DELAY_MS = 4_000L

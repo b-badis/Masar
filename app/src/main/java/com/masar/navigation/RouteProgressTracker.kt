@@ -56,7 +56,7 @@ class RouteProgressTracker(val route: Route) {
         }
         lastSegment = projection.segmentIndex
 
-        val isOffRoute = projection.offRouteMeters > OFF_ROUTE_METERS
+        val isOffRoute = isOffRoute(projection, fix)
         when {
             isOffRoute && fix.accuracyMeters <= MAX_RELIABLE_ACCURACY_METERS -> offRouteCount++
             projection.offRouteMeters < BACK_ON_ROUTE_METERS -> offRouteCount = 0
@@ -119,6 +119,34 @@ class RouteProgressTracker(val route: Route) {
         )
     }
 
+    /**
+     * Hors itinéraire ? La distance au tracé ne suffit pas : une bretelle manquée ou une rue parallèle s'écartent
+     * dans une autre direction (seuil plus court), une position peu précise demande plus de marge, et rouler à
+     * contresens du tracé (chaussée d'en face, demi-tour) compte comme une sortie.
+     */
+    private fun isOffRoute(projection: com.masar.core.geo.Projection, fix: NavigationFix): Boolean {
+        val margin = maxOf(
+            OFF_ROUTE_METERS,
+            fix.accuracyMeters.toDouble().coerceAtMost(MAX_MARGIN_METERS) * ACCURACY_MARGIN,
+        )
+        val bearing = fix.bearingDegrees
+        val moving = (fix.speedMetersPerSecond ?: 0f) >= HEADING_MIN_MPS
+        if (bearing == null || !moving) return projection.offRouteMeters > margin
+        val segment = projection.segmentIndex.coerceAtMost(geometry.points.size - 2)
+        val road = com.masar.core.geo.GeoMath.bearingDegrees(geometry.points[segment], geometry.points[segment + 1])
+        val gap = angleBetween(bearing.toDouble(), road)
+        return when {
+            gap > WRONG_WAY_DEGREES && projection.offRouteMeters > WRONG_WAY_MIN_METERS -> true
+            gap > DIVERGING_DEGREES -> projection.offRouteMeters > DIVERGING_OFF_ROUTE_METERS
+            else -> projection.offRouteMeters > margin
+        }
+    }
+
+    private fun angleBetween(a: Double, b: Double): Double {
+        val d = kotlin.math.abs(a - b) % FULL_CIRCLE
+        return if (d > FULL_CIRCLE / 2) FULL_CIRCLE - d else d
+    }
+
     private fun withoutJitter(measured: Double): Double {
         val back = lastAlong - measured
         return if (back > 0 && back < BACKWARD_JITTER_METERS) lastAlong else measured
@@ -155,6 +183,14 @@ class RouteProgressTracker(val route: Route) {
     private companion object {
         const val LOOK_AHEAD = 60
         const val BACKWARD_JITTER_METERS = 15.0
+        const val MAX_MARGIN_METERS = 60.0
+        const val ACCURACY_MARGIN = 1.5
+        const val HEADING_MIN_MPS = 5f
+        const val WRONG_WAY_DEGREES = 120.0
+        const val WRONG_WAY_MIN_METERS = 8.0
+        const val DIVERGING_DEGREES = 35.0
+        const val DIVERGING_OFF_ROUTE_METERS = 30.0
+        const val FULL_CIRCLE = 360.0
         const val BEARING_LOOKAHEAD_METERS = 20.0
         const val LOCAL_SEARCH_LIMIT_METERS = 40.0
         const val OFF_ROUTE_METERS = 50.0

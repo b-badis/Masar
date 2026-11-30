@@ -119,6 +119,7 @@ fun SettingsScreen(
     onDownloadPackGroup: (String) -> Unit = {},
     onDeletePackGroup: (String) -> Unit = {},
     onMapError: (String) -> Unit = {},
+    onShareTrace: () -> Unit = {},
 ) {
     var showCrashLog by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -460,7 +461,7 @@ fun SettingsScreen(
             }
         }
 
-        FeaturesGroup(settings, query, onUpdate, onMapError)
+        FeaturesGroup(settings, query, onUpdate, onMapError, onShareTrace)
 
         Group(
             title = stringResource(R.string.settings_group_data),

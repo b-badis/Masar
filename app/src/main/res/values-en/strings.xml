@@ -542,4 +542,9 @@
     <string name="search_add_stop">Add %1$s as a stop</string>
     <string name="search_choose_final">Stop added. Search for another stop (+) or pick the final destination.</string>
     <string name="navigation_next_stop">Next stop %1$s: %2$s</string>
+    <string name="settings_record_gps">Record my GPS trips</string>
+    <string name="settings_record_gps_hint">To report a tracking problem: the positions of your last 5 trips stay on the phone, and only you decide to share them.</string>
+    <string name="settings_record_gps_share">Share the last trip</string>
+    <string name="settings_record_gps_none">No trip recorded yet.</string>
+    <string name="navigation_exit_number">Exit %1$s</string>
 </resources>

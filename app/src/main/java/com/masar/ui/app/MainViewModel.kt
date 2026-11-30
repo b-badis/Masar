@@ -1413,6 +1413,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         _mapErrorSent.value = null
     }
 
+    fun latestGpsTrace(): java.io.File? = container.gpsTraces.latest()
+
     fun setCarBluetooth(address: String?, name: String?) =
         updateSettings { it.copy(carBluetooth = address, carBluetoothName = name) }
 

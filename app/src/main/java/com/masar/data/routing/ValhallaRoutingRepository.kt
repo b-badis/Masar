@@ -252,6 +252,9 @@ class ValhallaRoutingRepository(
         durationSeconds = time,
         beginShapeIndex = offset + beginShapeIndex.coerceIn(0, pointCount - 1),
         roundaboutExit = roundaboutExitCount,
+        exitNumber = sign?.exitNumbers?.firstOrNull()?.text?.takeIf { it.isNotBlank() },
+        exitToward = sign?.let { (it.branch + it.toward).map { e -> e.text.trim() } }
+            .orEmpty().filter { it.isNotBlank() }.distinct().take(MAX_SIGN_DIRECTIONS),
     )
 
     companion object {
@@ -259,6 +262,7 @@ class ValhallaRoutingRepository(
         private const val NEUTRAL = 0.5
         private const val HEADING_TOLERANCE = 45
         private const val METERS_PER_KM = 1000.0
+        private const val MAX_SIGN_DIRECTIONS = 3
         private val VALID_SPEED_LIMITS = 5..150
         private val VALID_LANE_COUNTS = 1..8
 

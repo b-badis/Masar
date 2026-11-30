@@ -108,7 +108,19 @@ internal data class ValhallaManeuver(
     val length: Double = 0.0,
     @SerialName("begin_shape_index") val beginShapeIndex: Int = 0,
     @SerialName("roundabout_exit_count") val roundaboutExitCount: Int? = null,
+    /** Panneau de sortie (autoroute) : numéro, directions. */
+    val sign: ValhallaSign? = null,
 )
+
+@Serializable
+internal data class ValhallaSign(
+    @SerialName("exit_number_elements") val exitNumbers: List<ValhallaSignElement> = emptyList(),
+    @SerialName("exit_toward_elements") val toward: List<ValhallaSignElement> = emptyList(),
+    @SerialName("exit_branch_elements") val branch: List<ValhallaSignElement> = emptyList(),
+)
+
+@Serializable
+internal data class ValhallaSignElement(val text: String = "")
 
 @Serializable
 internal data class ValhallaTraceRequest(

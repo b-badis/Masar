@@ -48,10 +48,19 @@ class AnnouncementPlanner(
 
         /** Distances d'annonce (m), de la plus lointaine à la plus proche. */
         @Suppress("MagicNumber") // Table de réglage, documentée dans FEATURES C2.
-        fun thresholdsFor(speedKmh: Int): List<Int> = when {
-            speedKmh >= HIGHWAY_KMH -> listOf(2000, 1000, 400)
-            speedKmh >= ROAD_KMH -> listOf(800, 300, 100)
-            else -> listOf(300, 50)
+        fun thresholdsFor(speedKmh: Int): List<Int> {
+            val table = when {
+                speedKmh >= HIGHWAY_KMH -> listOf(2000, 1000, 400)
+                speedKmh >= ROAD_KMH -> listOf(800, 300, 100)
+                else -> listOf(300, 50)
+            }
+            // Dernière annonce au moins 6 s avant la manœuvre, quelle que soit la vitesse (le temps de réagir).
+            val reaction = (speedKmh / KMH_PER_MPS * REACTION_SECONDS).toInt()
+            val final = maxOf(table.last(), reaction)
+            return table.dropLast(1).filter { it > final } + final
         }
+
+        private const val KMH_PER_MPS = 3.6
+        private const val REACTION_SECONDS = 6
     }
 }

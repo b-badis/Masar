@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.EditLocationAlt
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Tune
@@ -49,12 +50,14 @@ internal fun FeaturesGroup(
     query: String,
     onUpdate: ((AppSettings) -> AppSettings) -> Unit,
     onMapError: (String) -> Unit,
+    onShareTrace: () -> Unit = {},
 ) {
     val labels = OptionalFeature.entries.associateWith { stringResource(it.label()) }
     Group(
         title = stringResource(R.string.settings_group_features),
         icon = Icons.Rounded.Tune,
-        keywords = labels.values.toList() + stringResource(R.string.settings_car_bluetooth),
+        keywords = labels.values.toList() + stringResource(R.string.settings_car_bluetooth) +
+            stringResource(R.string.settings_record_gps),
         query = query,
         expandedByDefault = false,
     ) {
@@ -80,6 +83,23 @@ internal fun FeaturesGroup(
             if (settings.shows(OptionalFeature.MAP_NOTES)) MapErrorHere(onMapError)
         }
         Section { CarBluetoothRow(settings, onUpdate) }
+        Section {
+            SwitchRow(
+                Icons.Rounded.Route,
+                stringResource(R.string.settings_record_gps),
+                settings.recordGps,
+            ) { v -> onUpdate { it.copy(recordGps = v) } }
+            Text(
+                stringResource(R.string.settings_record_gps_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (settings.recordGps) {
+                OutlinedButton(onClick = onShareTrace, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.settings_record_gps_share))
+                }
+            }
+        }
     }
 }
 

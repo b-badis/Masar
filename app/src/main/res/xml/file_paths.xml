@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Seul le dossier de la photo de la place de parking est partagé, avec l'appareil photo. -->
+<!-- Dossiers partagés : photo de la place (appareil photo), trajets GPS choisis par l'utilisateur. -->
 <paths>
     <files-path name="car" path="car/" />
+    <!-- Enregistrements GPS que l'utilisateur choisit de partager (problème de suivi). -->
+    <files-path name="traces" path="traces/" />
 </paths>

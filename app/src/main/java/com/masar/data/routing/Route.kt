@@ -44,7 +44,14 @@ data class Maneuver(
     /** Index du point du tracé où la manœuvre a lieu. */
     val beginShapeIndex: Int,
     val roundaboutExit: Int?,
-)
+    /** Numéro de sortie sur le panneau (« 12 »), si la route en a un. */
+    val exitNumber: String? = null,
+    /** Directions du panneau (« Lyon », « Mâcon »), de la route empruntée puis des villes. */
+    val exitToward: List<String> = emptyList(),
+) {
+    /** Sortie d'autoroute ou bretelle avec un panneau : affichée en grand dans le guidage. */
+    val hasSign: Boolean get() = exitNumber != null || exitToward.isNotEmpty()
+}
 
 /** Limitation de vitesse sur une portion du tracé [beginIndex, endIndex]. */
 data class SpeedLimitSpan(val beginIndex: Int, val endIndex: Int, val kmh: Int)

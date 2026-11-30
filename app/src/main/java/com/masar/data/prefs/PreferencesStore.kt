@@ -115,6 +115,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             hiddenFeatures = prefs.getStringSet(KEY_HIDDEN_FEATURES, null)?.toSet() ?: OptionalFeature.OFF_BY_DEFAULT,
             carBluetooth = prefs.getString(KEY_CAR_BLUETOOTH, null),
             carBluetoothName = prefs.getString(KEY_CAR_BLUETOOTH_NAME, null),
+            recordGps = prefs.getBoolean(KEY_RECORD_GPS, false),
         )
         _favorites.value = prefs.getString(KEY_FAVORITES, null)?.let {
             runCatching { json.decodeFromString(ListSerializer(Place.serializer()), it) }.getOrNull()
@@ -162,6 +163,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putStringSet(KEY_HIDDEN_FEATURES, updated.hiddenFeatures)
             putString(KEY_CAR_BLUETOOTH, updated.carBluetooth)
             putString(KEY_CAR_BLUETOOTH_NAME, updated.carBluetoothName)
+            putBoolean(KEY_RECORD_GPS, updated.recordGps)
         }
     }
 
@@ -286,6 +288,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_HIDDEN_FEATURES = "hidden_features"
         const val KEY_CAR_BLUETOOTH = "car_bluetooth"
         const val KEY_CAR_BLUETOOTH_NAME = "car_bluetooth_name"
+        const val KEY_RECORD_GPS = "record_gps"
         const val MAX_FAVORITES = 12
         const val MAX_HISTORY_RESTORE = 50
         const val KEY_VOICE = "voice"
@@ -368,6 +371,8 @@ data class AppSettings(
     /** Adresse Bluetooth de ma voiture : à la connexion, Masar propose la destination habituelle. */
     val carBluetooth: String? = null,
     val carBluetoothName: String? = null,
+    /** Enregistrer les positions GPS brutes des trajets (pour signaler un problème de suivi). */
+    val recordGps: Boolean = false,
 ) {
     /** Consommation utilisée pour les calculs. */
     val effectiveConsumption: Double get() = consumption ?: vehicleType.consumption

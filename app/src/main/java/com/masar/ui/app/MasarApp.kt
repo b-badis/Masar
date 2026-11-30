@@ -652,6 +652,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 onDownloadPackGroup = viewModel::downloadPackGroup,
                 onDeletePackGroup = viewModel::deletePackGroup,
                 onMapError = viewModel::reportMapError,
+                onShareTrace = { shareTrace(context, viewModel.latestGpsTrace()) },
                 onBack = { viewModel.back() },
             )
             Screen.Prayer -> PrayerScreen(
@@ -763,8 +764,13 @@ private fun navigationZoom(progress: RouteProgress?): Double {
         speed >= ROAD_KMH -> ROAD_ZOOM
         else -> CITY_ZOOM
     }
-    val nearManeuver = (progress?.distanceToNextManeuverMeters ?: Double.MAX_VALUE) < MANEUVER_ZOOM_METERS
-    return if (nearManeuver) maxOf(base, MANEUVER_ZOOM) else base
+    // Dernières centaines de mètres : vue rapprochée des rues et des parkings autour de l'arrivée.
+    if ((progress?.remainingDistanceMeters ?: Double.MAX_VALUE) < ARRIVAL_ZOOM_METERS) return maxOf(base, ARRIVAL_ZOOM)
+    // À l'approche d'une manœuvre, la carte zoome progressivement sur le carrefour (plus de saut de zoom).
+    val distance = progress?.distanceToNextManeuverMeters ?: Double.MAX_VALUE
+    if (distance >= MANEUVER_ZOOM_METERS || base >= MANEUVER_ZOOM) return base
+    val closeness = 1.0 - distance / MANEUVER_ZOOM_METERS
+    return base + (MANEUVER_ZOOM - base) * closeness
 }
 
 private const val OVERVIEW_MS = 10_000L
@@ -775,9 +781,25 @@ private const val ROAD_ZOOM = 15.8
 private const val CITY_ZOOM = 16.6
 private const val MANEUVER_ZOOM = 17.3
 private const val MANEUVER_ZOOM_METERS = 250.0
+private const val ARRIVAL_ZOOM_METERS = 500.0
+private const val ARRIVAL_ZOOM = 17.0
 
 /** Tracé restant : de ma position (recalée) jusqu'à l'arrivée. */
 private const val ROUTE_TRAIL_M = 25.0
+
+/** Partage du dernier trajet GPS enregistré (fichier CSV), par l'appli choisie par l'utilisateur. */
+private fun shareTrace(context: android.content.Context, file: java.io.File?) {
+    if (file == null) {
+        android.widget.Toast.makeText(context, R.string.settings_record_gps_none, android.widget.Toast.LENGTH_SHORT)
+            .show()
+        return
+    }
+    val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    val send = Intent(Intent.ACTION_SEND).setType("text/csv")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    runCatching { context.startActivity(Intent.createChooser(send, null)) }
+}
 private const val KMH_PER_MPS = 3.6f
 
 private fun remainingGeometry(state: NavigationState.Active): RouteGeometry {

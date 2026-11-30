@@ -209,4 +209,24 @@ class ValhallaRoutingRepositoryTest {
         server.enqueue(MockResponse().setResponseCode(400).setBody("{}"))
         assertEquals(emptyMap<Int, List<Lane>>(), repository.laneGuidance(route, RouteOptions()))
     }
+
+    @Test
+    fun `highway exit signs are read`() = runTest {
+        val trip = """
+            {"legs":[{"shape":"$shape","maneuvers":[
+              {"type":1,"instruction":"Départ.","begin_shape_index":0},
+              {"type":20,"instruction":"Prenez la sortie 12.","begin_shape_index":1,
+               "sign":{"exit_number_elements":[{"text":"12"}],"exit_branch_elements":[{"text":"A 6"}],
+                       "exit_toward_elements":[{"text":"Lyon"},{"text":"Mâcon"},{"text":"Lyon"}]}},
+              {"type":4,"instruction":"Arrivée.","begin_shape_index":2}
+            ]}],"summary":{"time":60,"length":1.0}}
+        """.trimIndent()
+        server.enqueue(MockResponse().setBody("""{"trip":$trip}"""))
+        val route = (repository.routes(GeoPoint(48.85, 2.35), GeoPoint(48.87, 2.37), RouteOptions()) as Outcome.Success)
+            .value.first()
+        val exit = route.maneuvers[1]
+        assertEquals("12", exit.exitNumber)
+        assertEquals(listOf("A 6", "Lyon", "Mâcon"), exit.exitToward)
+        assertTrue(exit.hasSign)
+    }
 }
