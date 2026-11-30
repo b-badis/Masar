@@ -568,4 +568,12 @@
     <string name="settings_voice_important">Importants seulement</string>
     <string name="settings_voice_all_hint">Manœuvres, voies, trafic, notes de route et nouvel itinéraire.</string>
     <string name="settings_voice_important_hint">Seulement les manœuvres proches, les zones de danger et l\'arrivée. Le reste s\'affiche à l\'écran.</string>
+    <string name="update_title">Nouvelle version de Masar</string>
+    <string name="update_detail">Version %1$s (%2$s). Vos réglages et lieux sont gardés.</string>
+    <string name="update_failed">Téléchargement impossible. Vérifiez la connexion et réessayez.</string>
+    <string name="update_later">Plus tard</string>
+    <string name="update_install">Mettre à jour</string>
+    <string name="update_downloading">Téléchargement…</string>
+    <string name="update_check">Vérifier les mises à jour</string>
+    <string name="update_up_to_date">Masar est à jour.</string>
 </resources>

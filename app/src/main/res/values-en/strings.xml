@@ -552,4 +552,12 @@
     <string name="settings_voice_important">Important only</string>
     <string name="settings_voice_all_hint">Maneuvers, lanes, traffic, road notes and new route.</string>
     <string name="settings_voice_important_hint">Only upcoming maneuvers, danger zones and arrival. Everything else stays on screen.</string>
+    <string name="update_title">New version of Masar</string>
+    <string name="update_detail">Version %1$s (%2$s). Your settings and places are kept.</string>
+    <string name="update_failed">Download failed. Check your connection and try again.</string>
+    <string name="update_later">Later</string>
+    <string name="update_install">Update</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_up_to_date">Masar is up to date.</string>
 </resources>

@@ -55,6 +55,7 @@ import com.masar.data.prefs.NightMode
 import com.masar.navigation.NavigationState
 import com.masar.navigation.RouteProgress
 import com.masar.navigation.tunnel.BeaconStatus
+import com.masar.ui.components.UpdateBanner
 import com.masar.ui.format.Formatters
 import com.masar.ui.home.HomeActions
 import com.masar.ui.home.HomeCards
@@ -143,6 +144,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     val restStop by viewModel.restStop.collectAsStateWithLifecycle()
     val tripSummary by viewModel.tripSummary.collectAsStateWithLifecycle()
     val mapErrorSent by viewModel.mapErrorSent.collectAsStateWithLifecycle()
+    val update by viewModel.update.collectAsStateWithLifecycle()
+    val updateCheckResult by viewModel.updateCheckResult.collectAsStateWithLifecycle()
     // Sauvegarde : fichier choisi par l'utilisateur (Drive, téléchargements…), écrit et lu hors du fil principal.
     val backupScope = rememberCoroutineScope()
     // Bandeau « Supprimé · Annuler » après une suppression.
@@ -151,6 +154,13 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     val carForgotten = stringResource(R.string.car_forgotten)
     val favoriteRemoved = stringResource(R.string.favorite_removed, "\u0000")
     val mapErrorText = stringResource(if (mapErrorSent == true) R.string.map_error_sent else R.string.map_error_failed)
+    // Mise à jour : une vérification par jour au démarrage ; résultat de « Vérifier » dans les réglages.
+    LaunchedEffect(Unit) { viewModel.checkForUpdates() }
+    val upToDate = stringResource(R.string.update_up_to_date)
+    LaunchedEffect(updateCheckResult) {
+        if (updateCheckResult == false) snackbar.showSnackbar(upToDate)
+        if (updateCheckResult != null) viewModel.updateCheckShown()
+    }
     LaunchedEffect(mapErrorSent) {
         if (mapErrorSent != null) {
             snackbar.showSnackbar(mapErrorText)
@@ -653,6 +663,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 onDeletePackGroup = viewModel::deletePackGroup,
                 onMapError = viewModel::reportMapError,
                 onShareTrace = { shareTrace(context, viewModel.latestGpsTrace()) },
+                onCheckUpdates = { viewModel.checkForUpdates(manual = true) },
                 onBack = { viewModel.back() },
             )
             Screen.Prayer -> PrayerScreen(
@@ -663,6 +674,18 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
             )
         }
 
+        val pendingUpdate = update
+        if (pendingUpdate != null && screen is Screen.Home && !showLayers) {
+            UpdateBanner(
+                state = pendingUpdate,
+                onUpdate = viewModel::installUpdate,
+                onLater = viewModel::dismissUpdate,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .safeDrawingPadding()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 180.dp),
+            )
+        }
         if (showLayers && screen is Screen.Home) {
             LayersSheet(
                 selected = settings.mapLayers,

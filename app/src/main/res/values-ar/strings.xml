@@ -588,4 +588,12 @@
     <string name="settings_voice_important">المهمة فقط</string>
     <string name="settings_voice_all_hint">المناورات والمسارات وحركة المرور وملاحظات الطريق والمسار الجديد.</string>
     <string name="settings_voice_important_hint">المناورات القريبة ومناطق الخطر والوصول فقط. يبقى الباقي معروضاً على الشاشة.</string>
+    <string name="update_title">إصدار جديد من مسار</string>
+    <string name="update_detail">الإصدار %1$s (%2$s). تبقى إعداداتك وأماكنك محفوظة.</string>
+    <string name="update_failed">تعذر التنزيل. تحقق من الاتصال وحاول مجدداً.</string>
+    <string name="update_later">لاحقاً</string>
+    <string name="update_install">تحديث</string>
+    <string name="update_downloading">جارٍ التنزيل…</string>
+    <string name="update_check">التحقق من التحديثات</string>
+    <string name="update_up_to_date">مسار محدّث.</string>
 </resources>

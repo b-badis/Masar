@@ -120,6 +120,7 @@ fun SettingsScreen(
     onDeletePackGroup: (String) -> Unit = {},
     onMapError: (String) -> Unit = {},
     onShareTrace: () -> Unit = {},
+    onCheckUpdates: () -> Unit = {},
 ) {
     var showCrashLog by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -483,6 +484,7 @@ fun SettingsScreen(
             title = stringResource(R.string.settings_group_data),
             icon = Icons.Rounded.Lock,
             keywords = listOf(
+                stringResource(R.string.update_check),
                 stringResource(R.string.trips_title),
                 stringResource(R.string.offline_title),
                 stringResource(R.string.settings_my_data),
@@ -577,6 +579,9 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                OutlinedButton(onClick = onCheckUpdates, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.update_check))
+                }
                 Text(
                     stringResource(R.string.settings_about),
                     style = MaterialTheme.typography.bodySmall,

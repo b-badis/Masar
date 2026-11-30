@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Mise à jour de la version de test : ouvre l'installateur d'Android (l'utilisateur confirme). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Facultative : demandée seulement si l'utilisateur active « Rendez-vous de l'agenda » (FEATURES M4). -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 

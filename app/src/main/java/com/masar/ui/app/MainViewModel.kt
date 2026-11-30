@@ -2,6 +2,7 @@ package com.masar.ui.app
 
 import android.location.Location
 import android.net.Uri
+import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.masar.AppContainer
@@ -1415,6 +1416,67 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun latestGpsTrace(): java.io.File? = container.gpsTraces.latest()
 
+    // --- Mises à jour (version de test publiée sur GitHub) ----------------------------------------
+
+    private val _update = MutableStateFlow<UpdateState?>(null)
+
+    /** Nouvelle version disponible, en téléchargement, ou téléchargement échoué ; null : rien à proposer. */
+    val update: StateFlow<UpdateState?> = _update.asStateFlow()
+
+    private val _updateCheckResult = MutableStateFlow<Boolean?>(null)
+
+    /** Vérification demandée dans les réglages : true si une version a été trouvée, false si déjà à jour. */
+    val updateCheckResult: StateFlow<Boolean?> = _updateCheckResult.asStateFlow()
+
+    private val updatePrefs by lazy {
+        container.appContext.getSharedPreferences("updates", android.content.Context.MODE_PRIVATE)
+    }
+
+    /** Au démarrage : une vérification par jour au plus ; depuis les réglages ([manual]) : tout de suite. */
+    fun checkForUpdates(manual: Boolean = false) {
+        val current = com.masar.BuildConfig.VERSION_CODE
+        // Version construite sur un poste de développement (numéro 1) : pas de proposition automatique.
+        if (!manual && current <= 1) return
+        val now = System.currentTimeMillis()
+        if (!manual && now - updatePrefs.getLong(KEY_LAST_CHECK, 0) < UPDATE_CHECK_INTERVAL_MS) return
+        viewModelScope.launch {
+            val found = container.updates.check(current)
+            updatePrefs.edit { putLong(KEY_LAST_CHECK, now) }
+            val dismissed = updatePrefs.getInt(KEY_DISMISSED, 0)
+            if (found != null && (manual || found.build > dismissed)) _update.value = UpdateState.Available(found)
+            if (manual) _updateCheckResult.value = found != null
+        }
+    }
+
+    fun updateCheckShown() {
+        _updateCheckResult.value = null
+    }
+
+    /** « Mettre à jour » : téléchargement, puis l'installateur d'Android (autorisation demandée une fois). */
+    fun installUpdate() {
+        val update = _update.value?.update ?: return
+        val context = container.appContext
+        if (!com.masar.data.update.UpdateChecker.canInstall(context)) {
+            com.masar.data.update.UpdateChecker.openInstallPermission(context)
+            return
+        }
+        _update.value = UpdateState.Downloading(update)
+        viewModelScope.launch {
+            val apk = container.updates.download(context, update)
+            if (apk != null && com.masar.data.update.UpdateChecker.install(context, apk)) {
+                _update.value = UpdateState.Available(update)
+            } else {
+                _update.value = UpdateState.Failed(update)
+            }
+        }
+    }
+
+    /** « Plus tard » : plus de bandeau pour cette version (la suivante sera proposée). */
+    fun dismissUpdate() {
+        _update.value?.update?.let { updatePrefs.edit { putInt(KEY_DISMISSED, it.build) } }
+        _update.value = null
+    }
+
     fun setCarBluetooth(address: String?, name: String?) =
         updateSettings { it.copy(carBluetooth = address, carBluetoothName = name) }
 
@@ -1639,7 +1701,19 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         const val DEFAULT_SUNRISE_HOUR = 7
         const val DEFAULT_SUNSET_HOUR = 20
         const val MIN_WEATHER_DISTANCE_M = 20_000.0
+        const val KEY_LAST_CHECK = "last_check"
+        const val KEY_DISMISSED = "dismissed_build"
+        const val UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1_000L
     }
+}
+
+/** Mise à jour de Masar : proposée, en téléchargement, ou téléchargement échoué. */
+sealed interface UpdateState {
+    val update: com.masar.data.update.AvailableUpdate
+
+    data class Available(override val update: com.masar.data.update.AvailableUpdate) : UpdateState
+    data class Downloading(override val update: com.masar.data.update.AvailableUpdate) : UpdateState
+    data class Failed(override val update: com.masar.data.update.AvailableUpdate) : UpdateState
 }
 
 /** Données des calques de la carte. */
