@@ -121,6 +121,10 @@ fun SettingsScreen(
     onMapError: (String) -> Unit = {},
     onShareTrace: () -> Unit = {},
     onCheckUpdates: () -> Unit = {},
+    /** Mise à jour trouvée : proposée ici même, sous le bouton de vérification. */
+    update: com.masar.ui.app.UpdateState? = null,
+    onInstallUpdate: () -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
 ) {
     var showCrashLog by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -585,8 +589,12 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                OutlinedButton(onClick = onCheckUpdates, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.update_check))
+                if (update == null) {
+                    OutlinedButton(onClick = onCheckUpdates, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.update_check))
+                    }
+                } else {
+                    com.masar.ui.components.UpdateBanner(update, onUpdate = onInstallUpdate, onLater = onDismissUpdate)
                 }
                 Text(
                     stringResource(R.string.settings_about),

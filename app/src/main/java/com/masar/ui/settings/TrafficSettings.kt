@@ -32,6 +32,7 @@ import com.masar.R
 fun TrafficKeySection(savedKey: String, onSave: (String) -> Unit) {
     var key by rememberSaveable(savedKey) { mutableStateOfString(savedKey) }
     val uriHandler = LocalUriHandler.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(
@@ -49,6 +50,13 @@ fun TrafficKeySection(savedKey: String, onSave: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Un toucher : la clé copiée sur le site de TomTom est collée et enregistrée.
+            androidx.compose.material3.OutlinedButton(onClick = {
+                clipboardText(context)?.let {
+                    key = it
+                    onSave(it)
+                }
+            }) { Text(stringResource(R.string.traffic_tomtom_paste)) }
             Button(onClick = { onSave(key) }, enabled = key != savedKey) { Text(stringResource(R.string.save)) }
             if (savedKey.isNotBlank()) {
                 TextButton(onClick = {
@@ -57,6 +65,11 @@ fun TrafficKeySection(savedKey: String, onSave: (String) -> Unit) {
                 }) { Text(stringResource(R.string.remove)) }
             }
         }
+        Text(
+            stringResource(R.string.traffic_tomtom_steps),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(
             stringResource(R.string.traffic_tomtom_hint),
             style = MaterialTheme.typography.bodySmall,
@@ -69,5 +82,15 @@ fun TrafficKeySection(savedKey: String, onSave: (String) -> Unit) {
 }
 
 private const val TOMTOM_SIGNUP = "https://developer.tomtom.com/user/register"
+
+/** Texte copié (la clé TomTom), sans espaces ; null si le presse-papiers est vide. */
+private fun clipboardText(context: android.content.Context): String? {
+    val clipboard = androidx.core.content.ContextCompat.getSystemService(
+        context,
+        android.content.ClipboardManager::class.java,
+    ) ?: return null
+    return clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)
+        ?.toString()?.trim()?.takeIf { it.isNotEmpty() && !it.contains(' ') }
+}
 
 private fun mutableStateOfString(value: String) = androidx.compose.runtime.mutableStateOf(value)

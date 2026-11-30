@@ -47,6 +47,7 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, 
                     Text(
                         when (state) {
                             is UpdateState.Failed -> stringResource(R.string.update_failed)
+                            is UpdateState.Ready -> stringResource(R.string.update_ready, state.update.label)
                             else -> stringResource(R.string.update_detail, state.update.label, size)
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -74,7 +75,9 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, 
                     }
                 } else {
                     Button(onClick = onUpdate, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.update_install))
+                        val ready = state is UpdateState.Ready
+                        val label = if (ready) R.string.update_install_now else R.string.update_install
+                        Text(stringResource(label))
                     }
                 }
             }

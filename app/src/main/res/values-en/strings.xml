@@ -577,4 +577,8 @@
     <string name="voice_level_important">Important alerts only</string>
     <string name="voice_level_off">Sound off</string>
     <string name="voice_level_button">Guidance sound: %1$s. Tap to change.</string>
+    <string name="update_ready">Version %1$s downloaded: tap “Install”, then confirm in the Android window.</string>
+    <string name="update_install_now">Install</string>
+    <string name="traffic_tomtom_paste">Paste key</string>
+    <string name="traffic_tomtom_steps">1. Tap “Create a free key” and sign up. 2. In “Keys”, copy the key. 3. Come back and tap “Paste key”.</string>
 </resources>

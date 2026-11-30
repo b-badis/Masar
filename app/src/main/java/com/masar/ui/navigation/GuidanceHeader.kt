@@ -43,6 +43,7 @@ import com.masar.data.routing.Maneuver
 import com.masar.data.routing.ManeuverType
 import com.masar.ui.components.ManeuverIcon
 import com.masar.ui.theme.GuidanceColors
+import com.masar.ui.theme.GuidanceDistanceCompactStyle
 import com.masar.ui.theme.GuidanceDistanceStyle
 import com.masar.ui.theme.GuidanceStreetStyle
 
@@ -71,6 +72,8 @@ fun GuidanceHeader(
     isEstimated: Boolean,
     modifier: Modifier = Modifier,
     beaconAssisted: Boolean = false,
+    /** Paysage : bandeau plus compact, pour laisser la carte visible. */
+    compact: Boolean = false,
 ) {
     val showLanes = lanes != null &&
         lanes.size >= 2 &&
@@ -96,7 +99,7 @@ fun GuidanceHeader(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     modifier = Modifier.padding(start = 14.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
                 ) {
-                    if (maneuver != null) ManeuverBadge(maneuver)
+                    if (maneuver != null) ManeuverBadge(maneuver, if (compact) COMPACT_ICON else FULL_ICON)
                     Column(modifier = Modifier.weight(1f)) {
                         when {
                             isRerouting -> Row(
@@ -117,7 +120,7 @@ fun GuidanceHeader(
                             distanceText != null -> Text(
                                 distanceText,
                                 color = Color.White,
-                                style = GuidanceDistanceStyle,
+                                style = if (compact) GuidanceDistanceCompactStyle else GuidanceDistanceStyle,
                             )
                         }
                         if (maneuver != null && !isRerouting) {
@@ -139,8 +142,8 @@ fun GuidanceHeader(
                                 Text(
                                     street,
                                     color = Color.White,
-                                    style = GuidanceStreetStyle,
-                                    maxLines = 2,
+                                    style = if (compact) MaterialTheme.typography.titleLarge else GuidanceStreetStyle,
+                                    maxLines = if (compact) 1 else 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -213,11 +216,13 @@ private fun ExitSign(maneuver: Maneuver) {
 /** Bleu des panneaux d'autoroute français (texte blanc : contraste 7,6:1). */
 private val SIGN_BLUE = Color(0xFF1E4F9C)
 private const val SIGN_VISIBLE_METERS = 3_000.0
+private val FULL_ICON = 76.dp
+private val COMPACT_ICON = 56.dp
 
 @Composable
-private fun ManeuverBadge(maneuver: Maneuver) {
+private fun ManeuverBadge(maneuver: Maneuver, size: androidx.compose.ui.unit.Dp = FULL_ICON) {
     Box(contentAlignment = Alignment.Center) {
-        ManeuverIcon(maneuver.type, size = 76.dp)
+        ManeuverIcon(maneuver.type, size = size)
         maneuver.roundaboutExit?.let { exit ->
             Text(
                 exit.toString(),

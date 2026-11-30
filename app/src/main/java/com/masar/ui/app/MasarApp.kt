@@ -371,7 +371,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
             contentPadding = PaddingValues(
                 // Paysage en guidage : le bandeau occupe la gauche, la flèche se place dans la zone libre.
                 start = if (isNavigating && landscape) LANDSCAPE_MAP_START else 48.dp,
-                end = 48.dp,
+                // Paysage en guidage : la colonne de boutons occupe le bord droit.
+                end = if (isNavigating && landscape) LANDSCAPE_MAP_END else 48.dp,
                 top = 120.dp,
                 bottom = when {
                     preview != null -> PreviewPanelHeight + 24.dp
@@ -691,6 +692,9 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 onMapError = viewModel::reportMapError,
                 onShareTrace = { shareTrace(context, viewModel.latestGpsTrace()) },
                 onCheckUpdates = { viewModel.checkForUpdates(manual = true) },
+                update = update,
+                onInstallUpdate = viewModel::installUpdate,
+                onDismissUpdate = viewModel::dismissUpdate,
                 onBack = { viewModel.back() },
             )
             Screen.Prayer -> PrayerScreen(
@@ -702,8 +706,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
         }
 
         val pendingUpdate = update
-        // Bandeau de mise à jour : sur l'accueil, et dans les réglages juste après « Vérifier les mises à jour ».
-        val showsUpdate = (screen is Screen.Home && !showLayers) || screen is Screen.Settings
+        // Bandeau de mise à jour sur l'accueil ; dans les réglages, il remplace « Vérifier les mises à jour ».
+        val showsUpdate = screen is Screen.Home && !showLayers
         if (pendingUpdate != null && showsUpdate) {
             UpdateBanner(
                 state = pendingUpdate,
@@ -712,7 +716,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .safeDrawingPadding()
-                    .padding(start = 12.dp, end = 12.dp, bottom = if (screen is Screen.Home) 180.dp else 16.dp),
+                    .padding(start = 12.dp, end = 12.dp, bottom = 180.dp),
             )
         }
         if (showLayers && screen is Screen.Home) {
@@ -838,8 +842,9 @@ private const val ARRIVAL_ZOOM = 17.0
 
 /** Tracé restant : de ma position (recalée) jusqu'à l'arrivée. */
 private const val ROUTE_TRAIL_M = 25.0
-private val LANDSCAPE_MAP_START = 460.dp
-private val LANDSCAPE_MAP_BOTTOM = 190.dp
+private val LANDSCAPE_MAP_START = 400.dp
+private val LANDSCAPE_MAP_BOTTOM = 48.dp
+private val LANDSCAPE_MAP_END = 96.dp
 
 /** Partage du dernier trajet GPS enregistré (fichier CSV), par l'appli choisie par l'utilisateur. */
 private fun shareTrace(context: android.content.Context, file: java.io.File?) {

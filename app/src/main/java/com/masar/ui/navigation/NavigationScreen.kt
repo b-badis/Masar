@@ -365,6 +365,7 @@ private fun ActiveGuidance(
                 isRerouting = state.isRerouting,
                 isEstimated = progress?.isEstimated == true,
                 beaconAssisted = state.beaconAssisted,
+                compact = landscape,
             )
             if (actions.showRepeatTip) {
                 com.masar.ui.preview.OneTimeTip(
@@ -392,10 +393,11 @@ private fun ActiveGuidance(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     // Signal GPS faible : on explique pourquoi la flèche peut hésiter (immeubles, parking).
                     if (state.weakGps) InfoChip(text = stringResource(R.string.navigation_weak_gps))
-                    state.lanes?.takeIf { it > 1 }?.let { lanes ->
+                    // Paysage : seulement « GPS faible », la place sous le bandeau est comptée.
+                    state.lanes?.takeIf { it > 1 && !landscape }?.let { lanes ->
                         InfoChip(text = pluralStringResource(R.plurals.navigation_lanes, lanes, lanes))
                     }
-                    if (!fast) {
+                    if (!fast && !landscape) {
                         state.stop?.let {
                             InfoChip(
                                 text = stringResource(
@@ -410,10 +412,59 @@ private fun ActiveGuidance(
             }
         }
 
+        // Gaucher : boutons à gauche, vitesse à droite.
+        val speedPanel: @Composable () -> Unit = {
+            if (shouldShowSpeed(speedDisplay, state)) {
+                SpeedPanel(
+                    speedKmh = progress?.speedKmh,
+                    limitKmh = state.speedLimitKmh,
+                    isOverSpeed = state.isOverSpeed,
+                    probableLimitKmh = state.probableLimitKmh,
+                )
+            }
+        }
+        val buttons: @Composable () -> Unit = {
+            // Paysage : boutons en ligne, sinon leur colonne dépasse la hauteur de l'écran et
+            // repousse la barre du bas (heure d'arrivée) hors de l'écran.
+            ButtonGroup(horizontal = false, if (actions.leftHanded) Alignment.Start else Alignment.End) {
+                MyLocationButton(onClick = actions.onRecenter)
+                actions.onVoice?.let { onVoice ->
+                    MapRoundButton(Icons.Rounded.Mic, stringResource(R.string.voice_command), onVoice)
+                }
+                if (!fast) {
+                    MapRoundButton(
+                        Icons.Rounded.Route,
+                        stringResource(R.string.navigation_overview),
+                        actions.onOverview,
+                    )
+                }
+                // Bouton « Signaler » : grand, orange, sous le pouce (FEATURES F1). Un toucher signale
+                // de nouveau le dernier type choisi (avec « Annuler ») ; un appui long ouvre la liste.
+                ReportButton(
+                    lastReport = actions.lastReport,
+                    onTap = { actions.lastReport?.let(actions.onReport) ?: run { sheet = Sheet.REPORT } },
+                    onLongPress = { sheet = Sheet.REPORT },
+                )
+            }
+        }
+
+        // Paysage (support de voiture) : la vitesse et les boutons en colonne sur le bord droit de la carte.
+        if (landscape) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Bottom,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp),
+            ) {
+                speedPanel()
+                buttons()
+            }
+        }
+
+        // Paysage : la barre d'arrivée se range sous le bandeau de guidage, dans le panneau de gauche.
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
+                .align(if (landscape) Alignment.BottomStart else Alignment.BottomCenter)
+                .then(if (landscape) Modifier.widthIn(max = LANDSCAPE_PANEL_WIDTH) else Modifier.fillMaxWidth()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             lateBy?.let {
@@ -438,55 +489,14 @@ private fun ActiveGuidance(
             onEnableBluetooth?.let { BluetoothBanner(it, Modifier.padding(horizontal = 12.dp)) }
             prayerStop?.let { PrayerStopCard(it, actions.onPrayerStop, Modifier.padding(horizontal = 12.dp)) }
             actions.restStop?.let { RestStopCard(it, actions.onRestStop, Modifier.padding(horizontal = 12.dp)) }
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-            ) {
-                // Gaucher : boutons à gauche, vitesse à droite.
-                val speedPanel: @Composable () -> Unit = {
-                    if (shouldShowSpeed(speedDisplay, state)) {
-                        SpeedPanel(
-                            speedKmh = progress?.speedKmh,
-                            limitKmh = state.speedLimitKmh,
-                            isOverSpeed = state.isOverSpeed,
-                            probableLimitKmh = state.probableLimitKmh,
-                        )
-                    }
-                }
-                val buttons: @Composable () -> Unit = {
-                    // Paysage : boutons en ligne, sinon leur colonne dépasse la hauteur de l'écran et
-                    // repousse la barre du bas (heure d'arrivée) hors de l'écran.
-                    ButtonGroup(landscape, if (actions.leftHanded) Alignment.Start else Alignment.End) {
-                        MyLocationButton(onClick = actions.onRecenter)
-                        actions.onVoice?.let { onVoice ->
-                            MapRoundButton(Icons.Rounded.Mic, stringResource(R.string.voice_command), onVoice)
-                        }
-                        if (!fast) {
-                            MapRoundButton(
-                                Icons.Rounded.Route,
-                                stringResource(R.string.navigation_overview),
-                                actions.onOverview,
-                            )
-                        }
-                        // Bouton « Signaler » : grand, orange, sous le pouce (FEATURES F1). Un toucher signale
-                        // de nouveau le dernier type choisi (avec « Annuler ») ; un appui long ouvre la liste.
-                        ReportButton(
-                            lastReport = actions.lastReport,
-                            onTap = { actions.lastReport?.let(actions.onReport) ?: run { sheet = Sheet.REPORT } },
-                            onLongPress = { sheet = Sheet.REPORT },
-                        )
-                    }
-                }
-                if (landscape) {
-                    // Paysage : la gauche est au bandeau de guidage (et au trafic) ; vitesse et boutons à droite.
-                    Spacer(Modifier.weight(1f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-                        speedPanel()
-                        buttons()
-                    }
-                } else {
+            // Portrait : vitesse et boutons au-dessus de la barre ; paysage : sur le bord droit de la carte.
+            if (!landscape) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                ) {
                     if (actions.leftHanded) buttons() else speedPanel()
                     Spacer(Modifier.weight(1f))
                     if (actions.leftHanded) speedPanel() else buttons()
@@ -1140,7 +1150,7 @@ private val ARRIVAL_CARD_TOP = 190.dp
 
 private const val REPORT_COLUMNS = 3
 private const val VOICE_HINT_MS = 2_000L
-private val LANDSCAPE_PANEL_WIDTH = 440.dp
+private val LANDSCAPE_PANEL_WIDTH = 380.dp
 private const val MS_PER_SECOND = 1000L
 private const val PRAYER_MARGIN_SECONDS = 15 * 60
 private const val THEN_MAX_GAP_METERS = 400.0

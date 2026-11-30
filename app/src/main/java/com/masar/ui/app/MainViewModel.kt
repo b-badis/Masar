@@ -1454,7 +1454,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             val found = result.getOrNull()
             if (result.isSuccess) updatePrefs.edit { putLong(KEY_LAST_CHECK, now) }
             val dismissed = updatePrefs.getInt(KEY_DISMISSED, 0)
-            if (found != null && (manual || found.build > dismissed)) _update.value = UpdateState.Available(found)
+            if (found != null && (manual || found.build > dismissed)) offer(found)
             if (manual) {
                 _updateCheckResult.value = when {
                     result.isFailure -> UpdateCheckResult.FAILED
@@ -1463,6 +1463,13 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 }
             }
         }
+    }
+
+    /** Nouvelle version : « Installer » tout de suite si elle est déjà téléchargée, sinon « Mettre à jour ». */
+    private fun offer(found: com.masar.data.update.AvailableUpdate) {
+        if (_update.value is UpdateState.Downloading) return
+        val ready = container.updates.downloaded(container.appContext, found) != null
+        _update.value = if (ready) UpdateState.Ready(found) else UpdateState.Available(found)
     }
 
     fun updateCheckShown() {
@@ -1480,15 +1487,21 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             return
         }
         awaitingInstallPermission = false
+        container.updates.downloaded(context, update)?.let { apk ->
+            // Déjà téléchargée : on ouvre l'installateur tout de suite.
+            if (com.masar.data.update.UpdateChecker.install(context, apk)) _update.value = UpdateState.Ready(update)
+            return
+        }
         _update.value = UpdateState.Downloading(update)
         viewModelScope.launch {
             val apk = container.updates.download(context, update) { progress ->
                 _update.value = UpdateState.Downloading(update, progress)
             }
-            if (apk != null && com.masar.data.update.UpdateChecker.install(context, apk)) {
-                _update.value = UpdateState.Available(update)
+            _update.value = if (apk != null && com.masar.data.update.UpdateChecker.install(context, apk)) {
+                // Si l'installateur est fermé sans installer, « Installer » le rouvre sans retélécharger.
+                UpdateState.Ready(update)
             } else {
-                _update.value = UpdateState.Failed(update)
+                UpdateState.Failed(update)
             }
         }
     }
@@ -1757,6 +1770,9 @@ sealed interface UpdateState {
         val progress: Float = 0f,
     ) : UpdateState
     data class Failed(override val update: com.masar.data.update.AvailableUpdate) : UpdateState
+
+    /** Téléchargée, prête à installer (l'installateur a été ouvert, ou fermé sans installer). */
+    data class Ready(override val update: com.masar.data.update.AvailableUpdate) : UpdateState
 }
 
 /** Données des calques de la carte. */

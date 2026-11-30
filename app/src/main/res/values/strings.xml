@@ -593,4 +593,8 @@
     <string name="voice_level_important">Alertes importantes seulement</string>
     <string name="voice_level_off">Son coupé</string>
     <string name="voice_level_button">Son du guidage : %1$s. Toucher pour changer.</string>
+    <string name="update_ready">Version %1$s téléchargée : touchez « Installer » puis confirmez dans la fenêtre d\'Android.</string>
+    <string name="update_install_now">Installer</string>
+    <string name="traffic_tomtom_paste">Coller la clé</string>
+    <string name="traffic_tomtom_steps">1. Touchez « Créer une clé gratuite » et inscrivez-vous. 2. Dans « Keys », copiez la clé. 3. Revenez ici et touchez « Coller la clé ».</string>
 </resources>

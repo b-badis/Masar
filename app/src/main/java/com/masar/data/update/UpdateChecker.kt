@@ -67,6 +67,8 @@ class UpdateChecker(
     /** Télécharge l'APK dans le cache de l'appli ([onProgress] : 0 à 1) ; le fichier, ou null en cas d'échec. */
     suspend fun download(context: Context, update: AvailableUpdate, onProgress: (Float) -> Unit = {}): File? =
         withContext(io) {
+            // Déjà téléchargée (installateur fermé sans installer) : pas de second téléchargement.
+            downloaded(context, update)?.let { return@withContext it }
             val dir = File(context.cacheDir, UPDATES_DIR).apply { mkdirs() }
             val file = File(dir, "masar-${update.build}.apk")
             val partial = File(dir, "masar-${update.build}.part")
@@ -86,6 +88,11 @@ class UpdateChecker(
                 null
             }
         }
+
+    /** L'APK de cette version, s'il est déjà entièrement téléchargé. */
+    fun downloaded(context: Context, update: AvailableUpdate): File? =
+        File(File(context.cacheDir, UPDATES_DIR), "masar-${update.build}.apk")
+            .takeIf { it.isFile && it.length() > 0 && (update.bytes <= 0 || it.length() == update.bytes) }
 
     private fun copy(input: java.io.InputStream, out: java.io.OutputStream, total: Long, onProgress: (Float) -> Unit) {
         val buffer = ByteArray(BUFFER_BYTES)

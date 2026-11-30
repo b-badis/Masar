@@ -98,6 +98,9 @@ private val MasarTypography = base.copy(
 
 /** Grands chiffres du guidage (distance à la manœuvre, vitesse) : lisibles d'un coup d'œil. */
 val GuidanceDistanceStyle = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 44.sp)
+
+/** Paysage : un peu plus petit, la carte reste visible. */
+val GuidanceDistanceCompactStyle = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 36.sp)
 val GuidanceStreetStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, lineHeight = 27.sp)
 
 @Composable

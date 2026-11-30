@@ -613,4 +613,8 @@
     <string name="voice_level_important">التنبيهات المهمة فقط</string>
     <string name="voice_level_off">الصوت مكتوم</string>
     <string name="voice_level_button">صوت التوجيه: %1$s. المس للتغيير.</string>
+    <string name="update_ready">تم تنزيل الإصدار %1$s: المس «تثبيت» ثم أكّد في نافذة أندرويد.</string>
+    <string name="update_install_now">تثبيت</string>
+    <string name="traffic_tomtom_paste">لصق المفتاح</string>
+    <string name="traffic_tomtom_steps">1. المس «إنشاء مفتاح مجاني» وسجّل. 2. في «Keys» انسخ المفتاح. 3. عد إلى هنا والمس «لصق المفتاح».</string>
 </resources>
