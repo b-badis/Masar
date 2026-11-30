@@ -4,12 +4,13 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
+import androidx.core.location.LocationRequestCompat
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -39,9 +40,12 @@ class LocationRepository(context: Context) {
             return@callbackFlow
         }
         val pacer = GpsPacer(intervalMillis)
+        val filter = FixFilter()
         var currentInterval = intervalMillis
-        val listener = object : LocationListener {
+        val listener = object : LocationListenerCompat {
             override fun onLocationChanged(location: Location) {
+                val timeMs = location.elapsedRealtimeNanos / NANOS_PER_MS
+                if (!filter.accept(timeMs, location.accuracy.takeIf { location.hasAccuracy() })) return
                 trySend(location)
                 // À l'arrêt (feu, bouchon, parking) : position moins fréquente, le GPS consomme moins.
                 val wanted = pacer.intervalFor(
@@ -65,15 +69,27 @@ class LocationRepository(context: Context) {
         awaitClose { locationManager.removeUpdates(listener) }
     }
 
-    private fun subscribe(locationManager: LocationManager, interval: Long, listener: LocationListener) {
+    private fun subscribe(locationManager: LocationManager, interval: Long, listener: LocationListenerCompat) {
         if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_FINE_LOCATION) !=
             PackageManager.PERMISSION_GRANTED
         ) {
             return
         }
+        // Haute précision exigée (GNSS) : sans cela, Android peut se contenter du Wi-Fi ou des antennes (30-100 m).
+        val request = LocationRequestCompat.Builder(interval)
+            .setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)
+            .setMinUpdateIntervalMillis(interval / 2)
+            .setMinUpdateDistanceMeters(0f)
+            .build()
         providers(locationManager).forEach { provider ->
             runCatching {
-                locationManager.requestLocationUpdates(provider, interval, 0f, listener, Looper.getMainLooper())
+                LocationManagerCompat.requestLocationUpdates(
+                    locationManager,
+                    provider,
+                    request,
+                    listener,
+                    Looper.getMainLooper(),
+                )
             }
         }
     }
@@ -85,21 +101,24 @@ class LocationRepository(context: Context) {
      * Fournisseur « fused » d'Android (GPS + Wi-Fi + réseau) quand il existe ; sinon GPS et réseau ensemble,
      * pour avoir une position même à l'intérieur ou avant que le GPS ne capte.
      */
-    private fun providers(locationManager: LocationManager): List<String> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+    private fun providers(locationManager: LocationManager): List<String> {
+        val all = locationManager.allProviders
+        val fused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             locationManager.hasProvider(LocationManager.FUSED_PROVIDER)
-        ) {
-            listOf(LocationManager.FUSED_PROVIDER)
-        } else {
-            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-                .filter { locationManager.allProviders.contains(it) }
-        }
+        // Le GPS directement (positions brutes à 1 Hz ou plus, vitesse Doppler précise), plus le fournisseur
+        // « fused » ou le réseau pour une première position à l'intérieur ; FixFilter écarte les moins précises.
+        return listOfNotNull(
+            LocationManager.GPS_PROVIDER.takeIf { it in all },
+            if (fused) LocationManager.FUSED_PROVIDER else LocationManager.NETWORK_PROVIDER.takeIf { it in all },
+        )
+    }
 
     companion object {
-        /** Batterie faible (réglé par l'appli) : une position toutes les 2 s au lieu de chaque seconde. */
+        /** Batterie faible (réglé par l'appli) : une position toutes les 2 s au lieu de deux par seconde. */
         @Volatile var batterySaver: Boolean = false
 
-        private const val DEFAULT_INTERVAL_MS = 1_000L
+        /** Deux positions par seconde demandées : les puces GNSS récentes les fournissent (sinon 1 Hz). */
+        private const val DEFAULT_INTERVAL_MS = 500L
         private const val NANOS_PER_MS = 1_000_000L
     }
 }

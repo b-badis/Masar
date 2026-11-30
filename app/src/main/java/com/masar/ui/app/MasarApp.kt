@@ -282,6 +282,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 latitude = progress.position.latitude
                 longitude = progress.position.longitude
                 progress.bearingDegrees?.let { bearing = it }
+                // Vitesse : la carte prédit la position entre deux mesures GPS (suivi sans retard).
+                progress.speedKmh?.let { speed = it / KMH_PER_MPS }
             }
         }
     } else {
@@ -776,6 +778,7 @@ private const val MANEUVER_ZOOM_METERS = 250.0
 
 /** Tracé restant : de ma position (recalée) jusqu'à l'arrivée. */
 private const val ROUTE_TRAIL_M = 25.0
+private const val KMH_PER_MPS = 3.6f
 
 private fun remainingGeometry(state: NavigationState.Active): RouteGeometry {
     val geometry = state.route.geometry

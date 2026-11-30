@@ -258,8 +258,9 @@ fun MasarMap(
 }
 
 /**
- * Glissement fluide entre deux positions du guidage (une par seconde environ) : interpolation linéaire de la
- * position et du cap, sur la durée qui sépare les positions, pour la flèche et la caméra à la fois.
+ * Suivi fluide du guidage, comme dans les applis de navigation : entre deux positions GPS, la flèche continue
+ * d'avancer à la vitesse et dans la direction mesurées (prédiction), et l'écart avec chaque nouvelle position
+ * est rattrapé en douceur. Flèche et caméra bougent ensemble, image par image, sans retard ni saut.
  */
 private suspend fun glide(
     map: MapLibreMap,
@@ -268,9 +269,6 @@ private suspend fun glide(
     camera: MapCamera.Navigation?,
     target: Location,
 ) {
-    val now = android.os.SystemClock.elapsedRealtime()
-    val interval = (now - holder.lastFixAt).toDouble().coerceIn(MIN_GLIDE_MS, MAX_GLIDE_MS)
-    holder.lastFixAt = now
     val from = holder.shown
     // Premier affichage, ou saut trop grand (nouvel itinéraire) : on se place directement.
     val far = from == null ||
@@ -278,26 +276,43 @@ private suspend fun glide(
             GeoPoint(from.latitude, from.longitude),
             GeoPoint(target.latitude, target.longitude),
         ) > MAX_GLIDE_METERS
+    val offsetLat = if (far) 0.0 else checkNotNull(from).latitude - target.latitude
+    val offsetLon = if (far) 0.0 else checkNotNull(from).longitude - target.longitude
+    val bearingOffset = if (far) 0f else bearingGap(checkNotNull(from), target)
+    val speed = if (target.hasSpeed() && target.speed >= MIN_PREDICT_MPS) target.speed.toDouble() else 0.0
     val start = withFrameNanos { it }
     while (true) {
-        val elapsedMs = (withFrameNanos { it } - start) / NANOS_PER_MS
-        val t = if (far) 1.0 else (elapsedMs / interval).coerceIn(0.0, 1.0)
-        val shown = if (far) target else interpolate(checkNotNull(from), target, t)
+        val elapsedS = (withFrameNanos { it } - start) / NANOS_PER_SECOND
+        val ahead = speed * elapsedS.coerceAtMost(MAX_PREDICT_S)
+        val remaining = 1.0 - (elapsedS / BLEND_S).coerceIn(0.0, 1.0)
+        val shown = predicted(target, ahead).apply {
+            latitude += offsetLat * remaining
+            longitude += offsetLon * remaining
+            if (target.hasBearing()) {
+                bearing = (target.bearing + bearingOffset * remaining.toFloat() + FULL_TURN) % FULL_TURN
+            }
+        }
         holder.shown = shown
         updateUserLocation(style, shown, navigationMode = true)
         camera?.let { moveNavigationCamera(map, it, shown) }
-        if (t >= 1.0) break
+        // Sans nouvelle position au bout de 1,5 s (signal faible), la flèche s'arrête : pas d'invention.
+        if (elapsedS >= MAX_PREDICT_S) break
     }
 }
 
-private fun interpolate(from: Location, to: Location, t: Double): Location = Location(to).apply {
-    latitude = from.latitude + (to.latitude - from.latitude) * t
-    longitude = from.longitude + (to.longitude - from.longitude) * t
-    if (from.hasBearing() && to.hasBearing()) {
-        // Par le plus court chemin : de 350° à 10° on tourne de 20°, pas de 340°.
-        val delta = ((to.bearing - from.bearing + HALF_TURN + FULL_TURN) % FULL_TURN) - HALF_TURN
-        bearing = ((from.bearing + delta * t.toFloat()) + FULL_TURN) % FULL_TURN
-    }
+/** Écart de cap de [from] à [to], par le plus court chemin (de 350° à 10° : 20°, pas 340°). */
+private fun bearingGap(from: Location, to: Location): Float = if (from.hasBearing() && to.hasBearing()) {
+    ((from.bearing - to.bearing + HALF_TURN + FULL_TURN) % FULL_TURN) - HALF_TURN
+} else {
+    0f
+}
+
+/** Point situé [meters] devant [location], dans sa direction. */
+private fun predicted(location: Location, meters: Double): Location = Location(location).apply {
+    if (meters <= 0.0 || !location.hasBearing()) return@apply
+    val rad = Math.toRadians(location.bearing.toDouble())
+    latitude += meters * kotlin.math.cos(rad) / METERS_PER_DEGREE
+    longitude += meters * kotlin.math.sin(rad) / (METERS_PER_DEGREE * kotlin.math.cos(Math.toRadians(latitude)))
 }
 
 private fun moveNavigationCamera(map: MapLibreMap, camera: MapCamera.Navigation, location: Location) {
@@ -317,10 +332,12 @@ private fun moveNavigationCamera(map: MapLibreMap, camera: MapCamera.Navigation,
 
 private const val ZOOM_EASING = 0.04
 
-private const val MIN_GLIDE_MS = 300.0
-private const val MAX_GLIDE_MS = 2_200.0
+private const val MAX_PREDICT_S = 1.5
+private const val BLEND_S = 0.6
+private const val MIN_PREDICT_MPS = 1.0f
+private const val METERS_PER_DEGREE = 111_320.0
 private const val MAX_GLIDE_METERS = 150.0
-private const val NANOS_PER_MS = 1_000_000.0
+private const val NANOS_PER_SECOND = 1_000_000_000.0
 private const val HALF_TURN = 180f
 private const val FULL_TURN = 360f
 
@@ -356,9 +373,8 @@ private fun follow(map: MapLibreMap, holder: MapHolder, camera: MapCamera, locat
 /** État de la carte native, vidé à la destruction de la vue pour ne rien retenir. */
 @Stable
 private class MapHolder {
-    /** Position affichée par la flèche du guidage (interpolée) et heure de la dernière position reçue. */
+    /** Position affichée par la flèche du guidage (prédite et lissée). */
     var shown: Location? = null
-    var lastFixAt: Long = 0L
     var map: MapLibreMap? = null
         private set
     var style: Style? = null
