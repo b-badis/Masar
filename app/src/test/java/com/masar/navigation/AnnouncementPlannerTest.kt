@@ -53,4 +53,29 @@ class AnnouncementPlannerTest {
     fun `no announcement while off route`() {
         assertNull(planner.next(progress(100.0, 30).copy(isOffRoute = true)))
     }
+
+    @Test
+    fun `changing speed near the maneuver never repeats the last announcement`() {
+        // Bug corrigé : la dernière annonce dépend de la vitesse (6 s), sa distance change à chaque position.
+        assertEquals("Tournez à droite.", planner.next(progress(70.0, 42)))
+        listOf(45 to 65.0, 48 to 60.0, 40 to 55.0, 44 to 50.0, 30 to 40.0, 52 to 30.0).forEach { (speed, d) ->
+            assertNull("répété à $d m, $speed km/h", planner.next(progress(d, speed)))
+        }
+    }
+
+    @Test
+    fun `speed category change does not repeat the early announcement`() {
+        assertEquals("Dans 300 mètres, tournez à droite sur la rue Test.", planner.next(progress(280.0, 55)))
+        // On ralentit sous 50 km/h : la table « ville » commence aussi à 300 m, déjà dite.
+        assertNull(planner.next(progress(250.0, 40)))
+    }
+
+    @Test
+    fun `important only mode keeps just the last two announcements`() {
+        val quiet = AnnouncementPlanner(TestRoutes.route.maneuvers, FrenchPhrases, importantOnly = { true })
+        assertNull("pas d'annonce à 2 km", quiet.next(progress(1_900.0, 110)))
+        assertEquals("Dans 950 mètres, tournez à droite sur la rue Test.", quiet.next(progress(950.0, 110)))
+        assertEquals("Tournez à droite.", quiet.next(progress(380.0, 110)))
+        assertNull(quiet.next(progress(200.0, 110)))
+    }
 }

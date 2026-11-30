@@ -12,8 +12,14 @@ class AnnouncementPlanner(
     private val phrases: Phrases,
     /** Voies conseillées pour une manœuvre (chargées après coup : lues à chaque annonce). */
     private val lanesFor: (Int) -> List<Lane>? = { null },
+    /** Mode « messages importants » : pas d'annonce lointaine ni de conseil de voie. */
+    private val importantOnly: () -> Boolean = { false },
 ) {
 
+    /**
+     * Étapes déjà dites pour chaque manœuvre, comptées depuis la manœuvre (0 : la dernière annonce, 1 : celle
+     * d'avant…). Pas les distances : elles changent avec la vitesse, et une même annonce serait répétée.
+     */
     private val spoken = mutableMapOf<Int, MutableSet<Int>>()
 
     /** Annonce de départ (« Roulez vers le nord sur… »). */
@@ -23,26 +29,38 @@ class AnnouncementPlanner(
         if (progress.isOffRoute || progress.hasArrived) return null
         val index = progress.nextManeuverIndex
         val maneuver = maneuvers.getOrNull(index) ?: return null
-        val distance = progress.distanceToNextManeuverMeters
-        val thresholds = thresholdsFor(progress.speedKmh ?: 0)
-        val done = spoken.getOrPut(index) { mutableSetOf() }
-        // Le seuil franchi le plus proche de la manœuvre ; les seuils plus lointains déjà dépassés sont ignorés.
-        val crossed = thresholds.filter { distance <= it && it !in done }
-        if (crossed.isEmpty()) return null
-        val threshold = crossed.min()
-        done += thresholds.filter { it >= threshold }
-        val isFinal = threshold == thresholds.min()
+        val stage = newStage(index, progress) ?: return null
+        val isFinal = stage == 0
         val instruction = if (isFinal) {
             maneuver.verbalPre ?: maneuver.instruction
         } else {
-            phrases.inDistance(distance, maneuver.verbalAlert ?: maneuver.verbalPre ?: maneuver.instruction)
-        }.ifBlank { return null }
+            phrases.inDistance(
+                progress.distanceToNextManeuverMeters,
+                maneuver.verbalAlert ?: maneuver.verbalPre ?: maneuver.instruction,
+            )
+        }
         // Conseil de voie sur les annonces anticipées : c'est là qu'on a le temps de se placer.
-        val lanes = if (isFinal) null else LaneAdvisor.advise(lanesFor(index))?.let(phrases::lanes)
-        return listOfNotNull(instruction, lanes).joinToString(" ")
+        val lanes = if (isFinal || importantOnly()) null else LaneAdvisor.advise(lanesFor(index))?.let(phrases::lanes)
+        return listOfNotNull(instruction, lanes).joinToString(" ").ifBlank { null }
+    }
+
+    /** Étape à annoncer maintenant pour la manœuvre [index], ou null (rien de franchi, ou déjà dit). */
+    private fun newStage(index: Int, progress: RouteProgress): Int? {
+        val all = thresholdsFor(progress.speedKmh ?: 0)
+        // Messages importants : seulement les deux dernières annonces de chaque manœuvre.
+        val thresholds = if (importantOnly()) all.takeLast(IMPORTANT_STAGES) else all
+        val distance = progress.distanceToNextManeuverMeters
+        // Étape franchie la plus proche de la manœuvre ; les étapes plus lointaines sont alors sautées.
+        val crossed = thresholds.indices.reversed().firstOrNull { i -> distance <= thresholds[i] } ?: return null
+        val stage = thresholds.lastIndex - crossed
+        val done = spoken.getOrPut(index) { mutableSetOf() }
+        if (done.any { it <= stage }) return null
+        done += stage..thresholds.lastIndex
+        return stage
     }
 
     companion object {
+        private const val IMPORTANT_STAGES = 2
         private const val HIGHWAY_KMH = 90
         private const val ROAD_KMH = 50
 

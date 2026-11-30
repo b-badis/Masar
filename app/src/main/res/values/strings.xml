@@ -563,4 +563,9 @@
     <string name="settings_record_gps_share">Partager le dernier trajet</string>
     <string name="settings_record_gps_none">Aucun trajet enregistré pour l\'instant.</string>
     <string name="navigation_exit_number">Sortie %1$s</string>
+    <string name="settings_voice_level">Messages vocaux</string>
+    <string name="settings_voice_all">Tous</string>
+    <string name="settings_voice_important">Importants seulement</string>
+    <string name="settings_voice_all_hint">Manœuvres, voies, trafic, notes de route et nouvel itinéraire.</string>
+    <string name="settings_voice_important_hint">Seulement les manœuvres proches, les zones de danger et l\'arrivée. Le reste s\'affiche à l\'écran.</string>
 </resources>

@@ -583,4 +583,9 @@
     <string name="settings_record_gps_share">مشاركة آخر رحلة</string>
     <string name="settings_record_gps_none">لا توجد رحلة مسجلة بعد.</string>
     <string name="navigation_exit_number">المخرج %1$s</string>
+    <string name="settings_voice_level">الرسائل الصوتية</string>
+    <string name="settings_voice_all">الكل</string>
+    <string name="settings_voice_important">المهمة فقط</string>
+    <string name="settings_voice_all_hint">المناورات والمسارات وحركة المرور وملاحظات الطريق والمسار الجديد.</string>
+    <string name="settings_voice_important_hint">المناورات القريبة ومناطق الخطر والوصول فقط. يبقى الباقي معروضاً على الشاشة.</string>
 </resources>

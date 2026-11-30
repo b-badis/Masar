@@ -547,4 +547,9 @@
     <string name="settings_record_gps_share">Share the last trip</string>
     <string name="settings_record_gps_none">No trip recorded yet.</string>
     <string name="navigation_exit_number">Exit %1$s</string>
+    <string name="settings_voice_level">Voice messages</string>
+    <string name="settings_voice_all">All</string>
+    <string name="settings_voice_important">Important only</string>
+    <string name="settings_voice_all_hint">Maneuvers, lanes, traffic, road notes and new route.</string>
+    <string name="settings_voice_important_hint">Only upcoming maneuvers, danger zones and arrival. Everything else stays on screen.</string>
 </resources>

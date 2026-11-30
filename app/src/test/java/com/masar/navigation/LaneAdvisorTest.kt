@@ -47,7 +47,7 @@ class LaneAdvisorTest {
     fun `lane advice is added to early announcements only`() {
         val route = TestRoutes.route
         val laneMap = mapOf(1 to lanes(false, true, true))
-        val planner = AnnouncementPlanner(route.maneuvers, FrenchPhrases) { laneMap[it] }
+        val planner = AnnouncementPlanner(route.maneuvers, FrenchPhrases, lanesFor = { laneMap[it] })
         fun progress(distance: Double) = RouteProgress(
             position = TestRoutes.points[0], bearingDegrees = null, shapeIndex = 0, nextManeuverIndex = 1,
             distanceToNextManeuverMeters = distance, remainingDistanceMeters = 1000.0, remainingSeconds = 100.0,

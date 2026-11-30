@@ -65,8 +65,16 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
     }
 
     /** [afterCurrent] : à la suite de l'annonce en cours au lieu de l'interrompre. */
+    private var lastText: String? = null
+    private var lastAtMs = 0L
+
     fun speak(text: String, afterCurrent: Boolean = false) {
         if (muted || text.isBlank()) return
+        // Filet de sécurité : la même phrase n'est jamais répétée dans les 20 s.
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (text == lastText && now - lastAtMs < REPEAT_GUARD_MS) return
+        lastText = text
+        lastAtMs = now
         if (!ready) {
             pending = if (afterCurrent) listOfNotNull(pending, text).joinToString(" ") else text
             return
@@ -99,5 +107,6 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
 
     private companion object {
         const val UTTERANCE_ID = "masar"
+        private const val REPEAT_GUARD_MS = 20_000L
     }
 }

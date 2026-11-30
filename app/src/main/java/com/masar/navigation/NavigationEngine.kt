@@ -122,6 +122,8 @@ class NavigationEngine(
     /** Position brute reçue (enregistrement du trajet, réglage) et fin du trajet. */
     private val onRawLocation: (Location) -> Unit = {},
     private val onTripEnded: () -> Unit = {},
+    /** Messages vocaux importants seulement : manœuvres proches, zones de danger, arrivée. */
+    private val importantOnly: () -> Boolean = { false },
 ) {
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow<NavigationState>(NavigationState.Idle)
@@ -264,7 +266,7 @@ class NavigationEngine(
             if (result is Outcome.Success) {
                 updateActive { it.copy(destination = place, stops = emptyList()) }
                 useRoute(result.value.first(), announceDeparture = false)
-                voice?.speak(phrases.rerouting())
+                speakRerouting()
             }
             updateActive { it.copy(isRerouting = false) }
         }
@@ -275,7 +277,7 @@ class NavigationEngine(
         if (_state.value !is NavigationState.Active) return
         rerouteJob?.cancel()
         useRoute(route, announceDeparture = false)
-        voice?.speak(phrases.rerouting())
+        speakRerouting()
     }
 
     /** Ajoute une étape (FEATURES O2) : le trajet passe par [stop] puis reprend vers la destination. */
@@ -296,7 +298,7 @@ class NavigationEngine(
             )
             if (result is Outcome.Success) {
                 useRoute(result.value.first(), announceDeparture = false)
-                voice?.speak(phrases.rerouting())
+                speakRerouting()
             } else {
                 updateActive { it.copy(stops = active.stops) }
             }
@@ -335,10 +337,13 @@ class NavigationEngine(
         tracker = RouteProgressTracker(route)
         noteAlerts = NoteAlerts(route.geometry)
         planner =
-            AnnouncementPlanner(route.maneuvers, phrases) { index ->
-                tracker?.route?.laneGuidance?.get(index)
-            }.also { p ->
-                if (announceDeparture) p.departure()?.let { voice?.speak(it) }
+            AnnouncementPlanner(
+                route.maneuvers,
+                phrases,
+                lanesFor = { index -> tracker?.route?.laneGuidance?.get(index) },
+                importantOnly = importantOnly,
+            ).also { p ->
+                if (announceDeparture && !importantOnly()) p.departure()?.let { voice?.speak(it) }
             }
         updateActive { it.copy(route = route, progress = null, speedLimitKmh = null) }
         if ((_state.value as? NavigationState.Active)?.options?.mode == TravelMode.WALK) return
@@ -428,6 +433,11 @@ class NavigationEngine(
         if (activeTracker.needsReroute && rerouteJob?.isActive != true && retryOk) reroute(active, fix)
     }
 
+    /** « Nouvel itinéraire » : pas en mode messages importants (le bandeau l'affiche). */
+    private fun speakRerouting() {
+        if (!importantOnly()) voice?.speak(phrases.rerouting())
+    }
+
     private fun rawFix(location: Location) = NavigationFix(
         position = GeoPoint(location.latitude, location.longitude),
         accuracyMeters = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE,
@@ -490,7 +500,13 @@ class NavigationEngine(
         val announcement = planner?.next(progress)
         val currentNotes = notes.notes.value
         val noteAhead = noteAlerts?.toAnnounce(currentNotes, progress.distanceAlongMeters, progress.speedKmh ?: 0)
-        voice.speakInOrder(announcement, incidentSpeech, noteAhead?.let { phrases.noteAhead(it.type) })
+        // Messages importants : ni trafic ni notes de route à la voix (ils restent affichés).
+        val quiet = importantOnly()
+        voice.speakInOrder(
+            announcement,
+            incidentSpeech.takeUnless { quiet },
+            noteAhead?.takeUnless { quiet }?.let { phrases.noteAhead(it.type) },
+        )
         when {
             incidentSpeech != null || noteAhead != null -> haptic(com.masar.HapticKind.ALERT)
             announcement != null -> maneuverAhead(progress)?.let { haptic(com.masar.Haptics.kindFor(it.type)) }
@@ -562,7 +578,7 @@ class NavigationEngine(
                 tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_DURATION_MS)
                 voice?.speak(phrases.dangerZone(zone.endMeters - alongMeters))
             }
-            currentZone != null -> voice?.speak(phrases.dangerZoneEnd())
+            currentZone != null && !importantOnly() -> voice?.speak(phrases.dangerZoneEnd())
         }
         currentZone = zone
     }
@@ -608,7 +624,7 @@ class NavigationEngine(
             )
             when (result) {
                 is Outcome.Success -> {
-                    voice?.speak(phrases.rerouting())
+                    speakRerouting()
                     useRoute(result.value.first(), announceDeparture = false)
                 }
                 // Échec (pas de réseau…) : on garde l'itinéraire et on réessaiera après quelques positions.

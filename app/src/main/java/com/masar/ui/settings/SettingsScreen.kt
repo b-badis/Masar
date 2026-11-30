@@ -233,6 +233,7 @@ fun SettingsScreen(
             title = stringResource(R.string.settings_group_guidance),
             icon = Icons.Rounded.Navigation,
             keywords = listOf(
+                stringResource(R.string.settings_voice_level),
                 stringResource(
                     R.string.settings_voice,
                 ),
@@ -296,6 +297,21 @@ fun SettingsScreen(
             }
 
             Section {
+                Label(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.settings_voice_level))
+                ChoiceRow(listOf(false, true), settings.voiceImportantOnly, label = { important ->
+                    stringResource(if (important) R.string.settings_voice_important else R.string.settings_voice_all)
+                }) { v -> onUpdate { it.copy(voiceImportantOnly = v) } }
+                Text(
+                    stringResource(
+                        if (settings.voiceImportantOnly) {
+                            R.string.settings_voice_important_hint
+                        } else {
+                            R.string.settings_voice_all_hint
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Label(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.settings_voice_rate))
                 ChoiceRow(VOICE_RATES, settings.voiceRate, label = { rate ->
                     stringResource(
