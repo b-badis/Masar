@@ -590,6 +590,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                         RoadNoteType.entries.firstOrNull { it.name == name }
                     },
                     onShareArrival = share,
+                    voiceImportantOnly = settings.voiceImportantOnly,
+                    onVoiceImportantOnly = { v -> viewModel.updateSettings { it.copy(voiceImportantOnly = v) } },
                     restStop = restStop,
                     onRestStop = viewModel::answerRestStop,
                     summary = tripSummary.takeIf { settings.shows(com.masar.data.prefs.OptionalFeature.TRIP_SUMMARY) },

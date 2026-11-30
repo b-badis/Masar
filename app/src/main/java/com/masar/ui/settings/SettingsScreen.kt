@@ -235,6 +235,7 @@ fun SettingsScreen(
             icon = Icons.Rounded.Navigation,
             keywords = listOf(
                 stringResource(R.string.settings_voice_level),
+                stringResource(R.string.settings_voice_important),
                 stringResource(
                     R.string.settings_voice,
                 ),
@@ -271,6 +272,25 @@ fun SettingsScreen(
                 SwitchRow(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.settings_voice), voiceEnabled) {
                     onToggleVoice()
                 }
+                if (voiceEnabled) {
+                    Label(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.settings_voice_level))
+                    ChoiceRow(listOf(false, true), settings.voiceImportantOnly, label = { important ->
+                        stringResource(
+                            if (important) R.string.settings_voice_important else R.string.settings_voice_all,
+                        )
+                    }) { v -> onUpdate { it.copy(voiceImportantOnly = v) } }
+                    Text(
+                        stringResource(
+                            if (settings.voiceImportantOnly) {
+                                R.string.settings_voice_important_hint
+                            } else {
+                                R.string.settings_voice_all_hint
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Label(Icons.Rounded.Speed, stringResource(R.string.settings_speed_tolerance))
                 ChoiceRow(listOf(0, 5, 10), settings.speedToleranceKmh, label = { "+$it km/h" }) { v ->
                     onUpdate { it.copy(speedToleranceKmh = v) }
@@ -298,21 +318,6 @@ fun SettingsScreen(
             }
 
             Section {
-                Label(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.settings_voice_level))
-                ChoiceRow(listOf(false, true), settings.voiceImportantOnly, label = { important ->
-                    stringResource(if (important) R.string.settings_voice_important else R.string.settings_voice_all)
-                }) { v -> onUpdate { it.copy(voiceImportantOnly = v) } }
-                Text(
-                    stringResource(
-                        if (settings.voiceImportantOnly) {
-                            R.string.settings_voice_important_hint
-                        } else {
-                            R.string.settings_voice_all_hint
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Label(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.settings_voice_rate))
                 ChoiceRow(VOICE_RATES, settings.voiceRate, label = { rate ->
                     stringResource(

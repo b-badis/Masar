@@ -2,6 +2,7 @@ package com.masar.ui.navigation
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -254,6 +256,9 @@ data class NavigationActions(
     /** Astuce « touchez la flèche pour réentendre » pas encore vue. */
     val showRepeatTip: Boolean = false,
     val onRepeatTipSeen: () -> Unit = {},
+    /** Voix : messages importants seulement, et changement depuis le menu « … ». */
+    val voiceImportantOnly: Boolean = false,
+    val onVoiceImportantOnly: (Boolean) -> Unit = {},
     /** Pause conseillée (2 h de route) et réponse. */
     val restStop: com.masar.ui.app.RestSuggestion? = null,
     val onRestStop: (Boolean) -> Unit = {},
@@ -474,6 +479,10 @@ private fun ActiveGuidance(
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
             Sheet.MORE -> MoreSheet(
+                voice = VoiceChoice(state.isMuted, actions.voiceImportantOnly) { muted, important ->
+                    if (muted != state.isMuted) actions.onToggleVoice()
+                    if (important != actions.voiceImportantOnly) actions.onVoiceImportantOnly(important)
+                },
                 prayerDuringTrip = prayerDuringTrip,
                 onOtherRoutes = {
                     sheet = Sheet.NONE
@@ -730,6 +739,7 @@ private fun ReportSheet(onSelect: (RoadNoteType) -> Unit, onDismiss: () -> Unit,
 
 @Composable
 private fun MoreSheet(
+    voice: VoiceChoice,
     prayerDuringTrip: NextPrayer?,
     onOtherRoutes: () -> Unit,
     onChangeDestination: () -> Unit,
@@ -741,6 +751,7 @@ private fun MoreSheet(
     modifier: Modifier = Modifier,
 ) {
     com.masar.ui.components.DismissibleSheet(onDismiss = onDismiss, modifier = modifier) {
+        VoiceLevelRow(voice)
         SheetAction(
             Icons.AutoMirrored.Rounded.AltRoute,
             stringResource(R.string.navigation_other_routes),
@@ -762,6 +773,38 @@ private fun MoreSheet(
         SheetAction(Icons.Rounded.Share, stringResource(R.string.navigation_share_arrival), onShare)
         TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
             Text(stringResource(R.string.cancel))
+        }
+    }
+}
+
+/** Réglage de la voix pendant le trajet : muette, messages importants ou tous. */
+internal data class VoiceChoice(
+    val muted: Boolean,
+    val importantOnly: Boolean,
+    val onChange: (muted: Boolean, importantOnly: Boolean) -> Unit,
+)
+
+@Composable
+private fun VoiceLevelRow(voice: VoiceChoice) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.settings_voice_level), style = MaterialTheme.typography.labelLarge)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            listOf(
+                Triple(R.string.settings_voice_all, false, false),
+                Triple(R.string.settings_voice_important, false, true),
+                Triple(R.string.navigation_voice_off, true, voice.importantOnly),
+            ).forEach { (label, muted, important) ->
+                val selected = if (muted) voice.muted else !voice.muted && voice.importantOnly == important
+                androidx.compose.material3.FilterChip(
+                    selected = selected,
+                    onClick = { voice.onChange(muted, important) },
+                    label = { Text(stringResource(label)) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
+            }
         }
     }
 }
