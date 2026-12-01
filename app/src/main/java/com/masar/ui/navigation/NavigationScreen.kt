@@ -113,16 +113,10 @@ fun NavigationScreen(
                 actions,
                 onEnableBluetooth,
                 prayerStop,
+                arrivalParking.takeIf { routeChoices == null },
             )
             is NavigationState.Arrived -> ArrivalCard(state, actions, Modifier.align(Alignment.BottomCenter))
             NavigationState.Idle -> Unit
-        }
-        if (state is NavigationState.Active && arrivalParking != null && routeChoices == null) {
-            ArrivalParkingCard(
-                arrivalParking,
-                actions.onArrivalParking,
-                Modifier.align(Alignment.TopCenter).padding(top = ARRIVAL_CARD_TOP).padding(horizontal = 12.dp),
-            )
         }
         if (state is NavigationState.Active && routeChoices != null) {
             RouteChoicesSheet(state, routeChoices, actions.onChooseRoute, Modifier.align(Alignment.BottomCenter))
@@ -286,6 +280,7 @@ private fun ActiveGuidance(
     actions: NavigationActions,
     onEnableBluetooth: (() -> Unit)?,
     prayerStop: com.masar.ui.app.PrayerStopSuggestion?,
+    arrivalParking: com.masar.data.places.RankedPoi?,
 ) {
     val context = LocalContext.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
@@ -491,13 +486,17 @@ private fun ActiveGuidance(
                     )
                 }
             }
-            state.notePrompt?.let {
-                NotePromptCard(it.type, actions.onNoteAnswer, Modifier.padding(horizontal = 12.dp))
-            }
             state.lastReported?.let { UndoBanner(it.type, actions.onUndoReport, Modifier.padding(horizontal = 12.dp)) }
             onEnableBluetooth?.let { BluetoothBanner(it, Modifier.padding(horizontal = 12.dp)) }
-            prayerStop?.let { PrayerStopCard(it, actions.onPrayerStop, Modifier.padding(horizontal = 12.dp)) }
-            actions.restStop?.let { RestStopCard(it, actions.onRestStop, Modifier.padding(horizontal = 12.dp)) }
+            // Une seule proposition à la fois, la plus utile maintenant : jamais de cartes empilées sur la carte.
+            val cardModifier = Modifier.padding(horizontal = 12.dp)
+            val note = state.notePrompt
+            when {
+                note != null -> NotePromptCard(note.type, actions.onNoteAnswer, cardModifier)
+                arrivalParking != null -> ArrivalParkingCard(arrivalParking, actions.onArrivalParking, cardModifier)
+                actions.restStop != null -> RestStopCard(actions.restStop, actions.onRestStop, cardModifier)
+                prayerStop != null -> PrayerStopCard(prayerStop, actions.onPrayerStop, cardModifier)
+            }
             // Portrait : vitesse et boutons au-dessus de la barre ; paysage : sur le bord droit de la carte.
             if (!landscape) {
                 Row(
@@ -1155,7 +1154,6 @@ private fun ArrivalParkingCard(
 
 private val TICKET_DURATIONS = listOf(60, 120, 180)
 private const val MINUTES_PER_HOUR_INT = 60
-private val ARRIVAL_CARD_TOP = 190.dp
 
 private const val REPORT_COLUMNS = 3
 private const val VOICE_HINT_MS = 2_000L

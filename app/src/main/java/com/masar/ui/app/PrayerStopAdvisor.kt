@@ -31,6 +31,8 @@ class PrayerStopAdvisor(private val places: PlacesRepository) {
         val prayer = next?.takeIf { isDue(it, now) } ?: return null
         handled = prayer.time
         val along = active.progress?.distanceAlongMeters ?: return null
+        // Arrivée toute proche : pas de détour, on priera une fois arrivé.
+        if (active.progress.remainingSeconds < MIN_TRIP_LEFT_S) return null
         return findMosque(active, along, prayer)?.let { PrayerStopSuggestion(prayer, it) }
     }
 
@@ -41,7 +43,7 @@ class PrayerStopAdvisor(private val places: PlacesRepository) {
 
     private suspend fun findMosque(active: NavigationState.Active, along: Double, prayer: NextPrayer): RankedPoi? {
         val geometry = active.route.geometry
-        val line = geometry.sample(along, along + LOOKAHEAD_M, STEP_M)
+        val line = geometry.sample(along, (along + LOOKAHEAD_M).coerceAtMost(geometry.lengthMeters), STEP_M)
         val found = (places.alongLine(PoiCategory.MOSQUE, line, RADIUS_M) as? Outcome.Success)?.value ?: return null
         val localNow = LocalDateTime.now()
         val ranked = PlaceRanking.alongRoute(found, geometry, along, localNow)
@@ -56,5 +58,6 @@ class PrayerStopAdvisor(private val places: PlacesRepository) {
         const val STEP_M = 1_500.0
         const val RADIUS_M = 1_500
         const val MAX_DETOUR_S = 360.0
+        const val MIN_TRIP_LEFT_S = 600.0
     }
 }

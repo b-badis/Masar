@@ -88,7 +88,7 @@ class BatchEfgTest {
         assertEquals(1_000, pacer.intervalFor(12f, 0))
         assertEquals(1_000, pacer.intervalFor(0.2f, 1_000))
         assertEquals(1_000, pacer.intervalFor(0.1f, 15_000))
-        assertEquals(4_000, pacer.intervalFor(0.0f, 21_500))
+        assertEquals(2_000, pacer.intervalFor(0.0f, 21_500))
         assertEquals(1_000, pacer.intervalFor(5f, 23_000))
         assertEquals(1_000, pacer.intervalFor(null, 60_000))
     }

@@ -964,6 +964,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             while (true) {
                 (engine.state.value as? NavigationState.Active)?.let {
+                    // Arrivée dans moins de 10 min : une proposition de détour pour la prière n'a plus de sens.
+                    if ((it.progress?.remainingSeconds ?: Double.MAX_VALUE) < PRAYER_MIN_TRIP_LEFT_S) {
+                        _prayerStop.value = null
+                    }
                     checkArrivalParking(it)
                     if (settings.value.shows(OptionalFeature.REST_REMINDER)) companion.checkRest(it)
                 }
@@ -1823,6 +1827,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val MAP_UPDATE_DELAY_MS = 20_000L
+        const val PRAYER_MIN_TRIP_LEFT_S = 600.0
         const val ETA_REFRESH_MS = 600_000L
         const val RESUME_LOCATION_TIMEOUT_MS = 20_000L
         const val RESUME_MIN_DISTANCE_M = 200.0

@@ -151,7 +151,7 @@ class GpsPacer(private val movingIntervalMs: Long) {
     private companion object {
         const val STOPPED_MPS = 0.8f
         const val STOPPED_DELAY_MS = 20_000L
-        const val STOPPED_INTERVAL_MS = 4_000L
+        const val STOPPED_INTERVAL_MS = 2_000L
         const val SAVER_INTERVAL_MS = 2_000L
         const val BURST_INTERVAL_MS = 200L
     }

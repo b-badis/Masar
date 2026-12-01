@@ -41,22 +41,23 @@ class FeaturesBatchTest {
         Route(RouteGeometry(points), emptyList(), 6_000.0, 600.0, false, false, false, Polyline.encode(points))
     private val destination = Place.of("Bureau", "", points.last(), PlaceKind.ADDRESS)
 
-    private fun active(along: Double, routeOverride: Route = route) = NavigationState.Active(
-        destination = destination,
-        route = routeOverride,
-        progress = RouteProgress(
-            GeoPoint(
-                48.85,
-                2.30,
+    private fun active(along: Double, routeOverride: Route = route, secondsLeft: Double = 900.0) =
+        NavigationState.Active(
+            destination = destination,
+            route = routeOverride,
+            progress = RouteProgress(
+                GeoPoint(
+                    48.85,
+                    2.30,
+                ),
+                90f, 0, 0, 100.0, 6_000.0 - along, secondsLeft, 50, false, false, along,
             ),
-            90f, 0, 0, 100.0, 6_000.0 - along, 500.0, 50, false, false, along,
-        ),
-        speedLimitKmh = null,
-        isOverSpeed = false,
-        isRerouting = false,
-        isMuted = false,
-        options = RouteOptions(),
-    )
+            speedLimitKmh = null,
+            isOverSpeed = false,
+            isRerouting = false,
+            isMuted = false,
+            options = RouteOptions(),
+        )
 
     @Test
     fun `trip meter counts driven distance across reroutes`() {
@@ -127,5 +128,8 @@ class FeaturesBatchTest {
         assertEquals("Mosquée Al-Fath", suggestion!!.mosque.poi.name)
         assertNull(advisor.check(active(600.0), asr, now)) // une seule fois par prière
         assertNull(advisor.check(active(600.0), NextPrayer(Prayer.MAGHRIB, now.plusHours(2)), now)) // trop tôt
+        // Arrivée dans 5 min : pas de détour proposé.
+        advisor.reset()
+        assertNull(advisor.check(active(500.0, secondsLeft = 300.0), asr, now))
     }
 }
