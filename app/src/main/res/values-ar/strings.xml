@@ -630,4 +630,8 @@
     <string name="tip_map_long_press">نصيحة: اضغط مطولاً على الخريطة للذهاب إلى المكان أو إضافته كمحطة أو حفظه أو تسجيل مكان ركن سيارتك.</string>
     <string name="settings_tomtom_routing">مسارات وحدود سرعة TomTom</string>
     <string name="settings_tomtom_routing_hint">خرائط TomTom محدثة باستمرار: طرق حديثة وحدود سرعة أكمل ووقت وصول مع حركة المرور المباشرة. بدون شبكة أو عند حدوث مشكلة، يعود مسار إلى OpenStreetMap.</string>
+    <string name="prayer_stop_title_arrival">%1$s على %2$s · الوصول على %3$s</string>
+    <string name="prayer_stop_near_arrival">%1$s، على بعد %2$s من الوجهة</string>
+    <string name="prayer_stop_first">أولاً</string>
+    <string name="prayer_stop_after">بعد الوصول</string>
 </resources>

@@ -32,6 +32,7 @@ import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FeaturesBatchTest {
@@ -41,7 +42,7 @@ class FeaturesBatchTest {
         Route(RouteGeometry(points), emptyList(), 6_000.0, 600.0, false, false, false, Polyline.encode(points))
     private val destination = Place.of("Bureau", "", points.last(), PlaceKind.ADDRESS)
 
-    private fun active(along: Double, routeOverride: Route = route, secondsLeft: Double = 900.0) =
+    private fun active(along: Double, routeOverride: Route = route, secondsLeft: Double = 3_600.0) =
         NavigationState.Active(
             destination = destination,
             route = routeOverride,
@@ -128,8 +129,24 @@ class FeaturesBatchTest {
         assertEquals("Mosquée Al-Fath", suggestion!!.mosque.poi.name)
         assertNull(advisor.check(active(600.0), asr, now)) // une seule fois par prière
         assertNull(advisor.check(active(600.0), NextPrayer(Prayer.MAGHRIB, now.plusHours(2)), now)) // trop tôt
-        // Arrivée dans 5 min : pas de détour proposé.
-        advisor.reset()
-        assertNull(advisor.check(active(500.0, secondsLeft = 300.0), asr, now))
+    }
+
+    @Test
+    fun `arriving before the prayer proposes the mosque near the destination, before or after`() = runBlocking {
+        val pack = OfflinePack.parse(
+            """{"region":"t","bbox":[48.8,2.2,48.9,2.5],"pois":[["MOSQUE",48.851,2.381,"Mosquée du Bureau",{}]]}""",
+        )
+        val advisor = PrayerStopAdvisor(PlacesRepository(OkHttpClient(), emptyList(), offlinePack = { pack }))
+        val now = ZonedDateTime.now()
+        // Arrivée dans 5 min, Asr dans 20 min : pas de détour, mais la mosquée près de l'arrivée.
+        val suggestion = advisor.check(
+            active(500.0, secondsLeft = 300.0),
+            NextPrayer(Prayer.ASR, now.plusMinutes(20)),
+            now,
+        )
+        assertNotNull(suggestion)
+        assertEquals(true, suggestion!!.afterArrival)
+        assertEquals("Mosquée du Bureau", suggestion.mosque.poi.name)
+        assertTrue(suggestion.mosque.distanceMeters < 200)
     }
 }

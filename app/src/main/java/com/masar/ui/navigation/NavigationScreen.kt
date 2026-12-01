@@ -218,6 +218,7 @@ private fun RouteChoicesSheet(
 
 private const val SECONDS_PER_MINUTE = 60.0
 private const val CLOCK_TICK_MS = 15_000L
+private const val CALM_MANEUVER_METERS = 300.0
 
 /** Actions de l'écran de guidage, regroupées pour garder des signatures lisibles. */
 data class NavigationActions(
@@ -242,7 +243,7 @@ data class NavigationActions(
     val onArrivalParking: (Boolean) -> Unit = {},
     val onCarPhoto: () -> Unit = {},
     val onTicketReminder: (Int) -> Unit = {},
-    val onPrayerStop: (Boolean) -> Unit = {},
+    val onPrayerStop: (com.masar.ui.app.PrayerAnswer) -> Unit = {},
     /** Garé au parking proposé : la destination d'origine, à rejoindre à pied. */
     val walkTo: com.masar.data.search.Place? = null,
     val onWalkTo: () -> Unit = {},
@@ -495,7 +496,9 @@ private fun ActiveGuidance(
                 note != null -> NotePromptCard(note.type, actions.onNoteAnswer, cardModifier)
                 arrivalParking != null -> ArrivalParkingCard(arrivalParking, actions.onArrivalParking, cardModifier)
                 actions.restStop != null -> RestStopCard(actions.restStop, actions.onRestStop, cardModifier)
-                prayerStop != null -> PrayerStopCard(prayerStop, actions.onPrayerStop, cardModifier)
+                // La prière n'est pas urgente : elle attend d'être loin d'une manœuvre pour s'afficher.
+                prayerStop != null && (progress?.distanceToNextManeuverMeters ?: 0.0) > CALM_MANEUVER_METERS ->
+                    PrayerStopCard(prayerStop, actions.onPrayerStop, cardModifier)
             }
             // Portrait : vitesse et boutons au-dessus de la barre ; paysage : sur le bord droit de la carte.
             if (!landscape) {
@@ -970,13 +973,34 @@ private fun UndoBanner(type: RoadNoteType, onUndo: () -> Unit, modifier: Modifie
 @Composable
 private fun PrayerStopCard(
     suggestion: com.masar.ui.app.PrayerStopSuggestion,
-    onAnswer: (Boolean) -> Unit,
+    onAnswer: (com.masar.ui.app.PrayerAnswer) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val time = suggestion.prayer.time.toLocalTime()
-        .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
+    val format = java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+    val time = suggestion.prayer.time.toLocalTime().format(format)
+    val prayerName = stringResource(suggestion.prayer.prayer.label())
     val mosque = suggestion.mosque
+    val mosqueName = mosque.poi.name ?: stringResource(R.string.prayer_stop_mosque)
+    val arrival = suggestion.arrival
+    val title = if (suggestion.afterArrival && arrival != null) {
+        stringResource(R.string.prayer_stop_title_arrival, prayerName, time, arrival.toLocalTime().format(format))
+    } else {
+        stringResource(R.string.prayer_stop_title, prayerName, time)
+    }
+    val detail = if (suggestion.afterArrival) {
+        stringResource(
+            R.string.prayer_stop_near_arrival,
+            mosqueName,
+            Formatters.distance(context, mosque.distanceMeters),
+        )
+    } else {
+        stringResource(
+            R.string.prayer_stop_detail,
+            mosqueName,
+            Formatters.duration(context, mosque.detourSeconds ?: 0.0),
+        )
+    }
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(20.dp),
@@ -987,30 +1011,34 @@ private fun PrayerStopCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Rounded.Mosque, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Column(modifier = Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        stringResource(
-                            R.string.prayer_stop_title,
-                            stringResource(suggestion.prayer.prayer.label()),
-                            time,
-                        ),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        stringResource(
-                            R.string.prayer_stop_detail,
-                            mosque.poi.name ?: stringResource(R.string.prayer_stop_mosque),
-                            Formatters.duration(context, mosque.detourSeconds ?: 0.0),
-                        ),
+                        detail,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.End)) {
-                TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.prayer_stop_no)) }
-                androidx.compose.material3.Button(onClick = {
-                    onAnswer(true)
-                }) { Text(stringResource(R.string.prayer_stop_go)) }
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                TextButton(onClick = { onAnswer(com.masar.ui.app.PrayerAnswer.NO) }) {
+                    Text(stringResource(R.string.prayer_stop_no))
+                }
+                if (suggestion.afterArrival) {
+                    androidx.compose.material3.OutlinedButton(onClick = {
+                        onAnswer(com.masar.ui.app.PrayerAnswer.FIRST)
+                    }) { Text(stringResource(R.string.prayer_stop_first)) }
+                    androidx.compose.material3.Button(onClick = {
+                        onAnswer(com.masar.ui.app.PrayerAnswer.AFTER_ARRIVAL)
+                    }) { Text(stringResource(R.string.prayer_stop_after)) }
+                } else {
+                    androidx.compose.material3.Button(onClick = {
+                        onAnswer(com.masar.ui.app.PrayerAnswer.FIRST)
+                    }) { Text(stringResource(R.string.prayer_stop_go)) }
+                }
             }
         }
     }

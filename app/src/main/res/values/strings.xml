@@ -610,4 +610,8 @@
     <string name="tip_map_long_press">Astuce : appui long sur la carte pour y aller, l\'ajouter en étape, l\'enregistrer ou noter où vous êtes garé.</string>
     <string name="settings_tomtom_routing">Itinéraires et limitations TomTom</string>
     <string name="settings_tomtom_routing_hint">Cartes TomTom mises à jour en continu : routes récentes, limitations de vitesse plus complètes et heure d\'arrivée avec le trafic en direct. Sans réseau ou en cas de souci, Masar repasse sur OpenStreetMap.</string>
+    <string name="prayer_stop_title_arrival">%1$s à %2$s · arrivée à %3$s</string>
+    <string name="prayer_stop_near_arrival">%1$s, à %2$s de l\'arrivée</string>
+    <string name="prayer_stop_first">D\'abord</string>
+    <string name="prayer_stop_after">Après l\'arrivée</string>
 </resources>

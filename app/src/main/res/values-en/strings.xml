@@ -594,4 +594,8 @@
     <string name="tip_map_long_press">Tip: long-press the map to go there, add it as a stop, save it or mark where you parked.</string>
     <string name="settings_tomtom_routing">TomTom routes and speed limits</string>
     <string name="settings_tomtom_routing_hint">Continuously updated TomTom maps: recent roads, more complete speed limits and an arrival time with live traffic. Offline or if something goes wrong, Masar falls back to OpenStreetMap.</string>
+    <string name="prayer_stop_title_arrival">%1$s at %2$s · arriving at %3$s</string>
+    <string name="prayer_stop_near_arrival">%1$s, %2$s from your destination</string>
+    <string name="prayer_stop_first">First</string>
+    <string name="prayer_stop_after">After arriving</string>
 </resources>

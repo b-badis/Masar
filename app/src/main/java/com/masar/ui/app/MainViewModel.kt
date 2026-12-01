@@ -964,10 +964,6 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             while (true) {
                 (engine.state.value as? NavigationState.Active)?.let {
-                    // Arrivée dans moins de 10 min : une proposition de détour pour la prière n'a plus de sens.
-                    if ((it.progress?.remainingSeconds ?: Double.MAX_VALUE) < PRAYER_MIN_TRIP_LEFT_S) {
-                        _prayerStop.value = null
-                    }
                     checkArrivalParking(it)
                     if (settings.value.shows(OptionalFeature.REST_REMINDER)) companion.checkRest(it)
                 }
@@ -1120,12 +1116,22 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** « Y aller » : la mosquée devient une étape ; « Non merci » : plus de proposition pour cette prière. */
-    fun answerPrayerStop(accept: Boolean) {
+    fun answerPrayerStop(answer: PrayerAnswer) {
         val suggestion = _prayerStop.value ?: return
         _prayerStop.value = null
-        if (accept) {
-            val poi = suggestion.mosque.poi
-            engine.addStop(Place.of(poi.name ?: poi.brand.orEmpty(), "", poi.location, PlaceKind.POI))
+        val poi = suggestion.mosque.poi
+        val mosque = Place.of(
+            poi.name ?: container.appContext.getString(R.string.prayer_stop_mosque),
+            "",
+            poi.location,
+            PlaceKind.POI,
+        )
+        when (answer) {
+            PrayerAnswer.NO -> Unit
+            // D'abord la mosquée : étape avant la destination.
+            PrayerAnswer.FIRST -> engine.addStop(mosque)
+            // Après l'arrivée : la destination devient une étape, le guidage continue vers la mosquée.
+            PrayerAnswer.AFTER_ARRIVAL -> engine.continueAfterArrival(mosque)
         }
     }
 
@@ -1827,7 +1833,6 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val MAP_UPDATE_DELAY_MS = 20_000L
-        const val PRAYER_MIN_TRIP_LEFT_S = 600.0
         const val ETA_REFRESH_MS = 600_000L
         const val RESUME_LOCATION_TIMEOUT_MS = 20_000L
         const val RESUME_MIN_DISTANCE_M = 200.0

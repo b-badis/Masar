@@ -323,6 +323,35 @@ class NavigationEngine(
         }
     }
 
+    /**
+     * Prolonge le trajet : la destination actuelle devient la dernière étape et [next] la nouvelle destination
+     * (« la mosquée après mon rendez-vous »). Le guidage continue tout seul après l'étape.
+     */
+    fun continueAfterArrival(next: Place) {
+        val active = _state.value as? NavigationState.Active ?: return
+        if (active.stops.size >= MAX_STOPS) return
+        val from = active.progress?.position ?: return
+        val stops = active.stops + active.destination
+        updateActive { it.copy(isRerouting = true) }
+        rerouteJob?.cancel()
+        rerouteJob = scope?.launch {
+            val result = routing.routes(
+                from = from,
+                to = next.location,
+                options = active.options,
+                headingDegrees = active.progress.bearingDegrees?.toDouble(),
+                alternatives = 0,
+                via = stops.map { it.location },
+            )
+            if (result is Outcome.Success) {
+                updateActive { it.copy(destination = next, stops = stops) }
+                useRoute(result.value.first(), announceDeparture = false)
+                speakRerouting()
+            }
+            updateActive { it.copy(isRerouting = false) }
+        }
+    }
+
     /** Note de route à la position actuelle (FEATURES F1) : un tap, enregistrée immédiatement. */
     fun report(type: RoadNoteType) {
         val active = _state.value as? NavigationState.Active ?: return
