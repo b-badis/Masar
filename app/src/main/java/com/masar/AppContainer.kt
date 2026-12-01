@@ -68,9 +68,17 @@ class AppContainer(context: Context) {
         ),
     )
 
-    val routing: RoutingRepository = ValhallaRoutingRepository(
-        client = httpClient,
-        language = { InstructionLanguage.valhallaCode() },
+    val reverseGeocoder by lazy { com.masar.data.search.ReverseGeocoder(httpClient, language = { photonLanguage() }) }
+
+    /** TomTom quand une clé est enregistrée et l'option active ; Valhalla (OpenStreetMap) sinon ou en secours. */
+    val routing: RoutingRepository = com.masar.data.routing.HybridRoutingRepository(
+        valhalla = ValhallaRoutingRepository(client = httpClient, language = { InstructionLanguage.valhallaCode() }),
+        tomTom = com.masar.data.routing.TomTomRouting(
+            client = httpClient,
+            key = { preferences.settings.value.tomTomKey },
+            language = { InstructionLanguage.valhallaCode() },
+        ),
+        tomTomEnabled = { preferences.settings.value.let { it.trafficEnabled && it.tomTomRouting } },
     )
 
     val fuelPrices by lazy { FuelPriceRepository(httpClient) }

@@ -83,6 +83,13 @@ sealed interface NavigationState {
         val probableLimitKmh: Int? = null,
         /** Signal GPS faible (précision au-delà de 30 m) : la flèche peut hésiter, on le dit. */
         val weakGps: Boolean = false,
+        /**
+         * Trafic en direct (TomTom) : temps réel / temps prévu pour le reste du trajet, mis à jour toutes les
+         * 3 minutes. Null : pas de donnée en direct.
+         */
+        val liveTrafficRatio: Double? = null,
+        /** Retard constaté sur la route (ralentissement, bouchon) quand le trafic en direct est inconnu. */
+        val paceDelaySeconds: Int = 0,
     ) : NavigationState {
         /** Prochaine étape. */
         val stop: Place? get() = stops.firstOrNull()
@@ -154,6 +161,7 @@ class NavigationEngine(
     private var lastLimitChangeMs = 0L
     private val incidentAlerts = IncidentAlerts()
     private val positionFilter = PositionFilter()
+    private val etaPace = EtaPace()
     private var lastRerouteFailureMs = 0L
     private var trafficJob: Job? = null
     private val phrases = InstructionLanguage.phrases()
@@ -354,7 +362,17 @@ class NavigationEngine(
             ).also { p ->
                 if (announceDeparture && !importantOnly()) pendingDeparture = p.departure()
             }
-        updateActive { it.copy(route = route, progress = null, speedLimitKmh = null) }
+        etaPace.reset()
+        updateActive {
+            it.copy(
+                route = route,
+                progress = null,
+                speedLimitKmh = null,
+                // Itinéraire TomTom : ses durées comptent déjà le trafic du moment.
+                liveTrafficRatio = if (route.fromTomTom) 1.0 else null,
+                paceDelaySeconds = 0,
+            )
+        }
         if ((_state.value as? NavigationState.Active)?.options?.mode == TravelMode.WALK) return
         dangerZones = emptyList()
         currentZone = null
@@ -391,6 +409,7 @@ class NavigationEngine(
         trafficJob?.cancel()
         incidentAlerts.clear()
         trafficJob = scope?.launch {
+            var first = true
             while (true) {
                 val geometry = route.geometry
                 val along = (_state.value as? NavigationState.Active)?.progress?.distanceAlongMeters ?: 0.0
@@ -399,9 +418,22 @@ class NavigationEngine(
                 if (tracker?.route?.geometry !== geometry) break
                 incidentAlerts.update(report.incidents)
                 updateActive { it.copy(trafficSource = report.source, incidents = report.incidents) }
+                // Itinéraire TomTom tout juste calculé : son temps compte déjà le trafic, pas besoin de redemander.
+                if (!(first && route.fromTomTom)) refreshLiveEta(route)
+                first = false
                 delay(TRAFFIC_REFRESH_MS)
             }
         }
+    }
+
+    /** Heure d'arrivée avec le trafic en direct (TomTom) : temps actuel du reste du trajet. */
+    private suspend fun refreshLiveEta(route: Route) {
+        val progress = (_state.value as? NavigationState.Active)?.progress
+        val live = routing.liveDurationSeconds(route, progress?.shapeIndex ?: 0) ?: return
+        if (tracker?.route?.geometry !== route.geometry) return
+        val base = progress?.remainingSeconds ?: route.durationSeconds
+        if (base < 1.0) return
+        updateActive { it.copy(liveTrafficRatio = (live / base).coerceIn(MIN_LIVE_RATIO, MAX_LIVE_RATIO)) }
     }
 
     /** Zones de danger (FEATURES G1) : radars OSM le long du trajet, transformés en zones légales. */
@@ -520,6 +552,7 @@ class NavigationEngine(
                 nextIncident = nextIncident,
                 nextIncidentMeters = nextIncident?.let { n -> (n.alongMeters - along).coerceAtLeast(0.0) },
                 trafficDelaySeconds = incidentAlerts.delayAheadSeconds(along),
+                paceDelaySeconds = etaPace.update(now, progress.remainingSeconds),
             )
         }
         if (passed != null) {
@@ -744,6 +777,8 @@ class NavigationEngine(
         private const val MAX_TRAFFIC_SAMPLES = 300
         private const val TRAFFIC_SAMPLE_STEP_M = 1_000.0
         private const val TRAFFIC_REFRESH_MS = 180_000L
+        private const val MIN_LIVE_RATIO = 0.6
+        private const val MAX_LIVE_RATIO = 4.0
         private const val MAX_ALTERNATIVES = 2
     }
 }

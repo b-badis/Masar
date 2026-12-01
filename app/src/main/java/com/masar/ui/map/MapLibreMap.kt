@@ -119,6 +119,10 @@ fun MasarMap(
     stopLetterOffset: Int = 0,
     /** Toucher la carte ailleurs que sur un itinéraire (ferme ou replie le panneau ouvert). */
     onMapClick: (() -> Unit)? = null,
+    /** Appui long sur la carte : choisir ce point (aller, étape, enregistrer, garé ici). */
+    onMapLongClick: ((GeoPoint) -> Unit)? = null,
+    /** Point choisi d'un appui long, marqué d'une épingle. */
+    pickedPoint: GeoPoint? = null,
 ) {
     if (com.masar.NativeMap.unavailable) {
         // Tests sur la JVM (Robolectric) : pas de code natif, la carte est une zone vide.
@@ -133,6 +137,7 @@ fun MasarMap(
     val currentOnUserMovedMap by rememberUpdatedState(onUserMovedMap)
     val currentOnRouteClick by rememberUpdatedState(onRouteClick)
     val currentOnMapClick by rememberUpdatedState(onMapClick)
+    val currentOnMapLongClick by rememberUpdatedState(onMapLongClick)
 
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -178,6 +183,14 @@ fun MasarMap(
                         }
                         index != null
                     }
+                    map.addOnMapLongClickListener { latLng ->
+                        val handler = currentOnMapLongClick ?: return@addOnMapLongClickListener false
+                        val point = runCatching { GeoPoint(latLng.latitude, latLng.longitude) }.getOrNull()
+                            ?: return@addOnMapLongClickListener false
+                        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                        handler(point)
+                        true
+                    }
                     holder.loadedStyle = styleKey
                     loadStyle(map, styleKey, resources.displayMetrics.density, holder)
                 }
@@ -214,6 +227,7 @@ fun MasarMap(
     LaunchedEffect(holder.ready, poiLayer, poiLabel) {
         holder.style?.let { updatePoiIcons(it, poiLayer, currentPoiLabel) }
     }
+    LaunchedEffect(holder.ready, pickedPoint) { holder.style?.let { updatePicked(it, pickedPoint) } }
     LaunchedEffect(holder.ready, maneuverArrow) { holder.style?.let { updateManeuverArrow(it, maneuverArrow) } }
     LaunchedEffect(holder.ready, incidents) { holder.style?.let { updateTraffic(it, incidents) } }
     LaunchedEffect(holder.ready, parkingZones) { holder.style?.let { updateZones(it, parkingZones) } }
@@ -362,6 +376,7 @@ private const val STOPS_SOURCE = "masar-stops"
 private const val PROPERTY_LEG = "leg"
 private const val PROPERTY_NEXT = "next"
 private const val DESTINATION_SOURCE = "masar-destination"
+private const val PICKED_SOURCE = "masar-picked"
 private const val USER_SOURCE = "masar-user"
 private const val PROPERTY_SELECTED = "selected"
 private const val PROPERTY_INDEX = "index"
@@ -447,6 +462,23 @@ private fun addLayers(style: Style, density: Float) {
         CircleLayer("masar-destination", DESTINATION_SOURCE).withProperties(
             PropertyFactory.circleRadius(9f),
             PropertyFactory.circleColor("#122140"),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(3f),
+        ),
+    )
+    // Point choisi d'un appui long : épingle orange, bien distincte de la destination.
+    style.addSource(GeoJsonSource(PICKED_SOURCE))
+    style.addLayer(
+        CircleLayer("masar-picked-halo", PICKED_SOURCE).withProperties(
+            PropertyFactory.circleRadius(22f),
+            PropertyFactory.circleColor("#B9502B"),
+            PropertyFactory.circleOpacity(0.2f),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("masar-picked", PICKED_SOURCE).withProperties(
+            PropertyFactory.circleRadius(10f),
+            PropertyFactory.circleColor("#B9502B"),
             PropertyFactory.circleStrokeColor("#FFFFFF"),
             PropertyFactory.circleStrokeWidth(3f),
         ),
@@ -671,6 +703,11 @@ private fun updateRoutes(style: Style, data: RoutesData) {
     )
     style.getSourceAs<GeoJsonSource>(DESTINATION_SOURCE)
         ?.setGeoJson(FeatureCollection.fromFeatures(destinationFeatures))
+}
+
+private fun updatePicked(style: Style, point: GeoPoint?) {
+    val features = listOfNotNull(point?.let { Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)) })
+    style.getSourceAs<GeoJsonSource>(PICKED_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
 internal fun updateUserLocation(style: Style, location: Location?, navigationMode: Boolean) {

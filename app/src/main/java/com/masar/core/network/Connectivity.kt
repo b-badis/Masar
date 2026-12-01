@@ -37,3 +37,12 @@ fun onlineFlow(context: Context): Flow<Boolean> = callbackFlow {
     val registered = runCatching { manager.registerDefaultNetworkCallback(callback) }.isSuccess
     awaitClose { if (registered) runCatching { manager.unregisterNetworkCallback(callback) } }
 }.distinctUntilChanged()
+
+/** Connexion non facturée au volume (Wi-Fi en général) : pour les gros téléchargements automatiques. */
+fun isUnmetered(context: Context): Boolean {
+    val manager = ContextCompat.getSystemService(context.applicationContext, ConnectivityManager::class.java)
+        ?: return false
+    val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+}

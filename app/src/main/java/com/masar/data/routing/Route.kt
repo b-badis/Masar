@@ -86,17 +86,61 @@ data class RoadAttributes(
 )
 
 /**
- * Limitation habituelle selon le type de route (Code de la route français ; Tunisie : 110 sur autoroute,
- * 90 sur route). Indicative seulement : jamais d'alerte de dépassement sur cette base.
+ * Limitation habituelle selon le type de route et l'urbanisation (Code de la route français ; Tunisie : 110 sur
+ * autoroute, 90 sur route, 50 en ville). Indicative seulement : affichée « ≈ », jamais d'alerte sur cette base.
  */
 object ProbableSpeedLimit {
-    @Suppress("MagicNumber") // Table du Code de la route, documentée ci-dessus.
-    fun of(roadClass: String?, lanes: Int?, tunisia: Boolean): Int? = when (roadClass) {
-        "motorway" -> if (tunisia) 110 else 130
-        "trunk" -> if ((lanes ?: 1) >= 2) (if (tunisia) 90 else 110) else (if (tunisia) 90 else 80)
-        "primary", "secondary", "tertiary", "unclassified" -> if (tunisia) 90 else 80
-        "residential", "service_other" -> 50
-        else -> null
+    /** Densité Valhalla (0 à 15) à partir de laquelle une route est en agglomération. */
+    const val URBAN_DENSITY = 5
+
+    /** Densité d'une grande ville : voies rapides urbaines limitées à 70 ou 90. */
+    const val CITY_DENSITY = 10
+
+    @Suppress("MagicNumber", "CyclomaticComplexMethod") // Table du Code de la route, documentée ci-dessus.
+    fun of(roadClass: String?, lanes: Int?, tunisia: Boolean, density: Int? = null): Int? {
+        val urban = (density ?: 0) >= URBAN_DENSITY
+        val city = (density ?: 0) >= CITY_DENSITY
+        return when (roadClass) {
+            "motorway" -> when {
+                city -> 90
+                tunisia -> 110
+                else -> 130
+            }
+            "trunk" -> when {
+                city -> 70
+                (lanes ?: 1) >= 2 -> if (tunisia) 90 else 110
+                else -> if (tunisia) 90 else 80
+            }
+            "primary", "secondary", "tertiary", "unclassified" -> when {
+                urban -> 50
+                tunisia -> 90
+                else -> 80
+            }
+            "residential", "service_other" -> 50
+            else -> null
+        }
+    }
+}
+
+/** Assemble des limitations venant de plusieurs sources : la première connue pour chaque portion l'emporte. */
+object SpeedLimitMerge {
+    fun merge(segments: Int, vararg sources: List<SpeedLimitSpan>): List<SpeedLimitSpan> {
+        if (segments <= 0) return emptyList()
+        val kmh = IntArray(segments)
+        for (source in sources.reversed()) {
+            for (span in source) {
+                for (i in span.beginIndex.coerceAtLeast(0) until span.endIndex.coerceAtMost(segments)) kmh[i] = span.kmh
+            }
+        }
+        val spans = mutableListOf<SpeedLimitSpan>()
+        var start = 0
+        for (i in 1..segments) {
+            if (i == segments || kmh[i] != kmh[start]) {
+                if (kmh[start] > 0) spans += SpeedLimitSpan(start, i, kmh[start])
+                start = i
+            }
+        }
+        return spans
     }
 }
 
@@ -116,6 +160,8 @@ data class Route(
     /** Voies conseillées par manœuvre (index de la manœuvre → voies, de gauche à droite). */
     val laneGuidance: Map<Int, List<Lane>> = emptyMap(),
     val probableLimits: List<SpeedLimitSpan> = emptyList(),
+    /** Calculé par TomTom (cartes commerciales, trafic en direct) plutôt que par Valhalla (OpenStreetMap). */
+    val fromTomTom: Boolean = false,
 ) {
     fun speedLimitAt(shapeIndex: Int): Int? =
         speedLimits.firstOrNull { shapeIndex >= it.beginIndex && shapeIndex < it.endIndex }?.kmh

@@ -617,4 +617,17 @@
     <string name="update_install_now">تثبيت</string>
     <string name="traffic_tomtom_paste">لصق المفتاح</string>
     <string name="traffic_tomtom_steps">1. المس «إنشاء مفتاح مجاني» وسجّل. 2. في «Keys» انسخ المفتاح. 3. عد إلى هنا والمس «لصق المفتاح».</string>
+    <string name="picked_point">نقطة على الخريطة</string>
+    <string name="picked_searching">جارٍ البحث عن العنوان…</string>
+    <string name="picked_go">اذهب إلى هناك</string>
+    <string name="picked_go_instead">اذهب إلى هناك بدلاً من ذلك</string>
+    <string name="picked_add_stop">إضافة كمحطة</string>
+    <string name="picked_park">ركنت سيارتي هنا</string>
+    <string name="picked_save">حفظ كـ</string>
+    <string name="picked_favorite">مفضلة</string>
+    <string name="picked_saved">تم حفظ المكان</string>
+    <string name="picked_parked">تم حفظ مكان السيارة</string>
+    <string name="tip_map_long_press">نصيحة: اضغط مطولاً على الخريطة للذهاب إلى المكان أو إضافته كمحطة أو حفظه أو تسجيل مكان ركن سيارتك.</string>
+    <string name="settings_tomtom_routing">مسارات وحدود سرعة TomTom</string>
+    <string name="settings_tomtom_routing_hint">خرائط TomTom محدثة باستمرار: طرق حديثة وحدود سرعة أكمل ووقت وصول مع حركة المرور المباشرة. بدون شبكة أو عند حدوث مشكلة، يعود مسار إلى OpenStreetMap.</string>
 </resources>

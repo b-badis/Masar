@@ -23,4 +23,10 @@ interface RoutingRepository {
         options: RouteOptions,
         via: List<GeoPoint> = emptyList(),
     ): Map<Int, List<Lane>>
+
+    /**
+     * Temps de trajet actuel (trafic en direct) du reste du tracé depuis [fromShapeIndex] ; null quand aucun
+     * service de trafic n'est disponible.
+     */
+    suspend fun liveDurationSeconds(route: Route, fromShapeIndex: Int): Double? = null
 }

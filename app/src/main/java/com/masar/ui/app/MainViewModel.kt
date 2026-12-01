@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.masar.AppContainer
+import com.masar.R
 import com.masar.core.common.AppError
 import com.masar.core.common.Outcome
 import com.masar.core.geo.GeoPoint
@@ -149,6 +150,9 @@ data class SearchUiState(
     val isLoading: Boolean = false,
     val error: AppError? = null,
 )
+
+/** Point touché longuement sur la carte ; [address] : adresse la plus proche (null tant qu'inconnue). */
+data class PickedPoint(val point: GeoPoint, val address: Place?, val loading: Boolean)
 
 /** Itinéraires proposés en route, depuis ma position. */
 data class RouteChoices(val routes: List<Route> = emptyList(), val loading: Boolean = true)
@@ -331,6 +335,17 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     /** « Parking Quai Branly à 150 m de l'arrivée · 4,80 €/h » : proposé à 800 m de la destination. */
     val arrivalParking: StateFlow<RankedPoi?> = _arrivalParking.asStateFlow()
     private var arrivalParkingFor: GeoPoint? = null
+
+    init {
+        // Cartes hors ligne à jour (routes récentes) : vérifiées au démarrage, téléchargées en Wi-Fi seulement.
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(MAP_UPDATE_DELAY_MS)
+            val idle = engine.state.value is NavigationState.Idle
+            if (idle && com.masar.core.network.isUnmetered(container.appContext)) {
+                container.basemaps.updateOutdated()
+            }
+        }
+    }
 
     init {
         _search.map { it.query.trim() }
@@ -535,6 +550,97 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun removeFromHistory(place: Place) {
         viewModelScope.launch { prefs.removeFromHistory(place) }
+    }
+
+    // --- Point choisi sur la carte (appui long) ------------------------------------------------------
+
+    private val _picked = MutableStateFlow<PickedPoint?>(null)
+
+    /** Point choisi d'un appui long sur la carte, avec son adresse une fois trouvée. */
+    val picked: StateFlow<PickedPoint?> = _picked.asStateFlow()
+    private var pickJob: kotlinx.coroutines.Job? = null
+
+    fun pickPoint(point: GeoPoint) {
+        _picked.value = PickedPoint(point, address = null, loading = true)
+        pickJob?.cancel()
+        pickJob = viewModelScope.launch {
+            val found = container.reverseGeocoder.placeAt(point, com.masar.data.cost.DefaultPrices.isTunisia(point))
+            if (_picked.value?.point == point) _picked.value = PickedPoint(point, found, loading = false)
+        }
+    }
+
+    fun dismissPicked() {
+        pickJob?.cancel()
+        _picked.value = null
+    }
+
+    /**
+     * Le lieu choisi : nom et adresse trouvés, mais la position exacte du doigt (une place de parking, une entrée,
+     * un portail ne sont pas au point de l'adresse).
+     */
+    private fun pickedPlace(kind: PlaceKind = PlaceKind.ADDRESS): Place? {
+        val picked = _picked.value ?: return null
+        val name = picked.address?.name ?: container.appContext.getString(R.string.picked_point)
+        val address = picked.address?.address.orEmpty()
+        return Place.of(name, address, picked.point, kind)
+    }
+
+    /** « Y aller » : nouvelle destination (pendant le guidage, le trajet en cours change de destination). */
+    fun goToPicked() {
+        val place = pickedPlace() ?: return
+        dismissPicked()
+        if (_screen.value is Screen.Navigation) {
+            engine.changeDestination(place)
+        } else {
+            viewModelScope.launch { prefs.addToHistory(place.copy(kind = PlaceKind.HISTORY)) }
+            showPreview(place)
+        }
+    }
+
+    /** « Ajouter comme étape » : au trajet en cours, à l'aperçu affiché, ou au début d'un nouveau trajet. */
+    fun addPickedAsStop() {
+        val place = pickedPlace() ?: return
+        dismissPicked()
+        when (val current = _screen.value) {
+            is Screen.Navigation -> engine.addStop(place)
+            is Screen.Preview -> applyItinerary(
+                current,
+                (current.stops + place).take(NavigationEngine.MAX_STOPS) + current.destination,
+            )
+            else -> {
+                // Pas encore de destination : l'étape attend dans la recherche, qui s'ouvre pour la destination.
+                val pending = _search.value.pendingStops
+                openSearch(SearchTarget.DESTINATION)
+                _search.value = SearchUiState(pendingStops = (pending + place).take(NavigationEngine.MAX_STOPS))
+            }
+        }
+    }
+
+    /** « Enregistrer » : favori, Maison ou Travail. */
+    fun savePicked(target: SearchTarget) {
+        val place = pickedPlace(PlaceKind.FAVORITE) ?: return
+        dismissPicked()
+        viewModelScope.launch {
+            when (target) {
+                SearchTarget.HOME -> prefs.setHome(place)
+                SearchTarget.WORK -> prefs.setWork(place)
+                else -> prefs.setFavorites(prefs.favorites.value + place)
+            }
+        }
+    }
+
+    /** « Je suis garé ici » : la voiture est à l'endroit exact touché (ancienne photo de la place effacée). */
+    fun parkAtPicked() {
+        val picked = _picked.value ?: return
+        dismissPicked()
+        carPhoto.delete()
+        val car = Place.of(
+            container.appContext.getString(R.string.my_car),
+            picked.address?.let { listOf(it.name, it.address).filter(String::isNotBlank).joinToString(", ") }.orEmpty(),
+            picked.point,
+            PlaceKind.FAVORITE,
+        )
+        viewModelScope.launch { prefs.setParkedCar(car) }
     }
 
     // --- Aperçu d'itinéraire ----------------------------------------------------------------------
@@ -1716,6 +1822,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+        const val MAP_UPDATE_DELAY_MS = 20_000L
         const val ETA_REFRESH_MS = 600_000L
         const val RESUME_LOCATION_TIMEOUT_MS = 20_000L
         const val RESUME_MIN_DISTANCE_M = 200.0

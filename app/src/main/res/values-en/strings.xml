@@ -581,4 +581,17 @@
     <string name="update_install_now">Install</string>
     <string name="traffic_tomtom_paste">Paste key</string>
     <string name="traffic_tomtom_steps">1. Tap “Create a free key” and sign up. 2. In “Keys”, copy the key. 3. Come back and tap “Paste key”.</string>
+    <string name="picked_point">Point on the map</string>
+    <string name="picked_searching">Finding the address…</string>
+    <string name="picked_go">Go there</string>
+    <string name="picked_go_instead">Go there instead</string>
+    <string name="picked_add_stop">Add as a stop</string>
+    <string name="picked_park">I parked here</string>
+    <string name="picked_save">Save as</string>
+    <string name="picked_favorite">Favourite</string>
+    <string name="picked_saved">Place saved</string>
+    <string name="picked_parked">Car location saved</string>
+    <string name="tip_map_long_press">Tip: long-press the map to go there, add it as a stop, save it or mark where you parked.</string>
+    <string name="settings_tomtom_routing">TomTom routes and speed limits</string>
+    <string name="settings_tomtom_routing_hint">Continuously updated TomTom maps: recent roads, more complete speed limits and an arrival time with live traffic. Offline or if something goes wrong, Masar falls back to OpenStreetMap.</string>
 </resources>

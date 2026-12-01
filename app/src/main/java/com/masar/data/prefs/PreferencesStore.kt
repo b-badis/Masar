@@ -90,6 +90,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             mapLayers = prefs.getStringSet(KEY_MAP_LAYERS, emptySet()).orEmpty().toSet(),
             trafficEnabled = prefs.getBoolean(KEY_TRAFFIC, true),
             tomTomKey = readTomTomKey(),
+            tomTomRouting = prefs.getBoolean(KEY_TOMTOM_ROUTING, true),
             fuelType = enumOrDefault(prefs.getString(KEY_FUEL_TYPE, null), FuelType.GAZOLE),
             keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
             lastReport = prefs.getString(KEY_LAST_REPORT, null),
@@ -147,6 +148,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putBoolean(KEY_TUNNEL_BEACONS, updated.tunnelBeaconsEnabled)
             putStringSet(KEY_MAP_LAYERS, updated.mapLayers)
             putBoolean(KEY_TRAFFIC, updated.trafficEnabled)
+            putBoolean(KEY_TOMTOM_ROUTING, updated.tomTomRouting)
             // Clé TomTom chiffrée (Keystore) ; en clair seulement si le Keystore est indisponible.
             val key = updated.tomTomKey.trim()
             val sealed = key.takeIf { it.isNotEmpty() }?.let { com.masar.core.common.SecretCipher.encrypt(it) }
@@ -321,6 +323,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_TUNNEL_BEACONS = "tunnel_beacons"
         const val KEY_MAP_LAYERS = "map_layers"
         const val KEY_TRAFFIC = "traffic_enabled"
+        const val KEY_TOMTOM_ROUTING = "tomtom_routing"
         const val KEY_TOMTOM_KEY = "tomtom_key"
         const val KEY_FUEL_TYPE = "fuel_type"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
@@ -352,6 +355,8 @@ data class AppSettings(
     val trafficEnabled: Boolean = true,
     /** Clé TomTom personnelle (gratuite), gardée uniquement sur le téléphone. */
     val tomTomKey: String = "",
+    /** Avec une clé TomTom : itinéraires, limitations et heure d'arrivée calculés par TomTom (trafic en direct). */
+    val tomTomRouting: Boolean = true,
     /** Carburant mis en avant et utilisé pour « Le moins cher ». */
     val fuelType: FuelType = FuelType.GAZOLE,
     /** Écran allumé pendant le guidage (sinon : voix et notification seulement, batterie économisée). */

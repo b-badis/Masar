@@ -13,11 +13,13 @@ d'usage si vous réutilisez ce code ; pour un usage important, hébergez vos pro
 | Recherche d'adresses (France) | [Base Adresse Nationale](https://adresse.data.gouv.fr/) (data.geopf.fr) | Licence Ouverte 2.0 | BAN |
 | Recherche d'entreprises | [recherche-entreprises.api.gouv.fr](https://recherche-entreprises.api.gouv.fr/) | Licence Ouverte 2.0 | api.gouv.fr |
 | Recherche d'adresses (ailleurs) | [Photon](https://photon.komoot.io/) (komoot) | Usage loyal ; données ODbL | © contributeurs OpenStreetMap |
+| Adresse d'un point touché sur la carte | BAN (`/geocodage/reverse`), puis Photon (`/reverse`) | Comme la recherche | BAN, © contributeurs OpenStreetMap |
 | Prix des carburants | [prix-carburants](https://data.economie.gouv.fr/) (Ministère de l'Économie) | Licence Ouverte 2.0 | data.economie.gouv.fr |
 | Zones à faibles émissions | [Base nationale des ZFE](https://transport.data.gouv.fr/datasets/base-nationale-consolidee-des-zones-a-faibles-emissions) | Licence Ouverte 2.0 | transport.data.gouv.fr |
 | Trafic (sans clé TomTom) | [Bison Futé](https://www.bison-fute.gouv.fr/) (DATEX II), [Open Data Paris](https://opendata.paris.fr/) (chantiers) | Licence Ouverte 2.0 / ODbL | Bison Futé, Ville de Paris |
 | Parkings de Paris (tarifs en direct) | [Open Data Paris](https://opendata.paris.fr/) | ODbL | Ville de Paris |
 | Trafic (avec clé TomTom) | [TomTom Traffic API](https://developer.tomtom.com/) | Clé personnelle de l'utilisateur, conditions TomTom | TomTom |
+| Itinéraires, limitations et heure d'arrivée (avec clé TomTom, option) | [TomTom Routing API](https://docs.tomtom.com/routing-api/) | Clé personnelle de l'utilisateur, conditions TomTom | TomTom |
 | Météo sur le trajet | [Open-Meteo](https://open-meteo.com/) | Gratuit pour un usage non commercial ; données CC BY 4.0 | Météo : Open-Meteo (affiché dans l'aperçu) |
 | Signaler une erreur de carte | [Notes OpenStreetMap](https://wiki.openstreetmap.org/wiki/Notes) (API 0.6, anonyme) | Texte et position publics, à la demande de l'utilisateur | — |
 | Horaires de prière | Calcul sur le téléphone (méthodes de calcul publiques) ; horaires des mosquées saisis à la main | — | — |
@@ -26,7 +28,7 @@ d'usage si vous réutilisez ce code ; pour un usage important, hébergez vos pro
 
 Masar n'a ni serveur, ni compte, ni statistiques. Mais comme toute appli de cartes en ligne, les services
 ci-dessus reçoivent l'adresse IP du téléphone et ce qui leur est demandé : la zone de carte affichée
-(OpenFreeMap), le départ, les étapes et l'arrivée d'un itinéraire (Valhalla), le texte d'une recherche,
+(OpenFreeMap), le départ, les étapes et l'arrivée d'un itinéraire (Valhalla, ou TomTom avec une clé), le texte d'une recherche, le point touché d'un appui long,
 quelques points du trajet (météo, trafic TomTom, lieux). Aucun identifiant n'est envoyé ; l'en-tête des
 requêtes ne contient que le nom et la version de l'appli. Les cartes et les lieux hors ligne évitent la
 plupart de ces requêtes.

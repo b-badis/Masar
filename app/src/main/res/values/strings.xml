@@ -597,4 +597,17 @@
     <string name="update_install_now">Installer</string>
     <string name="traffic_tomtom_paste">Coller la clé</string>
     <string name="traffic_tomtom_steps">1. Touchez « Créer une clé gratuite » et inscrivez-vous. 2. Dans « Keys », copiez la clé. 3. Revenez ici et touchez « Coller la clé ».</string>
+    <string name="picked_point">Point sur la carte</string>
+    <string name="picked_searching">Recherche de l\'adresse…</string>
+    <string name="picked_go">Y aller</string>
+    <string name="picked_go_instead">Y aller à la place</string>
+    <string name="picked_add_stop">Ajouter comme étape</string>
+    <string name="picked_park">Je suis garé ici</string>
+    <string name="picked_save">Enregistrer comme</string>
+    <string name="picked_favorite">Favori</string>
+    <string name="picked_saved">Lieu enregistré</string>
+    <string name="picked_parked">Place de la voiture enregistrée</string>
+    <string name="tip_map_long_press">Astuce : appui long sur la carte pour y aller, l\'ajouter en étape, l\'enregistrer ou noter où vous êtes garé.</string>
+    <string name="settings_tomtom_routing">Itinéraires et limitations TomTom</string>
+    <string name="settings_tomtom_routing_hint">Cartes TomTom mises à jour en continu : routes récentes, limitations de vitesse plus complètes et heure d\'arrivée avec le trafic en direct. Sans réseau ou en cas de souci, Masar repasse sur OpenStreetMap.</string>
 </resources>

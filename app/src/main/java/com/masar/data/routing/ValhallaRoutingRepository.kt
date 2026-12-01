@@ -190,21 +190,39 @@ class ValhallaRoutingRepository(
 
     internal fun parseAttributes(response: ValhallaTraceResponse, tunisia: Boolean = false): RoadAttributes {
         val edges = response.edges.filter { it.beginShapeIndex != null && it.endShapeIndex != null }
+        val known = edges.map { edge ->
+            (edge.speedLimit as? JsonPrimitive)?.intOrNull?.takeIf { it in VALID_SPEED_LIMITS }
+        }
         return RoadAttributes(
             tollMeters = response.edges.filter { it.toll == true }.sumOf { (it.length ?: 0.0) * METERS_PER_KM },
-            speedLimits = edges.mapNotNull { edge ->
-                val kmh = (edge.speedLimit as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
-                if (kmh in VALID_SPEED_LIMITS) SpeedLimitSpan(edge.begin(), edge.end(), kmh) else null
+            speedLimits = edges.mapIndexedNotNull { i, edge ->
+                known[i]?.let { SpeedLimitSpan(edge.begin(), edge.end(), it) }
             },
             tunnels = mergeSpans(edges.filter { it.tunnel == true }.map { ShapeSpan(it.begin(), it.end()) }),
             lanes = edges.mapNotNull { edge ->
                 edge.laneCount?.takeIf { it in VALID_LANE_COUNTS }?.let { LaneSpan(edge.begin(), edge.end(), it) }
             },
-            probableLimits = edges.mapNotNull { edge ->
-                ProbableSpeedLimit.of(edge.roadClass, edge.laneCount, tunisia)
-                    ?.let { SpeedLimitSpan(edge.begin(), edge.end(), it) }
+            probableLimits = edges.mapIndexedNotNull { i, edge ->
+                val kmh = sameStreetLimit(edges, known, i)
+                    ?: ProbableSpeedLimit.of(edge.roadClass, edge.laneCount, tunisia, edge.density)
+                kmh?.let { SpeedLimitSpan(edge.begin(), edge.end(), it) }
             },
         )
+    }
+
+    /**
+     * Portion sans limitation au milieu d'une même rue limitée à la même vitesse avant et après (tronçon mal
+     * renseigné dans OpenStreetMap) : très probablement la même limitation.
+     */
+    private fun sameStreetLimit(edges: List<ValhallaEdge>, known: List<Int?>, index: Int): Int? {
+        val names = edges[index].names.takeIf { it.isNotEmpty() } ?: return null
+        fun neighbour(step: Int): Int? {
+            var i = index + step
+            while (i in edges.indices && known[i] == null && edges[i].names == names) i += step
+            return if (i in edges.indices && edges[i].names == names) known[i] else null
+        }
+        val before = neighbour(-1) ?: return null
+        return before.takeIf { it == neighbour(1) }
     }
 
     private fun ValhallaEdge.begin() = checkNotNull(beginShapeIndex)

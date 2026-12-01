@@ -400,6 +400,18 @@ fun SettingsScreen(
                 ) { v -> onUpdate { it.copy(trafficEnabled = v) } }
                 if (settings.trafficEnabled) {
                     TrafficKeySection(settings.tomTomKey) { key -> onUpdate { it.copy(tomTomKey = key) } }
+                    if (settings.tomTomKey.isNotBlank()) {
+                        SwitchRow(
+                            Icons.Rounded.Traffic,
+                            stringResource(R.string.settings_tomtom_routing),
+                            settings.tomTomRouting,
+                        ) { v -> onUpdate { it.copy(tomTomRouting = v) } }
+                        Text(
+                            stringResource(R.string.settings_tomtom_routing_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 

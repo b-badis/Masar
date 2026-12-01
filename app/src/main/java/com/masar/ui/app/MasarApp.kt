@@ -111,6 +111,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val settingsLoaded by viewModel.settingsLoaded.collectAsStateWithLifecycle()
     val parkedCar by viewModel.parkedCar.collectAsStateWithLifecycle()
+    val picked by viewModel.picked.collectAsStateWithLifecycle()
     val prayer by viewModel.prayer.collectAsStateWithLifecycle()
     val appointment by viewModel.appointment.collectAsStateWithLifecycle()
     val voiceEnabled by viewModel.voiceEnabled.collectAsStateWithLifecycle()
@@ -405,6 +406,9 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
             },
             onRouteClick = if (!isNavigating && (preview?.routes?.size ?: 0) > 1) viewModel::selectRoute else null,
             onMapClick = { mapTaps++ },
+            // Appui long : choisir un point (pas pendant la recherche, qui couvre la carte).
+            onMapLongClick = if (screen is Screen.Search) null else viewModel::pickPoint,
+            pickedPoint = picked?.point,
             stops = when {
                 isNavigating -> activeNavigation?.stops.orEmpty().map { it.location }
                 else -> preview?.stops.orEmpty().map { it.location }
@@ -802,6 +806,45 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
         if (!online && showsOfflineBanner(screen)) {
             OfflineBanner(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 76.dp))
         }
+        picked?.let { point ->
+            val savedText = stringResource(R.string.picked_saved)
+            val parkedText = stringResource(R.string.picked_parked)
+            fun confirm(text: String, action: () -> Unit) {
+                action()
+                backupScope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar(text)
+                }
+            }
+            com.masar.ui.map.PickedPointSheet(
+                picked = point,
+                myPosition = userLocation?.let { com.masar.core.geo.GeoPoint(it.latitude, it.longitude) },
+                navigating = screen is Screen.Navigation,
+                actions = com.masar.ui.map.PickedPointActions(
+                    onGo = viewModel::goToPicked,
+                    onAddStop = viewModel::addPickedAsStop,
+                    onPark = { confirm(parkedText, viewModel::parkAtPicked) },
+                    onSaveFavorite = { confirm(savedText) { viewModel.savePicked(SearchTarget.FAVORITE) } },
+                    onSaveHome = { confirm(savedText) { viewModel.savePicked(SearchTarget.HOME) } },
+                    onSaveWork = { confirm(savedText) { viewModel.savePicked(SearchTarget.WORK) } },
+                    onDismiss = viewModel::dismissPicked,
+                ),
+            )
+        }
+        // Astuce, une seule fois : l'appui long sur la carte n'est pas évident à deviner.
+        val longPressTip = stringResource(R.string.tip_map_long_press)
+        val okLabel = stringResource(R.string.close)
+        LaunchedEffect(screen is Screen.Home, TIP_LONG_PRESS in settings.tipsSeen) {
+            if (screen is Screen.Home && TIP_LONG_PRESS !in settings.tipsSeen) {
+                kotlinx.coroutines.delay(TIP_DELAY_MS)
+                viewModel.tipSeen(TIP_LONG_PRESS)
+                snackbar.showSnackbar(
+                    longPressTip,
+                    actionLabel = okLabel,
+                    duration = androidx.compose.material3.SnackbarDuration.Long,
+                )
+            }
+        }
         androidx.compose.material3.SnackbarHost(
             snackbar,
             modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 96.dp),
@@ -940,6 +983,8 @@ private fun OfflineBanner(modifier: Modifier = Modifier) {
 
 private const val TIP_MAP_ROUTES = "map_routes"
 private const val TIP_REPEAT = "repeat_instruction"
+private const val TIP_LONG_PRESS = "map_long_press"
+private const val TIP_DELAY_MS = 4_000L
 
 /** Écrans où le réseau compte (recherche, itinéraires) : le bandeau « Hors connexion » y est utile. */
 private fun showsOfflineBanner(screen: Screen) =

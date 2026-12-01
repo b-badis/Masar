@@ -75,6 +75,7 @@ import com.masar.data.prayer.NextPrayer
 import com.masar.data.prefs.SpeedDisplay
 import com.masar.data.traffic.TrafficIncident
 import com.masar.navigation.NavigationState
+import com.masar.navigation.remainingSeconds
 import com.masar.ui.components.IconBadge
 import com.masar.ui.components.MyLocationButton
 import com.masar.ui.components.SpeedPanel
@@ -177,7 +178,7 @@ private fun RouteChoicesSheet(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val current = state.progress?.remainingSeconds ?: state.route.durationSeconds
+    val current = state.remainingSeconds()
     com.masar.ui.components.DismissibleSheet(onDismiss = { onChoose(null) }, modifier = modifier) {
         Text(stringResource(R.string.navigation_other_routes), style = MaterialTheme.typography.titleLarge)
         when {
@@ -222,6 +223,7 @@ private fun RouteChoicesSheet(
 }
 
 private const val SECONDS_PER_MINUTE = 60.0
+private const val CLOCK_TICK_MS = 15_000L
 
 /** Actions de l'écran de guidage, regroupées pour garder des signatures lisibles. */
 data class NavigationActions(
@@ -309,11 +311,18 @@ private fun ActiveGuidance(
         val gap = cumulative[then.beginShapeIndex] - cumulative[maneuvers[nextIndex].beginShapeIndex]
         gap in 0.0..THEN_MAX_GAP_METERS
     }
-    // Heure d'arrivée : durée restante plus le retard des bouchons encore devant (TomTom).
-    val remaining = (progress?.remainingSeconds ?: state.route.durationSeconds) * actions.etaFactor +
-        state.trafficDelaySeconds
+    // Heure d'arrivée : trafic en direct, ralentissements constatés, et recalculée à chaque nouvel itinéraire.
+    val remaining = state.remainingSeconds(actions.etaFactor)
     val distanceLeft = progress?.remainingDistanceMeters ?: state.route.distanceMeters
-    val arrival = Formatters.arrivalTime(context, remaining)
+    // L'horloge avance même à l'arrêt (aucune nouvelle position) : l'heure d'arrivée glisse avec elle.
+    var nowMillis by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(CLOCK_TICK_MS)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+    val arrival = Formatters.arrivalTime(context, remaining, nowMillis)
     val mapLink = state.destination.location.let {
         "https://www.openstreetmap.org/?mlat=${it.latitude}&mlon=${it.longitude}#map=17/${it.latitude}/${it.longitude}"
     }

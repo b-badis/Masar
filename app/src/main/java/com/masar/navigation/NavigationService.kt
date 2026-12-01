@@ -73,7 +73,7 @@ class NavigationService : LifecycleService() {
         val maneuver = state.route.maneuvers.getOrNull(progress.nextManeuverIndex)
         val distance = Formatters.distance(this, progress.distanceToNextManeuverMeters)
         val arrival = java.time.LocalTime.now().plusSeconds(
-            (progress.remainingSeconds + state.trafficDelaySeconds).toLong(),
+            state.remainingSeconds().toLong(),
         )
             .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
         val title = listOfNotNull(distance, maneuver?.instruction?.takeIf { it.isNotBlank() }).joinToString(" · ")
@@ -86,7 +86,7 @@ class NavigationService : LifecycleService() {
 
     /** « Travail · arrivée 18:42 » pour le widget. */
     private fun widgetText(state: NavigationState.Active): String {
-        val remaining = (state.progress?.remainingSeconds ?: state.route.durationSeconds) + state.trafficDelaySeconds
+        val remaining = state.remainingSeconds()
         return getString(R.string.widget_trip, state.destination.name, Formatters.arrivalTime(this, remaining))
     }
 

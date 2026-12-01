@@ -118,6 +118,20 @@ class BasemapRepository(
         }
     }
 
+    /**
+     * Cartes installées dont une version plus récente est publiée (reconstruites chaque semaine depuis
+     * OpenStreetMap) : téléchargées à nouveau, l'ancienne reste affichée jusqu'à la fin. Renvoie leur nombre.
+     */
+    suspend fun updateOutdated(): Int {
+        load()
+        if (_installed.value.isEmpty() || refreshCatalog() !is Outcome.Success) return 0
+        val newer = _installed.value.mapNotNull { installed ->
+            _catalog.value.firstOrNull { it.region == installed.region }
+                ?.takeIf { it.generated.isNotBlank() && it.generated > installed.generated }
+        }
+        return newer.count { download(it) is Outcome.Success }
+    }
+
     suspend fun delete(region: String) = withContext(io) {
         _installed.value.firstOrNull { it.region == region }?.let { File(dir, it.file).delete() }
         File(dir, region + META_SUFFIX).delete()

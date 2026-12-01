@@ -137,6 +137,8 @@ internal data class ValhallaTraceFilters(
         "edge.tunnel",
         "edge.lane_count",
         "edge.road_class",
+        "edge.density",
+        "edge.names",
         "edge.toll",
         "edge.length",
         "edge.begin_shape_index",
@@ -156,6 +158,9 @@ internal data class ValhallaEdge(
     @SerialName("lane_count") val laneCount: Int? = null,
     /** motorway, trunk, primary… residential : sert à estimer la limitation quand OSM ne la donne pas. */
     @SerialName("road_class") val roadClass: String? = null,
+    /** Densité de routes alentour (0 à 15) : au-delà de 5, on est en agglomération. */
+    val density: Int? = null,
+    val names: List<String> = emptyList(),
     val toll: Boolean? = null,
     /** Kilomètres. */
     val length: Double? = null,

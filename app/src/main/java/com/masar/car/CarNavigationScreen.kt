@@ -24,6 +24,7 @@ import com.masar.AppContainer
 import com.masar.R
 import com.masar.data.routing.ManeuverType
 import com.masar.navigation.NavigationState
+import com.masar.navigation.remainingSeconds
 import java.time.ZonedDateTime
 import java.util.TimeZone
 import kotlinx.coroutines.launch
@@ -100,7 +101,7 @@ class CarNavigationScreen(carContext: CarContext, private val container: AppCont
         builder.setNavigationInfo(
             RoutingInfo.Builder().setCurrentStep(step, distance(progress.distanceToNextManeuverMeters)).build(),
         )
-        val remaining = progress.remainingSeconds + state.trafficDelaySeconds
+        val remaining = state.remainingSeconds()
         val arrival = ZonedDateTime.now().plusSeconds(remaining.toLong())
         builder.setDestinationTravelEstimate(
             TravelEstimate.Builder(
