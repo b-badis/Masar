@@ -137,6 +137,8 @@ class NavigationEngine(
     private val importantOnly: () -> Boolean = { false },
     /** Voix choisie dans les réglages (nom Android), ou null. */
     private val voiceName: () -> String? = { null },
+    /** Vitesse de la voiture (Android Auto), quand elle la transmet. */
+    private val carSpeed: StateFlow<CarSpeed?> = MutableStateFlow(null),
 ) {
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow<NavigationState>(NavigationState.Idle)
@@ -161,6 +163,7 @@ class NavigationEngine(
     private var lastLimitChangeMs = 0L
     private val incidentAlerts = IncidentAlerts()
     private val positionFilter = PositionFilter()
+    private val sensors = NavigationSensors(context, carSpeed)
     private val etaPace = EtaPace()
     private var lastRerouteFailureMs = 0L
     private var trafficJob: Job? = null
@@ -196,6 +199,7 @@ class NavigationEngine(
         )
         startedAtMs = SystemClock.elapsedRealtime()
         pendingDeparture = null
+        sensors.start(newScope)
         newScope.launch {
             useRoute(route, announceDeparture = true)
             lastFixElapsedMs = SystemClock.elapsedRealtime()
@@ -215,6 +219,7 @@ class NavigationEngine(
         tracker = null
         planner = null
         positionFilter.reset()
+        sensors.stop()
         onTripEnded()
         com.masar.data.location.LocationRepository.burst = false
         noteAlerts = null
@@ -477,7 +482,7 @@ class NavigationEngine(
         onRawLocation(location)
         val activeTracker = tracker ?: return
         val active = _state.value as? NavigationState.Active ?: return
-        val raw = rawFix(location)
+        val raw = sensors.enrich(rawFix(location), location.elapsedRealtimeNanos / NANOS_PER_MS)
         // Dans un tunnel, le GPS renvoie souvent des positions fausses avant de se taire : on les ignore
         // et la navigation à l'estime prend le relais (FEATURES H1).
         if (active.inTunnel && raw.accuracyMeters > TUNNEL_MAX_ACCURACY_METERS) return
@@ -692,23 +697,30 @@ class NavigationEngine(
     }
 
     private suspend fun estimateIfSignalLost() {
+        val now = SystemClock.elapsedRealtime()
+        // Compteur de la voiture : arrêt franc (GPS au ralenti) et distance parcourue depuis le dernier tour.
+        val carMeters = sensors.tick(now)
         val activeTracker = tracker ?: return
         val active = _state.value as? NavigationState.Active ?: return
         val last = active.progress ?: return
-        val silenceMs = SystemClock.elapsedRealtime() - lastFixElapsedMs
+        val silenceMs = now - lastFixElapsedMs
         val signalLost = silenceMs in GPS_LOST_AFTER_MS..MAX_ESTIMATION_MS
         val session = tunnelSession
+        // Vitesse de la voiture quand Android Auto la transmet, sinon la dernière vitesse du GPS.
+        val speed = sensors.speed(now, lastSpeedMps)
         // Hors tunnel, le GPS revient vite : on n'estime qu'à vitesse de route, pour ne pas faire sauter la flèche.
         val minSpeed = if (session != null) MIN_ESTIMATION_SPEED else MIN_OPEN_AIR_ESTIMATION_SPEED
-        if (!signalLost || lastSpeedMps < minSpeed) return
-        val estimated = if (session != null) {
+        if (!signalLost || speed < minSpeed) return
+        val estimated = when {
             // Dans un tunnel : filtre de Kalman à une dimension, recalé par les balises connues.
-            val s = session.predict(SystemClock.elapsedRealtime(), lastSpeedMps)
-            activeTracker.estimateAt(last, session.entryAlongMeters + s)
-        } else {
-            activeTracker.estimate(last, DEAD_RECKONING_TICK_MS / MS_PER_SECOND, lastSpeedMps)
+            session != null -> activeTracker.estimateAt(last, session.entryAlongMeters + session.predict(now, speed))
+            // Distance mesurée par la voiture : suit freinages et accélérations.
+            carMeters != null -> activeTracker.estimateAt(last, last.distanceAlongMeters + carMeters)
+            else -> activeTracker.estimate(last, DEAD_RECKONING_TICK_MS / MS_PER_SECOND, speed)
         }
-        handleProgress(active, activeTracker, estimated)
+        // Gyroscope : juste après un embranchement, un cap qui s'écarte de la route rend l'estimation douteuse.
+        val uncertain = sensors.isUncertain(now, activeTracker, estimated.distanceAlongMeters)
+        handleProgress(active, activeTracker, estimated.copy(isUncertain = uncertain))
     }
 
     private fun reroute(active: NavigationState.Active, fix: NavigationFix) {

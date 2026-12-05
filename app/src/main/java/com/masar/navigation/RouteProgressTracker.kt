@@ -13,6 +13,8 @@ data class NavigationFix(
     val speedAccuracyMps: Float? = null,
     /** Incertitude du cap (degrés), quand le GPS la donne. */
     val bearingAccuracyDegrees: Float? = null,
+    /** Cap donné par le gyroscope recalé sur le GPS ([HeadingFusion]), quand il est connu. */
+    val fusedBearingDegrees: Float? = null,
 )
 
 data class RouteProgress(
@@ -31,6 +33,8 @@ data class RouteProgress(
     val distanceAlongMeters: Double = 0.0,
     /** Position estimée (perte du signal GPS, tunnel) plutôt que mesurée. */
     val isEstimated: Boolean = false,
+    /** Position estimée douteuse : le gyroscope montre que la voiture a pu prendre une autre branche. */
+    val isUncertain: Boolean = false,
 )
 
 /**
@@ -81,8 +85,9 @@ class RouteProgressTracker(val route: Route) {
 
         return RouteProgress(
             position = if (isOffRoute) fix.position else point,
-            // Sur l'itinéraire : le cap de la route (stable, même au pas) ; sinon celui du GPS.
-            bearingDegrees = if (isOffRoute) fix.bearingDegrees else routeBearing(along) ?: fix.bearingDegrees,
+            // Sur l'itinéraire : le cap de la route (stable, même au pas) ; sinon celui du GPS, ou du gyroscope
+            // au pas et au démarrage, quand le cap du GPS manque ou tourne au hasard.
+            bearingDegrees = if (isOffRoute) displayBearing(fix) else routeBearing(along) ?: displayBearing(fix),
             shapeIndex = projection.segmentIndex,
             nextManeuverIndex = next,
             distanceToNextManeuverMeters = distanceToNext,
@@ -137,7 +142,8 @@ class RouteProgressTracker(val route: Route) {
             OFF_ROUTE_METERS,
             fix.accuracyMeters.toDouble().coerceAtMost(MAX_MARGIN_METERS) * ACCURACY_MARGIN,
         )
-        val bearing = fix.bearingDegrees
+        // Sans cap GPS (signal faible), le cap du gyroscope recalé sur le GPS confirme un écart de direction.
+        val bearing = fix.bearingDegrees ?: fix.fusedBearingDegrees
         val moving = (fix.speedMetersPerSecond ?: 0f) >= HEADING_MIN_MPS
         if (bearing == null || !moving) {
             recentOffsets.clear()
@@ -172,6 +178,25 @@ class RouteProgressTracker(val route: Route) {
         val growth = recentOffsets.last() - recentOffsets.first()
         return growing && growth >= DRIFT_GROWTH_METERS && offset > DRIFT_MIN_METERS && gap >= DRIFT_MIN_DEGREES
     }
+
+    private fun displayBearing(fix: NavigationFix): Float? {
+        val slow = (fix.speedMetersPerSecond ?: 0f) < HEADING_MIN_MPS
+        return if (fix.bearingDegrees == null ||
+            slow
+        ) {
+            fix.fusedBearingDegrees ?: fix.bearingDegrees
+        } else {
+            fix.bearingDegrees
+        }
+    }
+
+    /** Cap de la route à [along] (degrés). */
+    fun roadBearingAt(along: Double): Float? = routeBearing(along.coerceIn(0.0, geometry.lengthMeters))
+
+    /** Juste après une manœuvre du tracé (embranchement, sortie, intersection) : la voiture a pu s'y tromper. */
+    fun isNearBranch(along: Double): Boolean = maneuverDistances.indices
+        .filter { it in 1 until maneuverDistances.lastIndex }
+        .any { along - maneuverDistances[it] in -BRANCH_BEFORE_METERS..BRANCH_AFTER_METERS }
 
     private fun angleBetween(a: Double, b: Double): Double {
         val d = kotlin.math.abs(a - b) % FULL_CIRCLE
@@ -221,6 +246,8 @@ class RouteProgressTracker(val route: Route) {
         const val WRONG_WAY_MIN_METERS = 8.0
         const val DIVERGING_DEGREES = 35.0
         const val DIVERGING_OFF_ROUTE_METERS = 30.0
+        const val BRANCH_BEFORE_METERS = 30.0
+        const val BRANCH_AFTER_METERS = 300.0
         const val DRIFT_FIXES = 4
         const val DRIFT_GROWTH_METERS = 8.0
         const val DRIFT_MIN_METERS = 20.0

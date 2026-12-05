@@ -23,6 +23,7 @@ d'usage si vous réutilisez ce code ; pour un usage important, hébergez vos pro
 | Météo sur le trajet | [Open-Meteo](https://open-meteo.com/) | Gratuit pour un usage non commercial ; données CC BY 4.0 | Météo : Open-Meteo (affiché dans l'aperçu) |
 | Signaler une erreur de carte | [Notes OpenStreetMap](https://wiki.openstreetmap.org/wiki/Notes) (API 0.6, anonyme) | Texte et position publics, à la demande de l'utilisateur | — |
 | Horaires de prière | Calcul sur le téléphone (méthodes de calcul publiques) ; horaires des mosquées saisis à la main | — | — |
+| Capteurs du téléphone et vitesse de la voiture (Android Auto) | Gyroscope du téléphone (`TYPE_GAME_ROTATION_VECTOR`) pendant le guidage ; vitesse du compteur via Android Auto (permission `CAR_SPEED`, demandée une fois) | Données qui restent sur le téléphone : ni enregistrées ni envoyées | — |
 
 ## Confidentialité : ce que voient ces services
 

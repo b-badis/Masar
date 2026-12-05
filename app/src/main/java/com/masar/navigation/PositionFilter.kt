@@ -132,6 +132,9 @@ class PositionFilter(
         const val RESET_DISTANCE_M = 150.0
         const val DOPPLER_SIGMA = 0.5
         const val DOPPLER_VARIANCE = DOPPLER_SIGMA * DOPPLER_SIGMA
+
+        /** Compteur de la voiture (Android Auto) : la mesure de vitesse la plus sûre. */
+        const val MIN_VELOCITY_VARIANCE = CarSpeed.VARIANCE
         const val INITIAL_SPEED_VARIANCE = 100.0
         const val MIN_HEADING_MPS = 2.0
         const val FULL_CIRCLE = 360.0
@@ -148,7 +151,7 @@ class PositionFilter(
             val speed = speedMetersPerSecond?.toDouble() ?: 0.0
             val along = speedAcc ?: DOPPLER_SIGMA
             val across = speed * Math.toRadians(bearingAcc ?: 0.0)
-            return (along * along + across * across).coerceAtLeast(DOPPLER_VARIANCE)
+            return (along * along + across * across).coerceAtLeast(MIN_VELOCITY_VARIANCE)
         }
 
         fun NavigationFix.velocity(): Pair<Double, Double>? {

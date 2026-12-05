@@ -146,6 +146,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
     implementation(libs.androidx.car.app)
+    // Données de la voiture (vitesse du compteur) via Android Auto.
+    implementation(libs.androidx.car.app.projected)
     implementation(libs.maplibre.android)
 
     debugImplementation(libs.compose.ui.tooling)

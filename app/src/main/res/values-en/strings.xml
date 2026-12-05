@@ -603,4 +603,5 @@
     <string name="battery_restricted_open">Open settings</string>
     <string name="battery_restricted_later">Later</string>
     <string name="settings_battery_restricted">Battery restricted: guidance may stop with the screen off. Tap to choose “Unrestricted”.</string>
+    <string name="navigation_uncertain_position">Uncertain position: check your direction</string>
 </resources>

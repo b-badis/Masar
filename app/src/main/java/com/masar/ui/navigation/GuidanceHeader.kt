@@ -71,6 +71,8 @@ fun GuidanceHeader(
     isRerouting: Boolean,
     isEstimated: Boolean,
     modifier: Modifier = Modifier,
+    /** Estimation douteuse (le gyroscope montre une autre branche possible). */
+    isUncertain: Boolean = false,
     beaconAssisted: Boolean = false,
     /** Paysage : bandeau plus compact, pour laisser la carte visible. */
     compact: Boolean = false,
@@ -151,7 +153,9 @@ fun GuidanceHeader(
                         if (isEstimated) {
                             Text(
                                 stringResource(
-                                    if (beaconAssisted) {
+                                    if (isUncertain) {
+                                        R.string.navigation_uncertain_position
+                                    } else if (beaconAssisted) {
                                         R.string.navigation_beacon_position
                                     } else {
                                         R.string.navigation_estimated_position

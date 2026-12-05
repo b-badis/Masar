@@ -53,6 +53,7 @@ class LocationRepository(context: Context) {
                     location.elapsedRealtimeNanos / NANOS_PER_MS,
                     batterySaver,
                     burst,
+                    carStopped,
                 )
                 if (wanted != currentInterval) {
                     currentInterval = wanted
@@ -121,6 +122,9 @@ class LocationRepository(context: Context) {
         /** Manœuvre proche en guidage (réglé par le moteur) : positions plus fréquentes, quelques secondes. */
         @Volatile var burst: Boolean = false
 
+        /** Compteur de la voiture à zéro depuis plus de 3 s (Android Auto) : rythme « à l'arrêt » tout de suite. */
+        @Volatile var carStopped: Boolean = false
+
         /** Deux positions par seconde demandées : les puces GNSS récentes les fournissent (sinon 1 Hz). */
         private const val DEFAULT_INTERVAL_MS = 500L
         private const val NANOS_PER_MS = 1_000_000L
@@ -134,12 +138,20 @@ class LocationRepository(context: Context) {
 class GpsPacer(private val movingIntervalMs: Long) {
     private var stoppedSinceMs: Long? = null
 
-    fun intervalFor(speedMps: Float?, nowMs: Long, saver: Boolean = false, burst: Boolean = false): Long {
+    fun intervalFor(
+        speedMps: Float?,
+        nowMs: Long,
+        saver: Boolean = false,
+        burst: Boolean = false,
+        carStopped: Boolean = false,
+    ): Long {
         val moving = when {
             saver -> maxOf(movingIntervalMs, SAVER_INTERVAL_MS)
             burst -> minOf(movingIntervalMs, BURST_INTERVAL_MS)
             else -> movingIntervalMs
         }
+        // La voiture dit elle-même qu'elle est arrêtée : inutile d'attendre 20 s.
+        if (carStopped) return maxOf(moving, STOPPED_INTERVAL_MS)
         if (speedMps == null || speedMps >= STOPPED_MPS) {
             stoppedSinceMs = null
             return moving

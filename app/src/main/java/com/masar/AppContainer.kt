@@ -96,7 +96,11 @@ class AppContainer(context: Context) {
 
     val gpsTraces = com.masar.data.location.GpsTraceRecorder(appContext)
 
+    /** Vitesse de la voiture transmise par Android Auto (null : pas de voiture, refus ou indisponible). */
+    val carSpeed = kotlinx.coroutines.flow.MutableStateFlow<com.masar.navigation.CarSpeed?>(null)
+
     val navigation = NavigationEngine(
+        carSpeed = carSpeed,
         context = appContext,
         locationRepository = location,
         routing = routing,

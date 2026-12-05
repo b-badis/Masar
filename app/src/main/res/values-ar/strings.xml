@@ -639,4 +639,5 @@
     <string name="battery_restricted_open">فتح الإعدادات</string>
     <string name="battery_restricted_later">لاحقًا</string>
     <string name="settings_battery_restricted">البطارية مقيّدة: قد يتوقف التوجيه عند إطفاء الشاشة. المس لاختيار «غير مقيّدة».</string>
+    <string name="navigation_uncertain_position">الموقع غير مؤكد: تحقّق من الاتجاه</string>
 </resources>

@@ -369,6 +369,7 @@ private fun ActiveGuidance(
                 thenManeuver = thenManeuver,
                 isRerouting = state.isRerouting,
                 isEstimated = progress?.isEstimated == true,
+                isUncertain = progress?.isUncertain == true,
                 beaconAssisted = state.beaconAssisted,
                 compact = landscape,
             )

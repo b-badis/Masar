@@ -26,6 +26,10 @@
     <!-- Android Auto (FEATURES K1) : modèles de navigation et dessin de la carte sur l'écran de la voiture. -->
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+    <!-- Vitesse du compteur de la voiture (Android Auto, puis Android Automotive) : estime dans les tunnels,
+         flèche plus stable. Demandée une fois depuis l'écran de la voiture ; reste sur le téléphone. -->
+    <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" />
+    <uses-permission android:name="android.car.permission.CAR_SPEED" />
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />

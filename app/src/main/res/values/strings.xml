@@ -619,4 +619,5 @@
     <string name="battery_restricted_open">Ouvrir les réglages</string>
     <string name="battery_restricted_later">Plus tard</string>
     <string name="settings_battery_restricted">Batterie restreinte : le guidage peut s\'arrêter écran éteint. Touchez pour choisir « Non restreinte ».</string>
+    <string name="navigation_uncertain_position">Position incertaine : vérifiez la direction</string>
 </resources>
