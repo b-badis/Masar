@@ -73,6 +73,8 @@ fun GuidanceHeader(
     modifier: Modifier = Modifier,
     /** Estimation douteuse (le gyroscope montre une autre branche possible). */
     isUncertain: Boolean = false,
+    /** Trajet simulé (outils de test) : on le rappelle pour ne pas le confondre avec un vrai guidage. */
+    simulated: Boolean = false,
     beaconAssisted: Boolean = false,
     /** Paysage : bandeau plus compact, pour laisser la carte visible. */
     compact: Boolean = false,
@@ -149,6 +151,13 @@ fun GuidanceHeader(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                        }
+                        if (simulated && !isEstimated) {
+                            Text(
+                                stringResource(R.string.navigation_simulated),
+                                color = Color.White.copy(alpha = 0.8f),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
                         }
                         if (isEstimated) {
                             Text(

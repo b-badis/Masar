@@ -65,6 +65,36 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
     }
 
+    /** Fluidité réelle : chaque image dessinée est comptée, lente ou non (bilan local du trajet). */
+    private val frameListener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+        val total = metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION)
+        val deadline = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            metrics.getMetric(android.view.FrameMetrics.DEADLINE)
+        } else {
+            (NANOS_PER_SECOND / refreshRate()).toLong()
+        }
+        com.masar.navigation.FrameStats.record(total > deadline * JANK_TOLERANCE)
+    }
+    private var frameThread: android.os.HandlerThread? = null
+
+    @Suppress("DEPRECATION") // Avant Android 11, seul moyen de connaître la fréquence de l'écran.
+    private fun refreshRate(): Float = runCatching { windowManager.defaultDisplay.refreshRate }.getOrNull()
+        ?.takeIf { it > 0 } ?: DEFAULT_REFRESH_RATE
+
+    override fun onResume() {
+        super.onResume()
+        val thread = android.os.HandlerThread("frame-metrics").also { it.start() }
+        frameThread = thread
+        runCatching { window.addOnFrameMetricsAvailableListener(frameListener, android.os.Handler(thread.looper)) }
+    }
+
+    override fun onPause() {
+        runCatching { window.removeOnFrameMetricsAvailableListener(frameListener) }
+        frameThread?.quitSafely()
+        frameThread = null
+        super.onPause()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
@@ -109,5 +139,8 @@ class MainActivity : ComponentActivity() {
         const val ACTION_GO_CAR = "com.masar.action.GO_CAR"
         const val ACTION_SEARCH = "com.masar.action.SEARCH"
         const val EXTRA_QUERY = "query"
+        const val NANOS_PER_SECOND = 1_000_000_000.0
+        const val DEFAULT_REFRESH_RATE = 60f
+        const val JANK_TOLERANCE = 1.2
     }
 }

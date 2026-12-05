@@ -640,4 +640,20 @@
     <string name="battery_restricted_later">لاحقًا</string>
     <string name="settings_battery_restricted">البطارية مقيّدة: قد يتوقف التوجيه عند إطفاء الشاشة. المس لاختيار «غير مقيّدة».</string>
     <string name="navigation_uncertain_position">الموقع غير مؤكد: تحقّق من الاتجاه</string>
+    <string name="settings_test_tools">أدوات الاختبار</string>
+    <string name="simulation_title">محاكاة التوجيه القادم</string>
+    <string name="simulation_hint">اختر سيناريو ثم ابدأ مسارًا: يتقدّم الموقع وحده على طول المسار دون قيادة. لا تُسجَّل هذه الرحلة ولا تُضاف إلى السجل.</string>
+    <string name="simulation_off">لا</string>
+    <string name="simulation_normal">رحلة عادية</string>
+    <string name="simulation_tunnel">نفق</string>
+    <string name="simulation_missed_exit">مخرج فائت</string>
+    <string name="simulation_traffic_jam">ازدحام</string>
+    <string name="quality_title">تقييم آخر الرحلات</string>
+    <string name="quality_hint">محفوظ على هذا الهاتف فقط: لا يُرسل شيء إلا إذا شاركته.</string>
+    <string name="quality_empty">لا توجد بعد رحلة تتجاوز دقيقة.</string>
+    <string name="quality_line">%1$s · %2$d د · %3$s\nGPS ± %4$.0f م · انقطاعات %5$d (أقصى %6$d ث) · تقدير %7$d ث · إعادة حساب %8$d\nالجيروسكوب %9$d %% · سرعة السيارة %10$d %% · تقطّع %11$s · البطارية %12$s</string>
+    <string name="quality_simulated">(محاكاة)</string>
+    <string name="quality_unknown">—</string>
+    <string name="quality_clear">مسح التقييمات</string>
+    <string name="navigation_simulated">محاكاة</string>
 </resources>

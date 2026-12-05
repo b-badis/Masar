@@ -930,7 +930,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 val active = state as? NavigationState.Active
                 val was = previous as? NavigationState.Active
                 val tripChanged = was?.destination != active?.destination || was?.stops != active?.stops
-                if (active != null && tripChanged) {
+                if (active != null && tripChanged && !active.simulated) {
                     container.activeTrips.save(
                         com.masar.data.trips.ActiveTrip(
                             active.destination,
@@ -939,11 +939,13 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                         ),
                     )
                 }
-                if (previous is NavigationState.Active && state !is NavigationState.Active) {
+                val ended = previous as? NavigationState.Active
+                if (ended != null && state !is NavigationState.Active) {
                     container.activeTrips.clear()
-                    val record = tripMeter.finish()
+                    // Trajet simulé : rien dans l'historique, aucun rappel.
+                    val record = tripMeter.finish()?.takeUnless { ended.simulated }
                     record?.let { container.trips.add(it) }
-                    companion.onTripEnded(record, arrived = state is NavigationState.Arrived)
+                    if (!ended.simulated) companion.onTripEnded(record, arrived = state is NavigationState.Arrived)
                     _prayerStop.value = null
                     prayerAdvisor.reset()
                 }
@@ -1725,9 +1727,23 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.beacons.clear() }
     }
 
+    /** Scénario simulé au prochain guidage (Réglages › Outils de test). */
+    val simulation: StateFlow<com.masar.navigation.SimulationScenario?> = container.simulation.asStateFlow()
+
+    fun setSimulation(scenario: com.masar.navigation.SimulationScenario?) {
+        container.simulation.value = scenario
+    }
+
+    val tripQuality: StateFlow<List<com.masar.navigation.TripQualityReport>> = container.tripQuality.reports
+
+    fun clearTripQuality() {
+        viewModelScope.launch { container.tripQuality.clear() }
+    }
+
     fun clearAllData() {
         viewModelScope.launch {
             prefs.clearAll()
+            container.tripQuality.clear()
             container.notes.clear()
             container.beacons.clear()
         }

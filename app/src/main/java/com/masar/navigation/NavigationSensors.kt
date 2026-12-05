@@ -63,6 +63,8 @@ internal class NavigationSensors(context: Context, private val carSpeed: StateFl
         return odometer.take(nowMs)
     }
 
+    fun hasCarSpeed(nowMs: Long): Boolean = CarSpeed.fresh(carSpeed.value, nowMs) != null
+
     /** Vitesse de la voiture si elle la transmet, sinon [gpsSpeed]. */
     fun speed(nowMs: Long, gpsSpeed: Double): Double = CarSpeed.fresh(carSpeed.value, nowMs)?.toDouble() ?: gpsSpeed
 

@@ -125,6 +125,8 @@ fun SettingsScreen(
     update: com.masar.ui.app.UpdateState? = null,
     onInstallUpdate: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
+    /** Outils de test : scénario simulé au prochain guidage et bilans des derniers trajets. */
+    testTools: TestTools = TestTools(),
 ) {
     var showCrashLog by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -587,6 +589,14 @@ fun SettingsScreen(
                 }
             }
 
+            TestToolsSection(
+                simulation = testTools.simulation,
+                onSimulation = testTools.onSimulation,
+                reports = testTools.reports,
+                onShare = onShareCrashLog,
+                onClear = testTools.onClearReports,
+            )
+
             Section {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Label(Icons.Rounded.BugReport, stringResource(R.string.settings_crash_log), Modifier.weight(1f))
@@ -730,7 +740,7 @@ internal fun SwitchRow(icon: ImageVector, label: String, checked: Boolean, onChe
 }
 
 @Composable
-private fun <T> ChoiceRow(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
+internal fun <T> ChoiceRow(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.horizontalScroll(rememberScrollState()),

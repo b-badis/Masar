@@ -1,7 +1,6 @@
 name: CI
 
-# Dépôt public : minutes GitHub Actions gratuites. Le contrôle sur Android 14 (encore jamais lancé) reste
-# sur demande (« Run workflow ») ; une modification de la documentation seule ne lance rien.
+# Dépôt public : minutes GitHub Actions gratuites. Une modification de la documentation seule ne lance rien.
 on:
   push:
     branches: ["**"]
@@ -175,7 +174,9 @@ jobs:
   smoke-android14:
     name: Ouverture de la version release sur Android 14
     needs: build
-    if: github.event_name == 'workflow_dispatch'
+    # À chaque commit (pas pour Dependabot), en parallèle de l'émulateur Android 11 : la version optimisée par R8
+    # est ouverte et parcourue au hasard sur un Android récent. Ne bloque pas encore la publication.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

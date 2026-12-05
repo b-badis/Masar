@@ -604,4 +604,20 @@
     <string name="battery_restricted_later">Later</string>
     <string name="settings_battery_restricted">Battery restricted: guidance may stop with the screen off. Tap to choose “Unrestricted”.</string>
     <string name="navigation_uncertain_position">Uncertain position: check your direction</string>
+    <string name="settings_test_tools">Test tools</string>
+    <string name="simulation_title">Simulate the next guidance</string>
+    <string name="simulation_hint">Pick a scenario, then start a route: your position moves along the route by itself, without driving. This trip is not recorded or added to the history.</string>
+    <string name="simulation_off">Off</string>
+    <string name="simulation_normal">Normal trip</string>
+    <string name="simulation_tunnel">Tunnel</string>
+    <string name="simulation_missed_exit">Missed exit</string>
+    <string name="simulation_traffic_jam">Traffic jam</string>
+    <string name="quality_title">Recent trip reports</string>
+    <string name="quality_hint">Kept on this phone only: nothing is sent unless you share it.</string>
+    <string name="quality_empty">No trip longer than a minute yet.</string>
+    <string name="quality_line">%1$s · %2$d min · %3$s\nGPS ± %4$.0f m · signal losses %5$d (max %6$d s) · estimated %7$d s · reroutes %8$d\nGyroscope %9$d %% · car speed %10$d %% · stutter %11$s · battery %12$s</string>
+    <string name="quality_simulated">(simulated)</string>
+    <string name="quality_unknown">—</string>
+    <string name="quality_clear">Clear reports</string>
+    <string name="navigation_simulated">Simulation</string>
 </resources>

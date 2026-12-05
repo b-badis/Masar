@@ -7,7 +7,7 @@ adb uninstall com.masar >/dev/null 2>&1 || true
 adb install -r "$APK" || exit 1
 adb shell pm grant com.masar android.permission.ACCESS_FINE_LOCATION || true
 adb logcat -c
-adb shell am start -W -n com.masar/.MainActivity
+adb shell am start -W -n com.masar/.MainActivity | tee start.txt
 sleep 20
 adb logcat -d -b crash > crash.txt || true
 adb logcat -d | grep -E "AndroidRuntime|FATAL|com.masar" | tail -200 > app.txt || true
@@ -18,6 +18,15 @@ if [ -s crash.txt ] || ! adb shell pidof com.masar >/dev/null; then
   exit 1
 fi
 echo "Version release ouverte sans plantage."
+
+# Temps d'ouverture à froid (émulateur sans carte graphique : bien plus lent qu'un téléphone). Au-delà de 10 s,
+# un avertissement : une régression nette se voit d'un commit à l'autre dans le résumé de la CI.
+START_MS="$(grep -E '^TotalTime' start.txt | awk '{print $2}' | tr -d '\r')"
+if [ -n "$START_MS" ]; then
+  echo "Ouverture à froid : ${START_MS} ms"
+  [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "Ouverture à froid (API $(adb shell getprop ro.build.version.sdk | tr -d '\r')) : ${START_MS} ms" >> "$GITHUB_STEP_SUMMARY"
+  if [ "$START_MS" -gt 10000 ]; then echo "::warning::Ouverture lente : ${START_MS} ms"; fi
+fi
 
 # Robot : 1500 touchers et gestes au hasard dans toute l'appli (graine fixe : reproductible).
 # Au moindre plantage, la publication est refusée et l'erreur affichée. Un blocage (ANR) n'est qu'un

@@ -111,6 +111,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     val options by viewModel.routeOptions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val settingsLoaded by viewModel.settingsLoaded.collectAsStateWithLifecycle()
+    val simulation by viewModel.simulation.collectAsStateWithLifecycle()
+    val tripQuality by viewModel.tripQuality.collectAsStateWithLifecycle()
     val parkedCar by viewModel.parkedCar.collectAsStateWithLifecycle()
     val picked by viewModel.picked.collectAsStateWithLifecycle()
     val prayer by viewModel.prayer.collectAsStateWithLifecycle()
@@ -697,6 +699,12 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 onMapError = viewModel::reportMapError,
                 onShareTrace = { shareTrace(context, viewModel.latestGpsTrace()) },
                 onCheckUpdates = { viewModel.checkForUpdates(manual = true) },
+                testTools = com.masar.ui.settings.TestTools(
+                    simulation = simulation,
+                    onSimulation = viewModel::setSimulation,
+                    reports = tripQuality,
+                    onClearReports = viewModel::clearTripQuality,
+                ),
                 update = update,
                 onInstallUpdate = viewModel::installUpdate,
                 onDismissUpdate = viewModel::dismissUpdate,

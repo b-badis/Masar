@@ -90,6 +90,8 @@ sealed interface NavigationState {
         val liveTrafficRatio: Double? = null,
         /** Retard constaté sur la route (ralentissement, bouchon) quand le trafic en direct est inconnu. */
         val paceDelaySeconds: Int = 0,
+        /** Trajet simulé (Réglages › Outils de test) : ni historique, ni place de parking, ni trace. */
+        val simulated: Boolean = false,
     ) : NavigationState {
         /** Prochaine étape. */
         val stop: Place? get() = stops.firstOrNull()
@@ -139,6 +141,10 @@ class NavigationEngine(
     private val voiceName: () -> String? = { null },
     /** Vitesse de la voiture (Android Auto), quand elle la transmet. */
     private val carSpeed: StateFlow<CarSpeed?> = MutableStateFlow(null),
+    /** Scénario à simuler au prochain guidage (consommé au démarrage), ou null : vrai GPS. */
+    private val simulation: MutableStateFlow<SimulationScenario?> = MutableStateFlow(null),
+    /** Bilan local du trajet terminé (précision, coupures, fluidité, batterie). */
+    private val onQualityReport: (TripQualityReport) -> Unit = {},
 ) {
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow<NavigationState>(NavigationState.Idle)
@@ -164,6 +170,8 @@ class NavigationEngine(
     private val incidentAlerts = IncidentAlerts()
     private val positionFilter = PositionFilter()
     private val sensors = NavigationSensors(context, carSpeed)
+    private val diagnostics = TripDiagnostics(context)
+    private var simulated = false
     private val etaPace = EtaPace()
     private var lastRerouteFailureMs = 0L
     private var trafficJob: Job? = null
@@ -178,6 +186,9 @@ class NavigationEngine(
         stops: List<Place> = emptyList(),
     ) {
         stop()
+        val scenario = simulation.value
+        simulation.value = null
+        simulated = scenario != null
         val newScope = CoroutineScope(SupervisorJob() + worker)
         scope = newScope
         voice = VoiceGuide(appContext, InstructionLanguage.locale()).also {
@@ -196,19 +207,23 @@ class NavigationEngine(
             isMuted = muted,
             options = routeOptions,
             stops = stops,
+            simulated = simulated,
         )
         startedAtMs = SystemClock.elapsedRealtime()
         pendingDeparture = null
         sensors.start(newScope)
+        diagnostics.start()
+        val locations = scenario?.let { simulatedLocations(it) { tracker?.route } } ?: locationRepository.updates()
         newScope.launch {
             useRoute(route, announceDeparture = true)
             lastFixElapsedMs = SystemClock.elapsedRealtime()
             launch { deadReckoningLoop() }
-            locationRepository.updates().collect { onLocation(it) }
+            locations.collect { onLocation(it) }
         }
     }
 
     fun stop() {
+        diagnostics.finish(simulated)?.let(onQualityReport)
         scope?.cancel()
         scope = null
         rerouteJob = null
@@ -479,7 +494,7 @@ class NavigationEngine(
     }
 
     private suspend fun onLocation(location: Location) {
-        onRawLocation(location)
+        if (!simulated) onRawLocation(location)
         val activeTracker = tracker ?: return
         val active = _state.value as? NavigationState.Active ?: return
         val raw = sensors.enrich(rawFix(location), location.elapsedRealtimeNanos / NANOS_PER_MS)
@@ -495,6 +510,7 @@ class NavigationEngine(
         )
         lastFixElapsedMs = SystemClock.elapsedRealtime()
         lastFixAccuracy = fix.accuracyMeters
+        diagnostics.onFix(fix, gyro = fix.fusedBearingDegrees != null, carSpeed = sensors.hasCarSpeed(lastFixElapsedMs))
         updateWeakGps(active, raw.accuracyMeters)
         releaseDeparture(raw.accuracyMeters)
         lastRawPosition = raw.position
@@ -720,10 +736,12 @@ class NavigationEngine(
         }
         // Gyroscope : juste après un embranchement, un cap qui s'écarte de la route rend l'estimation douteuse.
         val uncertain = sensors.isUncertain(now, activeTracker, estimated.distanceAlongMeters)
+        diagnostics.onEstimated()
         handleProgress(active, activeTracker, estimated.copy(isUncertain = uncertain))
     }
 
     private fun reroute(active: NavigationState.Active, fix: NavigationFix) {
+        diagnostics.onReroute()
         updateActive { it.copy(isRerouting = true) }
         rerouteJob = scope?.launch {
             val result = routing.routes(
@@ -751,7 +769,7 @@ class NavigationEngine(
 
     private suspend fun onArrived(active: NavigationState.Active) {
         voice?.speak(phrases.arrived(active.route.maneuvers.lastOrNull()?.arrivalSide))
-        if (active.options.mode == TravelMode.CAR) {
+        if (active.options.mode == TravelMode.CAR && !active.simulated) {
             (lastRawPosition ?: active.progress?.position)?.let { onCarParked(it) }
         }
         _state.value = NavigationState.Arrived(active.destination)

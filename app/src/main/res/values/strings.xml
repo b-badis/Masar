@@ -620,4 +620,20 @@
     <string name="battery_restricted_later">Plus tard</string>
     <string name="settings_battery_restricted">Batterie restreinte : le guidage peut s\'arrêter écran éteint. Touchez pour choisir « Non restreinte ».</string>
     <string name="navigation_uncertain_position">Position incertaine : vérifiez la direction</string>
+    <string name="settings_test_tools">Outils de test</string>
+    <string name="simulation_title">Simuler le prochain guidage</string>
+    <string name="simulation_hint">Choisissez un scénario, puis lancez un itinéraire : la position avance toute seule le long du trajet, sans conduire. Ce trajet n\'est ni enregistré ni ajouté à l\'historique.</string>
+    <string name="simulation_off">Non</string>
+    <string name="simulation_normal">Trajet normal</string>
+    <string name="simulation_tunnel">Tunnel</string>
+    <string name="simulation_missed_exit">Sortie manquée</string>
+    <string name="simulation_traffic_jam">Bouchon</string>
+    <string name="quality_title">Bilan des derniers trajets</string>
+    <string name="quality_hint">Gardé sur ce téléphone uniquement : rien n\'est envoyé, sauf si vous le partagez.</string>
+    <string name="quality_empty">Aucun trajet de plus d\'une minute pour l\'instant.</string>
+    <string name="quality_line">%1$s · %2$d min · %3$s\nGPS ± %4$.0f m · coupures %5$d (max %6$d s) · estimée %7$d s · recalculs %8$d\nGyroscope %9$d %% · vitesse voiture %10$d %% · saccades %11$s · batterie %12$s</string>
+    <string name="quality_simulated">(simulé)</string>
+    <string name="quality_unknown">—</string>
+    <string name="quality_clear">Effacer les bilans</string>
+    <string name="navigation_simulated">Simulation</string>
 </resources>

@@ -30,6 +30,7 @@ import com.masar.navigation.tunnel.BeaconScanner
 import com.masar.navigation.tunnel.BeaconStore
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Point unique de création des dépendances (injection manuelle, sans bibliothèque : appli plus légère).
@@ -99,8 +100,19 @@ class AppContainer(context: Context) {
     /** Vitesse de la voiture transmise par Android Auto (null : pas de voiture, refus ou indisponible). */
     val carSpeed = kotlinx.coroutines.flow.MutableStateFlow<com.masar.navigation.CarSpeed?>(null)
 
+    /** Scénario d'essai sans conduire pour le prochain guidage (Réglages › Outils de test). */
+    val simulation = kotlinx.coroutines.flow.MutableStateFlow<com.masar.navigation.SimulationScenario?>(null)
+
+    /** Bilans locaux des derniers trajets. */
+    val tripQuality = com.masar.data.trips.TripQualityStore(appContext)
+    private val backgroundScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + io)
+
     val navigation = NavigationEngine(
         carSpeed = carSpeed,
+        simulation = simulation,
+        onQualityReport = { report ->
+            backgroundScope.launch { tripQuality.add(report) }
+        },
         context = appContext,
         locationRepository = location,
         routing = routing,
