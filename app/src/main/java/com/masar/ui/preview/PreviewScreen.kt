@@ -763,6 +763,7 @@ private fun ParkingSuggestionRow(ranked: com.masar.data.places.RankedPoi, onClic
         else -> null
     }
     val details = listOfNotNull(
+        stringResource(R.string.parking_usual).takeIf { ranked.usual },
         stringResource(
             R.string.places_walk,
             Formatters.duration(context, ranked.distanceMeters * WALK_SECONDS_PER_METER),

@@ -225,6 +225,7 @@
     <string name="preview_park_title">Parking</string>
     <string name="preview_park_all">See all</string>
     <string name="preview_park_go">Go to this car park</string>
+    <string name="parking_usual">Your usual car park</string>
     <string name="parking_hourly">€%1$s/h</string>
     <string name="parking_unnamed">Car park</string>
     <string name="settings_traffic">Traffic on the route</string>

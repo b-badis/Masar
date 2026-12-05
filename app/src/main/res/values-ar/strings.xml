@@ -233,6 +233,7 @@
     <string name="preview_park_title">الوقوف</string>
     <string name="preview_park_all">عرض الكل</string>
     <string name="preview_park_go">الذهاب إلى هذا الموقف</string>
+    <string name="parking_usual">موقفك المعتاد</string>
     <string name="parking_hourly">%1$s €/س</string>
     <string name="parking_unnamed">موقف سيارات</string>
     <string name="settings_traffic">حركة المرور على الطريق</string>

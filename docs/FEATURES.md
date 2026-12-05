@@ -424,7 +424,7 @@ En Tunisie, OpenStreetMap uniquement.
 - [ ] Le classement « Recommandé » combine : temps de marche (poids 50 %), prix pour la durée (35 %), disponibilité / fermeture (15 %). Un parking fermé à l'heure d'arrivée est exclu.
 - [ ] Les suggestions sont aussi affichées sur la carte, avec le prix dans la bulle.
 - [ ] Un tap = le parking devient la destination ; à l'arrivée, l'itinéraire à pied vers la vraie destination est proposé et la position de la voiture est enregistrée (N1).
-- [ ] Parkings favoris : je peux marquer « mon parking habituel » pour un lieu ; il est alors proposé en premier.
+- [x] Parking habituel : un parking choisi au moins deux fois pour la même destination est proposé en premier (aperçu et à 800 m de l'arrivée), même sans réseau ; appris sur le téléphone, jamais envoyé.
 
 ### O2 — Lieux sur la route · **M**
 **En tant que** conducteur en route, **je veux** trouver un arrêt sans faire un grand détour.

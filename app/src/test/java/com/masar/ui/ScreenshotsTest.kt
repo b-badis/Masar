@@ -399,26 +399,97 @@ class ScreenshotsTest {
         capture("09-guidage-paysage") { NavigationContent() }
     }
 
-    @Composable
-    private fun NavigationContent() {
+    /** Sortie 12 vers Lyon sur autoroute, dans le dernier kilomètre : la vue d'échangeur s'affiche. */
+    private val motorwayExit: Route = route.copy(
+        maneuvers = route.maneuvers.mapIndexed { i, maneuver ->
+            if (i != 1) {
+                maneuver
+            } else {
+                maneuver.copy(
+                    type = ManeuverType.EXIT_RIGHT,
+                    instruction = "Prenez la sortie 12 vers Lyon.",
+                    streetName = "A7",
+                    exitNumber = "12",
+                    exitToward = listOf("Lyon", "Vienne"),
+                )
+            }
+        },
+    )
+
+    @Test
+    fun navigationJunction() = capture("41-guidage-echangeur") { NavigationContent(motorwayExit, 650.0, 112, 130) }
+
+    @Test
+    fun navigationJunctionDark() = capture("42-guidage-echangeur-sombre", dark = true) {
+        NavigationContent(motorwayExit, 650.0, 112, 130)
+    }
+
+    @Test
+    fun navigationJunctionArabic() = capture("43-guidage-echangeur-arabe", arabic = true) {
+        NavigationContent(motorwayExit, 650.0, 112, 130)
+    }
+
+    /** À 800 m de l'arrivée : mon parking habituel proposé. */
+    @Test
+    fun arrivalUsualParking() = capture("44-parking-habituel") {
         NavigationScreen(
             speedDisplay = com.masar.data.prefs.SpeedDisplay.ALWAYS,
             state = NavigationState.Active(
                 destination = destination,
                 route = route,
                 progress = RouteProgress(
-                    position = GeoPoint(48.85, 2.305),
+                    position = GeoPoint(48.85, 2.32),
                     bearingDegrees = 90f,
-                    shapeIndex = 5,
-                    nextManeuverIndex = 1,
-                    distanceToNextManeuverMeters = 180.0,
-                    remainingDistanceMeters = 6200.0,
-                    remainingSeconds = 980.0,
-                    speedKmh = 47,
+                    shapeIndex = 20,
+                    nextManeuverIndex = 3,
+                    distanceToNextManeuverMeters = 750.0,
+                    remainingDistanceMeters = 750.0,
+                    remainingSeconds = 120.0,
+                    speedKmh = 32,
                     isOffRoute = false,
                     hasArrived = false,
                 ),
                 speedLimitKmh = 50,
+                isOverSpeed = false,
+                isRerouting = false,
+                isMuted = false,
+                options = RouteOptions(),
+            ),
+            nextPrayer = null,
+            arrivalParking = com.masar.data.places.RankedPoi(
+                Poi(-1, PoiCategory.PARKING, "Parking du Port", GeoPoint(48.851, 2.33), mapOf("fee" to "yes")),
+                distanceMeters = 180.0,
+                usual = true,
+            ),
+            actions = NavigationActions(noop, noop, noop, noop, {}, noop, {}, noop, {}, {}),
+        )
+    }
+
+    @Composable
+    private fun NavigationContent(
+        shownRoute: Route = route,
+        toManeuver: Double = 180.0,
+        speed: Int = 47,
+        limit: Int = 50,
+    ) {
+        NavigationScreen(
+            speedDisplay = com.masar.data.prefs.SpeedDisplay.ALWAYS,
+            state = NavigationState.Active(
+                destination = destination,
+                route = shownRoute,
+                progress = RouteProgress(
+                    position = GeoPoint(48.85, 2.305),
+                    bearingDegrees = 90f,
+                    shapeIndex = 5,
+                    nextManeuverIndex = 1,
+                    distanceToNextManeuverMeters = toManeuver,
+                    remainingDistanceMeters = 6200.0,
+                    remainingSeconds = 980.0,
+                    speedKmh = speed,
+                    isOffRoute = false,
+                    hasArrived = false,
+                ),
+                speedLimitKmh = limit,
                 isOverSpeed = false,
                 isRerouting = false,
                 isMuted = false,

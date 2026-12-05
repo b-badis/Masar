@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -385,7 +386,8 @@ private fun ActiveGuidance(
             if (junction != null && nearJunction && roomForJunction) {
                 JunctionView(
                     junction,
-                    night = androidx.compose.foundation.isSystemInDarkTheme(),
+                    // Le thème de Masar (nuit au coucher du soleil), pas celui du téléphone.
+                    night = MaterialTheme.colorScheme.surface.luminance() < HALF_LUMINANCE,
                     Modifier.padding(top = 8.dp),
                 )
             }
@@ -1165,6 +1167,7 @@ private fun ArrivalParkingCard(
         maximumFractionDigits = 2
     }
     val details = listOfNotNull(
+        stringResource(R.string.parking_usual).takeIf { parking.usual },
         stringResource(R.string.arrival_parking_distance, Formatters.distance(context, parking.distanceMeters)),
         poi.hourlyPrice?.let { stringResource(R.string.parking_hourly, money.format(it)) },
     ).joinToString(" · ")
@@ -1203,6 +1206,7 @@ private const val MINUTES_PER_HOUR_INT = 60
 private const val REPORT_COLUMNS = 3
 private const val VOICE_HINT_MS = 2_000L
 private val LANDSCAPE_PANEL_WIDTH = 380.dp
+private const val HALF_LUMINANCE = 0.5f
 private const val MS_PER_SECOND = 1000L
 private const val PRAYER_MARGIN_SECONDS = 15 * 60
 private const val THEN_MAX_GAP_METERS = 400.0

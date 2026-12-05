@@ -17,6 +17,8 @@ data class RankedPoi(
     val detourSeconds: Double? = null,
     /** Ouvert au moment où j'y arriverai ; null si les horaires sont inconnus. */
     val openOnArrival: Boolean? = null,
+    /** Mon parking habituel pour cette destination (choisi au moins deux fois). */
+    val usual: Boolean = false,
 )
 
 enum class ParkingSort { RECOMMENDED, CLOSEST, CHEAPEST }

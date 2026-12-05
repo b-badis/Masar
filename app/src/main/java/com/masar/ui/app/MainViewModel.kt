@@ -17,6 +17,7 @@ import com.masar.data.notes.RoadNoteType
 import com.masar.data.offline.PackInfo
 import com.masar.data.offline.ParkingZone
 import com.masar.data.offline.StreetParkingInfo
+import com.masar.data.parking.UsualParkings
 import com.masar.data.places.NextPrayerFilter
 import com.masar.data.places.ParkingSort
 import com.masar.data.places.PlaceRanking
@@ -641,6 +642,26 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             PlaceKind.FAVORITE,
         )
         viewModelScope.launch { prefs.setParkedCar(car) }
+        // Garé à la main peu après être arrivé : la place compte pour la destination (parking habituel).
+        val arrival = lastArrival?.takeIf { System.currentTimeMillis() - it.second < LEARN_AFTER_ARRIVAL_MS }
+        (_walkAfterParking.value?.location ?: arrival?.first)?.let { learnParking(it, picked.point, null) }
+    }
+
+    private var lastArrival: Pair<GeoPoint, Long>? = null
+    private var lastLearned: Pair<GeoPoint, Long>? = null
+
+    /** Retient un parking choisi pour une destination, une seule fois par visite (6 h). */
+    private fun learnParking(destination: GeoPoint, parking: GeoPoint, name: String?) {
+        val now = System.currentTimeMillis()
+        val previous = lastLearned
+        if (previous != null &&
+            now - previous.second < SAME_VISIT_MS &&
+            com.masar.core.geo.GeoMath.distanceMeters(previous.first, destination) <= UsualParkings.SAME_DESTINATION_M
+        ) {
+            return
+        }
+        lastLearned = destination to now
+        viewModelScope.launch { container.usualParkings.record(destination, parking, name) }
     }
 
     // --- Aperçu d'itinéraire ----------------------------------------------------------------------
@@ -675,19 +696,21 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private fun loadNearbyParkings(destination: Place) {
         viewModelScope.launch {
             val result = container.places.around(PoiCategory.PARKING, destination.location, NEARBY_PARKING_RADIUS_M)
-            val ranked = (result as? Outcome.Success)?.value
+            val found = (result as? Outcome.Success)?.value
                 ?.let { container.parisParkingPrices.enrich(it, destination.location, NEARBY_PARKING_RADIUS_M) }
                 ?.filter { it.fitsHeight(settings.value.vehicleHeightM) }
                 ?.let { PlaceRanking.around(it, destination.location, LocalDateTime.now()) }
                 ?.let { PlaceRanking.parkings(it, ParkingSort.RECOMMENDED) }
-                ?.take(NEARBY_PARKING_COUNT)
                 .orEmpty()
+            val usual = container.usualParkings.usualFor(destination.location)
+            val ranked = UsualParkings.withUsual(found, usual, destination.location).take(NEARBY_PARKING_COUNT)
             updatePreview { if (it.destination == destination) it.copy(nearbyParkings = ranked) else it }
         }
     }
 
     /** Toucher un parking proposé dans l'aperçu : on y va directement. */
     fun parkAt(poi: Poi) {
+        (_screen.value as? Screen.Preview)?.destination?.let { learnParking(it.location, poi.location, poi.name) }
         showPreview(
             Place.of(
                 name = poi.name ?: poi.brand ?: "",
@@ -939,6 +962,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                         ),
                     )
                 }
+                if (state is NavigationState.Arrived) {
+                    lastArrival =
+                        state.destination.location to System.currentTimeMillis()
+                }
                 val ended = previous as? NavigationState.Active
                 if (ended != null && state !is NavigationState.Active) {
                     container.activeTrips.clear()
@@ -1149,23 +1176,18 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         ) {
             return
         }
-        val found =
-            (
-                container.places.around(
-                    PoiCategory.PARKING,
-                    destination,
-                    ARRIVAL_PARKING_RADIUS_M,
-                ) as? Outcome.Success
-                )?.value
-                ?: return
+        // Sans réseau, le parking habituel reste proposé (il vient de mes visites, pas d'Internet).
+        val found = (
+            container.places.around(PoiCategory.PARKING, destination, ARRIVAL_PARKING_RADIUS_M) as? Outcome.Success
+            )?.value.orEmpty()
         val enriched = container.parisParkingPrices.enrich(found, destination, ARRIVAL_PARKING_RADIUS_M)
             .filter { it.fitsHeight(settings.value.vehicleHeightM) }
-        val best =
-            PlaceRanking.parkings(
-                PlaceRanking.around(enriched, destination, LocalDateTime.now()),
-                ParkingSort.RECOMMENDED,
-            )
-                .firstOrNull { it.distanceMeters > MIN_PARKING_DISTANCE_M } ?: return
+        val ranked = PlaceRanking.parkings(
+            PlaceRanking.around(enriched, destination, LocalDateTime.now()),
+            ParkingSort.RECOMMENDED,
+        )
+        val best = UsualParkings.withUsual(ranked, container.usualParkings.usualFor(destination), destination)
+            .firstOrNull { it.distanceMeters > MIN_PARKING_DISTANCE_M } ?: return
         if (engine.state.value is NavigationState.Active) _arrivalParking.value = best
     }
 
@@ -1180,6 +1202,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         if (accept) {
             _walkAfterParking.value = (engine.state.value as? NavigationState.Active)?.destination
             val poi = parking.poi
+            _walkAfterParking.value?.let { learnParking(it.location, poi.location, poi.name) }
             engine.changeDestination(Place.of(poi.name ?: poi.brand ?: "Parking", "", poi.location, PlaceKind.POI))
         }
     }
@@ -1744,6 +1767,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             prefs.clearAll()
             container.tripQuality.clear()
+            container.usualParkings.clear()
             container.notes.clear()
             container.beacons.clear()
         }
@@ -1858,6 +1882,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         const val ARRIVAL_PARKING_M = 800.0
         const val ARRIVAL_PARKING_RADIUS_M = 400
         const val MIN_PARKING_DISTANCE_M = 30.0
+        const val LEARN_AFTER_ARRIVAL_MS = 2 * 60 * 60 * 1000L
+        const val SAME_VISIT_MS = 6 * 60 * 60 * 1000L
         const val ETA_GRID = 100.0 // ~1 km
         const val MIN_ETA_DISTANCE_M = 300.0
         const val SEARCH_DEBOUNCE_MS = 300L

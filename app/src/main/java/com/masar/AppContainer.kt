@@ -105,6 +105,7 @@ class AppContainer(context: Context) {
 
     /** Bilans locaux des derniers trajets. */
     val tripQuality = com.masar.data.trips.TripQualityStore(appContext)
+    val usualParkings = com.masar.data.parking.UsualParkingStore(appContext)
     private val backgroundScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + io)
 
     val navigation = NavigationEngine(

@@ -234,6 +234,7 @@
     <string name="preview_park_title">Se garer</string>
     <string name="preview_park_all">Tout voir</string>
     <string name="preview_park_go">Aller à ce parking</string>
+    <string name="parking_usual">Votre parking habituel</string>
     <string name="parking_hourly">%1$s €/h</string>
     <string name="parking_unnamed">Parking</string>
     <string name="settings_traffic">Circulation sur le trajet</string>

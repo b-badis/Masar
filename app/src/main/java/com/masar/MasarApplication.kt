@@ -48,6 +48,7 @@ class MasarApplication : Application() {
             container.mosqueTimes.load()
             container.trips.load()
             container.tripQuality.load()
+            container.usualParkings.load()
             container.basemaps.load()
             container.offlinePacks.load()
             // Données hors ligne déjà installées : mises à jour d'elles-mêmes quand une version plus récente

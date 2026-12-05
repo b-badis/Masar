@@ -34,7 +34,7 @@ quelques points du trajet (météo, trafic TomTom, lieux). Aucun identifiant n'e
 requêtes ne contient que le nom et la version de l'appli. Les cartes et les lieux hors ligne évitent la
 plupart de ces requêtes.
 
-Restent sur le téléphone, jamais envoyés : Maison, Travail, favoris, historique, carnet de trajets, voiture
+Restent sur le téléphone, jamais envoyés : Maison, Travail, favoris, historique, carnet de trajets, parkings habituels, voiture
 garée et sa photo, balises des tunnels, enregistrements GPS (partagés seulement à la main), journal des
 plantages, rendez-vous de l'agenda. La clé TomTom est chiffrée avec le Keystore d'Android. La sauvegarde
 manuelle (Réglages › Données) n'est pas chiffrée : c'est un fichier personnel.
