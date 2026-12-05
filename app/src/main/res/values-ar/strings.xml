@@ -634,4 +634,9 @@
     <string name="prayer_stop_near_arrival">%1$s، على بعد %2$s من الوجهة</string>
     <string name="prayer_stop_first">أولاً</string>
     <string name="prayer_stop_after">بعد الوصول</string>
+    <string name="battery_restricted_title">قد توقف إعدادات البطارية التوجيه</string>
+    <string name="battery_restricted_text">هذا الهاتف يُنيم التطبيقات عند إطفاء الشاشة: قد يتوقف الصوت وتتبّع الموقع أثناء الرحلة. في إعدادات مسار، اختر البطارية › غير مقيّدة.</string>
+    <string name="battery_restricted_open">فتح الإعدادات</string>
+    <string name="battery_restricted_later">لاحقًا</string>
+    <string name="settings_battery_restricted">البطارية مقيّدة: قد يتوقف التوجيه عند إطفاء الشاشة. المس لاختيار «غير مقيّدة».</string>
 </resources>

@@ -614,4 +614,9 @@
     <string name="prayer_stop_near_arrival">%1$s, à %2$s de l\'arrivée</string>
     <string name="prayer_stop_first">D\'abord</string>
     <string name="prayer_stop_after">Après l\'arrivée</string>
+    <string name="battery_restricted_title">La batterie peut couper le guidage</string>
+    <string name="battery_restricted_text">Ce téléphone met les applis en veille écran éteint : la voix et le suivi de position peuvent s\'arrêter en plein trajet. Dans les réglages de Masar, choisissez Batterie › Non restreinte.</string>
+    <string name="battery_restricted_open">Ouvrir les réglages</string>
+    <string name="battery_restricted_later">Plus tard</string>
+    <string name="settings_battery_restricted">Batterie restreinte : le guidage peut s\'arrêter écran éteint. Touchez pour choisir « Non restreinte ».</string>
 </resources>

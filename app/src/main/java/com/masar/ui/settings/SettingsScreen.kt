@@ -390,6 +390,7 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                BatteryRestrictionRow()
             }
 
             Section {
@@ -799,3 +800,25 @@ private const val MINUTES_PER_HOUR = 60
 
 /** Heures de départ proposées pour l'alerte (6 h 30 à 9 h), en minutes depuis minuit. */
 private val DEPARTURE_TIMES: List<Int?> = listOf(null, 390, 420, 450, 480, 510, 540)
+
+/** Batterie « optimisée » sur un téléphone qui ferme les applis : rappel, et accès direct au bon réglage. */
+@Composable
+private fun BatteryRestrictionRow() {
+    val context = LocalContext.current
+    var restricted by androidx.compose.runtime.remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        restricted = com.masar.core.power.BackgroundRestrictions.isRestricted(context)
+    }
+    if (!restricted) return
+    androidx.compose.material3.TextButton(
+        onClick = { com.masar.core.power.BackgroundRestrictions.openSettings(context) },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Icon(Icons.Rounded.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+        Text(
+            stringResource(R.string.settings_battery_restricted),
+            modifier = Modifier.padding(start = 8.dp).weight(1f),
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}

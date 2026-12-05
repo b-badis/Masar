@@ -9,6 +9,10 @@ data class NavigationFix(
     val accuracyMeters: Float,
     val speedMetersPerSecond: Float?,
     val bearingDegrees: Float?,
+    /** Incertitude de la vitesse Doppler (m/s), quand le GPS la donne. */
+    val speedAccuracyMps: Float? = null,
+    /** Incertitude du cap (degrés), quand le GPS la donne. */
+    val bearingAccuracyDegrees: Float? = null,
 )
 
 data class RouteProgress(
@@ -41,10 +45,14 @@ class RouteProgressTracker(val route: Route) {
     private var offRouteCount = 0
     private var lastAlong = -1.0
 
+    /** Derniers écarts au tracé (m) de positions fiables en roulant : détecte une bretelle qui s'éloigne. */
+    private val recentOffsets = ArrayDeque<Double>()
+
     val needsReroute: Boolean get() = offRouteCount >= OFF_ROUTE_FIXES_BEFORE_REROUTE
 
     fun resetOffRoute() {
         offRouteCount = 0
+        recentOffsets.clear()
     }
 
     fun update(fix: NavigationFix): RouteProgress {
@@ -131,15 +139,38 @@ class RouteProgressTracker(val route: Route) {
         )
         val bearing = fix.bearingDegrees
         val moving = (fix.speedMetersPerSecond ?: 0f) >= HEADING_MIN_MPS
-        if (bearing == null || !moving) return projection.offRouteMeters > margin
+        if (bearing == null || !moving) {
+            recentOffsets.clear()
+            return projection.offRouteMeters > margin
+        }
         val segment = projection.segmentIndex.coerceAtMost(geometry.points.size - 2)
         val road = com.masar.core.geo.GeoMath.bearingDegrees(geometry.points[segment], geometry.points[segment + 1])
         val gap = angleBetween(bearing.toDouble(), road)
+        val drifting = isDrifting(projection.offRouteMeters, fix, gap)
         return when {
             gap > WRONG_WAY_DEGREES && projection.offRouteMeters > WRONG_WAY_MIN_METERS -> true
             gap > DIVERGING_DEGREES -> projection.offRouteMeters > DIVERGING_OFF_ROUTE_METERS
+            drifting -> true
             else -> projection.offRouteMeters > margin
         }
+    }
+
+    /**
+     * Bretelle manquée ou route parallèle qui s'éloigne en biais : l'écart au tracé grandit à chaque position
+     * (8 m au moins sur les 4 dernières), dépasse déjà 20 m, et le cap diffère de celui de la route. Une route
+     * parallèle à écart constant ou le simple bruit du GPS ne déclenchent rien.
+     */
+    private fun isDrifting(offset: Double, fix: NavigationFix, gap: Double): Boolean {
+        if (fix.accuracyMeters > DRIFT_MAX_ACCURACY_METERS) {
+            recentOffsets.clear()
+            return false
+        }
+        recentOffsets.addLast(offset)
+        while (recentOffsets.size > DRIFT_FIXES + 1) recentOffsets.removeFirst()
+        if (recentOffsets.size <= DRIFT_FIXES) return false
+        val growing = recentOffsets.zipWithNext().all { (a, b) -> b > a }
+        val growth = recentOffsets.last() - recentOffsets.first()
+        return growing && growth >= DRIFT_GROWTH_METERS && offset > DRIFT_MIN_METERS && gap >= DRIFT_MIN_DEGREES
     }
 
     private fun angleBetween(a: Double, b: Double): Double {
@@ -190,6 +221,11 @@ class RouteProgressTracker(val route: Route) {
         const val WRONG_WAY_MIN_METERS = 8.0
         const val DIVERGING_DEGREES = 35.0
         const val DIVERGING_OFF_ROUTE_METERS = 30.0
+        const val DRIFT_FIXES = 4
+        const val DRIFT_GROWTH_METERS = 8.0
+        const val DRIFT_MIN_METERS = 20.0
+        const val DRIFT_MIN_DEGREES = 8.0
+        const val DRIFT_MAX_ACCURACY_METERS = 20f
         const val FULL_CIRCLE = 360.0
         const val BEARING_LOOKAHEAD_METERS = 20.0
         const val LOCAL_SEARCH_LIMIT_METERS = 40.0

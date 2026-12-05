@@ -539,6 +539,8 @@ class NavigationEngine(
         // Position sans vitesse (fréquent en ville) : la dernière vitesse connue, plutôt qu'un « – ».
         speedMetersPerSecond = if (location.hasSpeed()) location.speed else lastSpeedMps.toFloat(),
         bearingDegrees = if (location.hasBearing()) location.bearing else null,
+        speedAccuracyMps = location.speedAccuracyMetersPerSecond.takeIf { location.hasSpeedAccuracy() },
+        bearingAccuracyDegrees = location.bearingAccuracyDegrees.takeIf { location.hasBearingAccuracy() },
     )
 
     private suspend fun handleProgress(

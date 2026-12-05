@@ -53,8 +53,9 @@ class PositionFilter(
         east.correctPosition(x, accuracy * accuracy)
         north.correctPosition(y, accuracy * accuracy)
         fix.velocity()?.let { (ve, vn) ->
-            east.correctVelocity(ve, DOPPLER_VARIANCE)
-            north.correctVelocity(vn, DOPPLER_VARIANCE)
+            val variance = fix.velocityVariance()
+            east.correctVelocity(ve, variance)
+            north.correctVelocity(vn, variance)
         }
         val speed = hypot(east.v, north.v)
         val bearing = if (speed >= MIN_HEADING_MPS) {
@@ -129,11 +130,26 @@ class PositionFilter(
         const val MIN_ACCURACY_M = 3.0
         const val MAX_ACCURACY_M = 100.0
         const val RESET_DISTANCE_M = 150.0
-        const val DOPPLER_VARIANCE = 0.5 * 0.5
+        const val DOPPLER_SIGMA = 0.5
+        const val DOPPLER_VARIANCE = DOPPLER_SIGMA * DOPPLER_SIGMA
         const val INITIAL_SPEED_VARIANCE = 100.0
         const val MIN_HEADING_MPS = 2.0
         const val FULL_CIRCLE = 360.0
         const val METERS_PER_DEGREE = 111_320.0
+
+        /**
+         * Confiance dans la vitesse du GPS : son incertitude annoncée (vitesse et cap) quand il la donne.
+         * Un cap incertain à grande vitesse fausse beaucoup la direction du mouvement.
+         */
+        fun NavigationFix.velocityVariance(): Double {
+            val speedAcc = speedAccuracyMps?.toDouble()
+            val bearingAcc = bearingAccuracyDegrees?.toDouble()
+            if (speedAcc == null && bearingAcc == null) return DOPPLER_VARIANCE
+            val speed = speedMetersPerSecond?.toDouble() ?: 0.0
+            val along = speedAcc ?: DOPPLER_SIGMA
+            val across = speed * Math.toRadians(bearingAcc ?: 0.0)
+            return (along * along + across * across).coerceAtLeast(DOPPLER_VARIANCE)
+        }
 
         fun NavigationFix.velocity(): Pair<Double, Double>? {
             val speed = speedMetersPerSecond?.toDouble() ?: return null

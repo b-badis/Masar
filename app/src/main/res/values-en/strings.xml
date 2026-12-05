@@ -598,4 +598,9 @@
     <string name="prayer_stop_near_arrival">%1$s, %2$s from your destination</string>
     <string name="prayer_stop_first">First</string>
     <string name="prayer_stop_after">After arriving</string>
+    <string name="battery_restricted_title">Battery settings may stop guidance</string>
+    <string name="battery_restricted_text">This phone puts apps to sleep when the screen is off: voice and location tracking may stop mid-trip. In Masar\'s settings, choose Battery › Unrestricted.</string>
+    <string name="battery_restricted_open">Open settings</string>
+    <string name="battery_restricted_later">Later</string>
+    <string name="settings_battery_restricted">Battery restricted: guidance may stop with the screen off. Tap to choose “Unrestricted”.</string>
 </resources>

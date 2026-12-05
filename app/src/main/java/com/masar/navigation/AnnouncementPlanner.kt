@@ -35,7 +35,7 @@ class AnnouncementPlanner(
             maneuver.verbalPre ?: maneuver.instruction
         } else {
             phrases.inDistance(
-                progress.distanceToNextManeuverMeters,
+                spokenDistance(progress),
                 maneuver.verbalAlert ?: maneuver.verbalPre ?: maneuver.instruction,
             )
         }
@@ -49,7 +49,7 @@ class AnnouncementPlanner(
         val all = thresholdsFor(progress.speedKmh ?: 0)
         // Messages importants : seulement les deux dernières annonces de chaque manœuvre.
         val thresholds = if (importantOnly()) all.takeLast(IMPORTANT_STAGES) else all
-        val distance = progress.distanceToNextManeuverMeters
+        val distance = spokenDistance(progress)
         // Étape franchie la plus proche de la manœuvre ; les étapes plus lointaines sont alors sautées.
         val crossed = thresholds.indices.reversed().firstOrNull { i -> distance <= thresholds[i] } ?: return null
         val stage = thresholds.lastIndex - crossed
@@ -59,7 +59,17 @@ class AnnouncementPlanner(
         return stage
     }
 
+    /**
+     * Distance au moment où la voix parlera : la synthèse met environ une seconde à démarrer, pendant laquelle
+     * on avance encore. Sans cela, « dans 100 m » est entendu à 85 m sur une nationale.
+     */
+    private fun spokenDistance(progress: RouteProgress): Double {
+        val speedMps = (progress.speedKmh ?: 0) / KMH_PER_MPS
+        return (progress.distanceToNextManeuverMeters - speedMps * SPEECH_LATENCY_SECONDS).coerceAtLeast(0.0)
+    }
+
     companion object {
+        private const val SPEECH_LATENCY_SECONDS = 1.0
         private const val IMPORTANT_STAGES = 2
         private const val HIGHWAY_KMH = 90
         private const val ROAD_KMH = 50

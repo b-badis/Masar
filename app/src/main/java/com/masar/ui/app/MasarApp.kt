@@ -48,6 +48,7 @@ import com.masar.R
 import com.masar.core.crash.CrashLog
 import com.masar.core.geo.GeoPoint
 import com.masar.core.geo.RouteGeometry
+import com.masar.core.power.BackgroundRestrictions
 import com.masar.data.external.ExternalDestinationParser
 import com.masar.data.notes.RoadNoteType
 import com.masar.data.places.PoiCategory
@@ -769,6 +770,37 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
             )
         }
 
+        // Téléphone qui coupe les applis écran éteint (Samsung…) : prévenir une fois, avant un trajet.
+        var batteryRestricted by remember { mutableStateOf(false) }
+        LaunchedEffect(settingsLoaded, settings.onboardingDone) {
+            batteryRestricted = settingsLoaded &&
+                settings.onboardingDone &&
+                TIP_BATTERY !in settings.tipsSeen &&
+                BackgroundRestrictions.isRestricted(context)
+        }
+        if (batteryRestricted && screen is Screen.Home && crashReport == null) {
+            val dismiss = {
+                batteryRestricted = false
+                viewModel.tipSeen(TIP_BATTERY)
+            }
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = dismiss,
+                title = { androidx.compose.material3.Text(stringResource(R.string.battery_restricted_title)) },
+                text = { androidx.compose.material3.Text(stringResource(R.string.battery_restricted_text)) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        dismiss()
+                        BackgroundRestrictions.openSettings(context)
+                    }) { androidx.compose.material3.Text(stringResource(R.string.battery_restricted_open)) }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = dismiss) {
+                        androidx.compose.material3.Text(stringResource(R.string.battery_restricted_later))
+                    }
+                },
+            )
+        }
+
         // Premiers pas, une seule fois (et jamais en plein guidage).
         if (settingsLoaded && !settings.onboardingDone && screen is Screen.Home) {
             val finish = { viewModel.updateSettings { it.copy(onboardingDone = true) } }
@@ -984,6 +1016,7 @@ private fun OfflineBanner(modifier: Modifier = Modifier) {
 private const val TIP_MAP_ROUTES = "map_routes"
 private const val TIP_REPEAT = "repeat_instruction"
 private const val TIP_LONG_PRESS = "map_long_press"
+private const val TIP_BATTERY = "battery_restricted"
 private const val TIP_DELAY_MS = 4_000L
 
 /** Écrans où le réseau compte (recherche, itinéraires) : le bandeau « Hors connexion » y est utile. */

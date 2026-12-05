@@ -36,6 +36,7 @@ class MasarApplication : Application() {
         CrashLog.install(this)
         if (!NativeMap.unavailable) MapLibre.getInstance(this)
         container = AppContainer(this)
+        applicationScope.launch(Dispatchers.IO) { CrashLog.recordExitReasons(this@MasarApplication) }
         applicationScope.launch {
             container.preferences.load()
             com.masar.data.trips.DepartureAlert.schedule(
