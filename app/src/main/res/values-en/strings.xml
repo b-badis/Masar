@@ -620,4 +620,7 @@
     <string name="quality_unknown">—</string>
     <string name="quality_clear">Clear reports</string>
     <string name="navigation_simulated">Simulation</string>
+    <string name="junction_exit_right">Exit on the right</string>
+    <string name="junction_exit_left">Exit on the left</string>
+    <string name="junction_lanes">recommended lanes: %1$s</string>
 </resources>

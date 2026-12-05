@@ -656,4 +656,7 @@
     <string name="quality_unknown">—</string>
     <string name="quality_clear">مسح التقييمات</string>
     <string name="navigation_simulated">محاكاة</string>
+    <string name="junction_exit_right">المخرج على اليمين</string>
+    <string name="junction_exit_left">المخرج على اليسار</string>
+    <string name="junction_lanes">المسارات المقترحة: %1$s</string>
 </resources>

@@ -74,6 +74,7 @@ import com.masar.data.notes.RoadNoteType
 import com.masar.data.prayer.NextPrayer
 import com.masar.data.prefs.SpeedDisplay
 import com.masar.data.traffic.TrafficIncident
+import com.masar.navigation.JunctionPlan
 import com.masar.navigation.NavigationState
 import com.masar.navigation.remainingSeconds
 import com.masar.ui.components.IconBadge
@@ -219,6 +220,8 @@ private fun RouteChoicesSheet(
 private const val SECONDS_PER_MINUTE = 60.0
 private const val CLOCK_TICK_MS = 15_000L
 private const val CALM_MANEUVER_METERS = 300.0
+private const val JUNCTION_MIN_M = 30.0
+private const val JUNCTION_MAX_M = 1_000.0
 
 /** Actions de l'écran de guidage, regroupées pour garder des signatures lisibles. */
 data class NavigationActions(
@@ -374,6 +377,18 @@ private fun ActiveGuidance(
                 beaconAssisted = state.beaconAssisted,
                 compact = landscape,
             )
+            // Échangeur : schéma de la bretelle dans le dernier kilomètre avant une sortie de voie rapide.
+            val junction = remember(state.route, nextIndex) { JunctionPlan.of(state.route, nextIndex) }
+            val nearJunction =
+                progress?.distanceToNextManeuverMeters?.let { it in JUNCTION_MIN_M..JUNCTION_MAX_M } == true
+            val roomForJunction = !landscape && !actions.simpleMode && !state.isRerouting
+            if (junction != null && nearJunction && roomForJunction) {
+                JunctionView(
+                    junction,
+                    night = androidx.compose.foundation.isSystemInDarkTheme(),
+                    Modifier.padding(top = 8.dp),
+                )
+            }
             if (actions.showRepeatTip) {
                 com.masar.ui.preview.OneTimeTip(
                     stringResource(R.string.tip_repeat),

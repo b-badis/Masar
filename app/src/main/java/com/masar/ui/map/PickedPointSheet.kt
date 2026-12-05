@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,11 +49,13 @@ class PickedPointActions(
     val onSaveHome: () -> Unit,
     val onSaveWork: () -> Unit,
     val onDismiss: () -> Unit,
+    /** Partager le point (WhatsApp, SMS…) : nom, adresse et lien de carte. */
+    val onShare: () -> Unit = {},
 )
 
 /**
- * Appui long sur la carte : l'adresse du point, puis « Y aller », « Ajouter comme étape », « Je suis garé ici »
- * et « Enregistrer » (favori, Maison, Travail). Se ferme en touchant la carte ou en glissant vers le bas.
+ * Appui long sur la carte : l'adresse du point, puis « Y aller », « Ajouter comme étape », « Je suis garé ici »,
+ * « Partager » et « Enregistrer » (favori, Maison, Travail). Se ferme en touchant la carte ou en glissant vers le bas.
  */
 @Composable
 fun PickedPointSheet(picked: PickedPoint, myPosition: GeoPoint?, navigating: Boolean, actions: PickedPointActions) {
@@ -95,6 +98,7 @@ fun PickedPointSheet(picked: PickedPoint, myPosition: GeoPoint?, navigating: Boo
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SheetButton(Icons.Rounded.AddLocationAlt, stringResource(R.string.picked_add_stop), actions.onAddStop)
             SheetButton(Icons.Rounded.DirectionsCar, stringResource(R.string.picked_park), actions.onPark)
+            SheetButton(Icons.Rounded.Share, stringResource(R.string.share), actions.onShare)
         }
         Text(stringResource(R.string.picked_save), style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

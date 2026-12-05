@@ -636,4 +636,7 @@
     <string name="quality_unknown">—</string>
     <string name="quality_clear">Effacer les bilans</string>
     <string name="navigation_simulated">Simulation</string>
+    <string name="junction_exit_right">Sortie à droite</string>
+    <string name="junction_exit_left">Sortie à gauche</string>
+    <string name="junction_lanes">voies conseillées : %1$s</string>
 </resources>

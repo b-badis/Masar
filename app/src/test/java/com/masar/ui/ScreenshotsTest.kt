@@ -505,6 +505,36 @@ class ScreenshotsTest {
         )
     }
 
+    private val junction = com.masar.navigation.JunctionPlan(
+        exitOnRight = true,
+        branchDegrees = 25.0,
+        mainLanes = 3,
+        branchLanes = 1,
+        recommendedLanes = setOf(2),
+        exitNumber = "12",
+        toward = listOf("Lyon"),
+    )
+
+    @Test
+    fun junctionView() = capture("40-echangeur") {
+        androidx.compose.foundation.layout.Column(
+            Modifier.padding(12.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        ) {
+            com.masar.ui.navigation.JunctionView(junction, night = false)
+            com.masar.ui.navigation.JunctionView(
+                junction.copy(
+                    exitOnRight = false,
+                    branchDegrees = 50.0,
+                    mainLanes = 2,
+                    branchLanes = 2,
+                    recommendedLanes = setOf(0),
+                ),
+                night = true,
+            )
+        }
+    }
+
     @Test
     fun homeLargeText() = capture("31-accueil-grand-texte", fontScale = 1.5f) { HomeContent() }
 

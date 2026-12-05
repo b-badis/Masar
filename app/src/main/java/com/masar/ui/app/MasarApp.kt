@@ -868,6 +868,15 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     onSaveHome = { confirm(savedText) { viewModel.savePicked(SearchTarget.HOME) } },
                     onSaveWork = { confirm(savedText) { viewModel.savePicked(SearchTarget.WORK) } },
                     onDismiss = viewModel::dismissPicked,
+                    onShare = {
+                        share(
+                            com.masar.data.external.PointShare.text(
+                                point.address?.name,
+                                point.address?.address,
+                                point.point,
+                            ),
+                        )
+                    },
                 ),
             )
         }
