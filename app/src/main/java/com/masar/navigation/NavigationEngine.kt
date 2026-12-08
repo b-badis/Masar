@@ -174,6 +174,7 @@ class NavigationEngine(
     private var simulated = false
     private val etaPace = EtaPace()
     private val arrival = ArrivalCheck()
+    private val rerouteCalm = RerouteCalm()
     private var lastRerouteFailureMs = 0L
     private var trafficJob: Job? = null
     private val phrases = InstructionLanguage.phrases()
@@ -212,6 +213,7 @@ class NavigationEngine(
         )
         startedAtMs = SystemClock.elapsedRealtime()
         pendingDeparture = null
+        rerouteCalm.reset()
         sensors.start(newScope)
         diagnostics.start()
         val locations = scenario?.let { simulatedLocations(it) { tracker?.route } } ?: locationRepository.updates()
@@ -411,6 +413,8 @@ class NavigationEngine(
                 importantOnly = importantOnly,
             ).also { p ->
                 if (announceDeparture && !importantOnly()) pendingDeparture = p.departure()
+                // Après un recalcul : pas de consigne pour un virage déjà sous les roues (il reste affiché).
+                if (!announceDeparture) p.mute(RerouteChoice.maneuversWithin(route, RerouteChoice.TOO_CLOSE_M))
             }
         etaPace.reset()
         arrival.reset()
@@ -499,7 +503,7 @@ class NavigationEngine(
         if (!simulated) onRawLocation(location)
         val activeTracker = tracker ?: return
         val active = _state.value as? NavigationState.Active ?: return
-        val raw = sensors.enrich(rawFix(location), location.elapsedRealtimeNanos / NANOS_PER_MS)
+        val raw = sensors.enrich(rawFix(location, lastSpeedMps), location.elapsedRealtimeNanos / NANOS_PER_MS)
         // Dans un tunnel, le GPS renvoie souvent des positions fausses avant de se taire : on les ignore
         // et la navigation à l'estime prend le relais (FEATURES H1).
         if (active.inTunnel && raw.accuracyMeters > TUNNEL_MAX_ACCURACY_METERS) return
@@ -556,16 +560,6 @@ class NavigationEngine(
     private fun speakRerouting() {
         if (!importantOnly()) voice?.speak(phrases.rerouting())
     }
-
-    private fun rawFix(location: Location) = NavigationFix(
-        position = GeoPoint(location.latitude, location.longitude),
-        accuracyMeters = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE,
-        // Position sans vitesse (fréquent en ville) : la dernière vitesse connue, plutôt qu'un « – ».
-        speedMetersPerSecond = if (location.hasSpeed()) location.speed else lastSpeedMps.toFloat(),
-        bearingDegrees = if (location.hasBearing()) location.bearing else null,
-        speedAccuracyMps = location.speedAccuracyMetersPerSecond.takeIf { location.hasSpeedAccuracy() },
-        bearingAccuracyDegrees = location.bearingAccuracyDegrees.takeIf { location.hasBearingAccuracy() },
-    )
 
     private suspend fun handleProgress(
         active: NavigationState.Active,
@@ -746,19 +740,27 @@ class NavigationEngine(
     private fun reroute(active: NavigationState.Active, fix: NavigationFix) {
         diagnostics.onReroute()
         updateActive { it.copy(isRerouting = true) }
+        // Recalculs rapprochés : le conducteur suit son propre chemin, on cherche un itinéraire qui continue.
+        val insistent = rerouteCalm.onReroute(SystemClock.elapsedRealtime())
         rerouteJob = scope?.launch {
             val result = routing.routes(
                 from = fix.position,
                 to = active.destination.location,
                 options = active.options,
                 headingDegrees = fix.bearingDegrees?.toDouble(),
-                alternatives = if (active.stops.isEmpty()) 1 else 0,
+                alternatives = if (active.stops.isNotEmpty()) {
+                    0
+                } else if (insistent) {
+                    2
+                } else {
+                    1
+                },
                 via = active.stops.map { it.location },
             )
             when (result) {
                 is Outcome.Success -> {
-                    speakRerouting()
-                    useRoute(RerouteChoice.pick(result.value), announceDeparture = false)
+                    if (rerouteCalm.shouldSpeak(SystemClock.elapsedRealtime())) speakRerouting()
+                    useRoute(RerouteChoice.pick(result.value, preferAhead = insistent), announceDeparture = false)
                 }
                 // Échec (pas de réseau…) : on garde l'itinéraire et on réessaiera après quelques positions.
                 is Outcome.Failure -> {
@@ -853,27 +855,12 @@ private fun VoiceGuide?.speakInOrder(maneuver: String?, incident: String?, note:
         .forEachIndexed { index, text -> this?.speak(text, afterCurrent = index > 0) }
 }
 
-/**
- * Choix après une sortie d'itinéraire (logique pure, testée) : on évite un demi-tour immédiat quand un autre
- * itinéraire continue vers l'avant pour 2 minutes de plus au plus ; sinon le plus rapide.
- */
-object RerouteChoice {
-    private const val UTURN_SOON_M = 300.0
-    private const val MAX_EXTRA_S = 120.0
-
-    fun pick(routes: List<com.masar.data.routing.Route>): com.masar.data.routing.Route {
-        val fastest = routes.first()
-        if (!startsWithUTurn(fastest)) return fastest
-        return routes.drop(1).firstOrNull {
-            !startsWithUTurn(it) && it.durationSeconds - fastest.durationSeconds <= MAX_EXTRA_S
-        } ?: fastest
-    }
-
-    private fun startsWithUTurn(route: com.masar.data.routing.Route): Boolean {
-        val cumulative = route.geometry.cumulativeMeters
-        return route.maneuvers.any {
-            it.type == com.masar.data.routing.ManeuverType.UTURN &&
-                cumulative[it.beginShapeIndex.coerceIn(0, cumulative.size - 1)] < UTURN_SOON_M
-        }
-    }
-}
+/** Position Android → position du guidage ; sans vitesse (fréquent en ville), la dernière connue plutôt qu'un « – ». */
+private fun rawFix(location: Location, lastSpeedMps: Double) = NavigationFix(
+    position = GeoPoint(location.latitude, location.longitude),
+    accuracyMeters = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE,
+    speedMetersPerSecond = if (location.hasSpeed()) location.speed else lastSpeedMps.toFloat(),
+    bearingDegrees = if (location.hasBearing()) location.bearing else null,
+    speedAccuracyMps = location.speedAccuracyMetersPerSecond.takeIf { location.hasSpeedAccuracy() },
+    bearingAccuracyDegrees = location.bearingAccuracyDegrees.takeIf { location.hasBearingAccuracy() },
+)

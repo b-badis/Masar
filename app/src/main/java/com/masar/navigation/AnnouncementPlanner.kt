@@ -25,6 +25,11 @@ class AnnouncementPlanner(
     /** Annonce de départ (« Roulez vers le nord sur… »). */
     fun departure(): String? = maneuvers.firstOrNull()?.let { it.verbalPre ?: it.instruction }?.ifBlank { null }
 
+    /** Manœuvres [indices] à ne pas annoncer (juste après un recalcul, trop proches pour réagir). */
+    fun mute(indices: Collection<Int>) {
+        indices.forEach { spoken.getOrPut(it) { mutableSetOf() } += 0..MUTED_STAGES }
+    }
+
     fun next(progress: RouteProgress): String? {
         if (progress.isOffRoute || progress.hasArrived) return null
         val index = progress.nextManeuverIndex
@@ -70,6 +75,7 @@ class AnnouncementPlanner(
 
     companion object {
         private const val SPEECH_LATENCY_SECONDS = 1.0
+        private const val MUTED_STAGES = 10
         private const val IMPORTANT_STAGES = 2
         private const val HIGHWAY_KMH = 90
         private const val ROAD_KMH = 50
