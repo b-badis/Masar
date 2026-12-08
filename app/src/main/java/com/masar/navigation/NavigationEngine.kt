@@ -173,6 +173,7 @@ class NavigationEngine(
     private val diagnostics = TripDiagnostics(context)
     private var simulated = false
     private val etaPace = EtaPace()
+    private val arrival = ArrivalCheck()
     private var lastRerouteFailureMs = 0L
     private var trafficJob: Job? = null
     private val phrases = InstructionLanguage.phrases()
@@ -412,6 +413,7 @@ class NavigationEngine(
                 if (announceDeparture && !importantOnly()) pendingDeparture = p.departure()
             }
         etaPace.reset()
+        arrival.reset()
         updateActive {
             it.copy(
                 route = route,
@@ -515,9 +517,10 @@ class NavigationEngine(
         releaseDeparture(raw.accuracyMeters)
         lastRawPosition = raw.position
         fix.speedMetersPerSecond?.let { lastSpeedMps = it.toDouble() }
-        val progress = activeTracker.update(fix)
+        val progress = arrival.apply(active, activeTracker.update(fix), raw, fix.speedMetersPerSecond, lastFixElapsedMs)
         updateBurst(progress, fix)
         handleProgress(active, activeTracker, progress)
+        if (arrival.holdsReroute(active, progress, raw.position)) return
         // Après un échec (serveur saturé, pas de réseau), on garde l'itinéraire et on réessaie 10 s plus tard.
         val retryOk = SystemClock.elapsedRealtime() - lastRerouteFailureMs > REROUTE_RETRY_MS
         if (activeTracker.needsReroute && rerouteJob?.isActive != true && retryOk) reroute(active, fix)
@@ -603,7 +606,7 @@ class NavigationEngine(
                 beaconAssisted = tunnelSession?.beaconAssisted == true,
                 nextIncident = nextIncident,
                 nextIncidentMeters = nextIncident?.let { n -> (n.alongMeters - along).coerceAtLeast(0.0) },
-                trafficDelaySeconds = incidentAlerts.delayAheadSeconds(along),
+                trafficDelaySeconds = incidentAlerts.delayAheadSeconds(along, progress.remainingDistanceMeters),
                 paceDelaySeconds = etaPace.update(now, progress.remainingSeconds),
             )
         }

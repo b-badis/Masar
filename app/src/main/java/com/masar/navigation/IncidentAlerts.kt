@@ -21,9 +21,16 @@ class IncidentAlerts {
             alongMeters - PASSED_MARGIN_M
     }
 
-    /** Retard total annoncé par TomTom pour les événements encore devant. */
-    fun delayAheadSeconds(alongMeters: Double): Int =
-        incidents.filter { it.alongMeters > alongMeters }.sumOf { it.incident.delaySeconds ?: 0 }
+    /**
+     * Retard total annoncé par TomTom pour les événements encore devant ; aucun dans les 300 derniers mètres
+     * ([remainingMeters]), où un bouchon signalé plus loin ne retarde plus l'arrivée.
+     */
+    fun delayAheadSeconds(alongMeters: Double, remainingMeters: Double = Double.MAX_VALUE): Int =
+        if (remainingMeters <= NO_DELAY_NEAR_END_M) {
+            0
+        } else {
+            incidents.filter { it.alongMeters > alongMeters }.sumOf { it.incident.delaySeconds ?: 0 }
+        }
 
     /** Événement à annoncer maintenant, avec sa distance ; null s'il n'y a rien de nouveau à dire. */
     fun toAnnounce(alongMeters: Double): Pair<RouteIncident, Double>? {
@@ -51,6 +58,7 @@ class IncidentAlerts {
     }
 
     private companion object {
+        const val NO_DELAY_NEAR_END_M = 300.0
         const val FAR_M = 2_000.0
         const val NEAR_M = 400.0
         const val PASSED_MARGIN_M = 50.0
