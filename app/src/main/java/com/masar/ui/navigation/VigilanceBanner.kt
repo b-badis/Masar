@@ -33,8 +33,8 @@ import com.masar.navigation.Vigilance
 import com.masar.ui.format.Formatters
 import com.masar.ui.theme.GuidanceColors
 
-/** Orange de vigilance : texte blanc lisible (contraste 4,6:1). */
-private val VigilanceColor = Color(0xFFB34700)
+/** Violet de vigilance, le même que la zone sur la carte (jamais confondu avec le trafic) ; contraste 9:1. */
+private val VigilanceColor = Color(0xFF6A1B9A)
 
 /**
  * Zone de vigilance (FEATURES G1), présentée comme une alerte radar : à l'approche (« dans 600 m »), puis

@@ -252,7 +252,7 @@ sont adaptées pour fonctionner seul, sur le téléphone, avec des services grat
 ## G. Zones de vigilance
 
 ### G1 — Zones de vigilance · **S**
-- [x] À l'approche d'une zone : « Zone de vigilance » (ex-« zone de danger ») dans X m, puis longueur restante, progression et limitation, tronçon tracé en orange sur la carte, sans jamais indiquer la position précise d'un radar.
+- [x] À l'approche d'une zone : « Zone de vigilance » (ex-« zone de danger ») dans X m, puis longueur restante, progression et limitation, couloir violet translucide sur la carte avec un œil au début (distinct du trafic rouge/orange), sans jamais indiquer la position précise d'un radar.
 - [ ] Zone matérialisée sur la carte comme un tronçon coloré, pas comme un point.
 - [ ] Comportement configurable par pays depuis le serveur (cf. SPECIFICATION §9.2).
 - [ ] Respect automatique des arrêtés préfectoraux d'interdiction de signalement des contrôles.

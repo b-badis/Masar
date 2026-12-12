@@ -105,7 +105,7 @@ fun MasarMap(
     maneuverArrow: List<GeoPoint> = emptyList(),
     /** Événements de circulation sur le trajet : tronçons colorés et icônes. */
     incidents: List<TrafficIncident> = emptyList(),
-    /** Zones de vigilance du trajet, en orange sur le tracé. */
+    /** Zones de vigilance du trajet : couloir violet autour du tracé. */
     vigilanceZones: List<List<GeoPoint>> = emptyList(),
     /** Texte sous l'icône d'un lieu (prix du parking, de mon carburant). */
     poiLabel: (Poi) -> String? = { null },
