@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mosque
+import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.Remove
@@ -344,6 +345,17 @@ fun SettingsScreen(
                         },
                     )
                 }) { v -> onUpdate { it.copy(voiceBoostMb = v) } }
+                // Masar prioritaire sur la musique : elle baisse pendant l'annonce, ou se met en pause.
+                SwitchRow(
+                    Icons.Rounded.MusicOff,
+                    stringResource(R.string.settings_pause_music),
+                    settings.pauseMusicForVoice,
+                ) { v -> onUpdate { it.copy(pauseMusicForVoice = v) } }
+                Text(
+                    stringResource(R.string.settings_pause_music_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 VoicePicker(settings.voiceName) { name -> onUpdate { it.copy(voiceName = name) } }
                 SwitchRow(
                     Icons.Rounded.PanTool,

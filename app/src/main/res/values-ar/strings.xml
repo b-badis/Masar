@@ -455,6 +455,8 @@
     <string name="settings_voice_volume">مستوى صوت الإرشاد</string>
     <string name="settings_voice_loud">مرتفع</string>
     <string name="settings_voice_louder">مرتفع جدًا</string>
+    <string name="settings_pause_music">إيقاف الموسيقى مؤقتًا أثناء الإرشادات</string>
+    <string name="settings_pause_music_hint">وإلا تنخفض الموسيقى أثناء حديث مسار وتعود بعد آخر جملة. أثناء المكالمة يصمت مسار.</string>
     <string name="settings_voice_rate">سرعة الصوت</string>
     <string name="settings_voice_slow">بطيئة</string>
     <string name="settings_voice_normal">عادية</string>

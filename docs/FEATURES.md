@@ -494,3 +494,6 @@ Lecture de la vitesse réelle via un boîtier Bluetooth OBD-II, pour un mode tun
   (trafic en direct, chemin vraiment différent) fait gagner au moins 3 min, bouton pour le voir.
 - [x] Bilan de fin de trajet : temps passé dans les bouchons, zones de vigilance traversées et respectées.
 - [x] Pause : la traversée en ferry compte comme une pause ; la nuit (0 h – 6 h), rappel toutes les 1 h 30.
+- [x] Voix prioritaire sur la musique : la musique baisse pendant l'annonce et ne revient qu'après la
+  dernière phrase (plus de remontée entre deux phrases) ; option « Mettre la musique en pause pendant les
+  annonces » ; pendant un appel (téléphone ou appli d'appel), Masar se tait.

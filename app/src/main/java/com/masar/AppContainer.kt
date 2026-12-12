@@ -134,6 +134,7 @@ class AppContainer(context: Context) {
         haptic = { kind -> if (preferences.settings.value.hapticsEnabled) Haptics.vibrate(appContext, kind) },
         voiceRate = { preferences.settings.value.voiceRate },
         voiceBoost = { preferences.settings.value.voiceBoostMb },
+        pauseMusic = { preferences.settings.value.pauseMusicForVoice },
         traffic = { geometry, line ->
             if (preferences.settings.value.trafficEnabled) {
                 traffic.along(geometry, line)

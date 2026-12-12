@@ -444,6 +444,8 @@
     <string name="settings_voice_volume">Volume de la voix</string>
     <string name="settings_voice_loud">Fort</string>
     <string name="settings_voice_louder">Très fort</string>
+    <string name="settings_pause_music">Mettre la musique en pause pendant les annonces</string>
+    <string name="settings_pause_music_hint">Sinon, la musique baisse pendant que Masar parle et revient après la dernière phrase. Pendant un appel, Masar se tait.</string>
     <string name="settings_voice_rate">Vitesse de la voix</string>
     <string name="settings_voice_slow">Lente</string>
     <string name="settings_voice_normal">Normale</string>

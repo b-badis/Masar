@@ -10,7 +10,8 @@ import androidx.core.content.ContextCompat
 import java.util.Locale
 
 /**
- * Synthèse vocale : baisse la musique pendant l'annonce (audio ducking) puis la remet.
+ * Synthèse vocale, prioritaire sur la musique : la musique baisse (ou se met en pause, au choix) pendant
+ * l'annonce et revient seulement après la dernière phrase. Pendant un appel téléphonique, Masar se tait.
  * Doit être fermée avec [shutdown] à la fin du trajet (sinon le moteur TTS reste chargé en mémoire).
  */
 class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.OnInitListener {
@@ -21,9 +22,23 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
         .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
-    private val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+    private val duckRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
         .setAudioAttributes(attributes)
         .build()
+
+    /** Musique et podcasts en pause pendant l'annonce (réglage « Mettre la musique en pause »). */
+    private val pauseRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+        .setAudioAttributes(attributes)
+        .build()
+
+    @Volatile private var heldRequest: AudioFocusRequest? = null
+
+    /** Vrai : la musique se met en pause pendant les annonces ; faux : elle baisse. */
+    @Volatile var pauseMusic: () -> Boolean = { false }
+
+    private val focus = VoiceFocus()
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val release = Runnable { if (!focus.isSpeaking()) abandonFocus() }
 
     private val tts = TextToSpeech(appContext, this)
 
@@ -84,12 +99,14 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
         tts.setOnUtteranceProgressListener(
             object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
-                override fun onDone(utteranceId: String?) = abandonFocus()
+                override fun onDone(utteranceId: String?) = finished(utteranceId)
 
                 @Suppress("OVERRIDE_DEPRECATION") // Méthode abstraite encore obligatoire.
-                override fun onError(utteranceId: String?) = abandonFocus()
+                override fun onError(utteranceId: String?) = finished(utteranceId)
 
-                override fun onError(utteranceId: String?, errorCode: Int) = abandonFocus()
+                override fun onError(utteranceId: String?, errorCode: Int) = finished(utteranceId)
+
+                override fun onStop(utteranceId: String?, interrupted: Boolean) = finished(utteranceId)
             },
         )
         ready = true
@@ -112,15 +129,32 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
             pending = if (afterCurrent) listOfNotNull(pending, text).joinToString(" ") else text
             return
         }
-        requestFocus()
-        tts.speak(text, if (afterCurrent) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH, params, UTTERANCE_ID)
+        // Au téléphone : pas d'annonce par-dessus la conversation (elle reste affichée à l'écran).
+        if (inCall()) return
+        say(text, flush = !afterCurrent)
     }
 
     /** Demandé par l'utilisateur (toucher le bandeau) : dit même si la voix est coupée. */
     fun speakAlways(text: String) {
         if (!ready || text.isBlank()) return
+        say(text, flush = true)
+    }
+
+    private fun say(text: String, flush: Boolean) {
+        handler.removeCallbacks(release)
+        val id = focus.begin(flush)
         requestFocus()
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, UTTERANCE_ID)
+        tts.speak(text, if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, params, id)
+    }
+
+    /** Dernière phrase finie : la musique revient après un court silence (pas de « pompage » entre deux annonces). */
+    private fun finished(id: String?) {
+        if (focus.end(id)) handler.postDelayed(release, RELEASE_DELAY_MS)
+    }
+
+    private fun inCall(): Boolean = when (audioManager?.mode) {
+        AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION -> true
+        else -> false
     }
 
     fun shutdown() {
@@ -128,19 +162,26 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
         tts.stop()
         tts.shutdown()
         runCatching { enhancer?.release() }
+        handler.removeCallbacks(release)
         abandonFocus()
     }
 
     private fun requestFocus() {
-        audioManager?.requestAudioFocus(focusRequest)
+        val wanted = if (pauseMusic()) pauseRequest else duckRequest
+        val held = heldRequest
+        if (held === wanted) return
+        held?.let { audioManager?.abandonAudioFocusRequest(it) }
+        audioManager?.requestAudioFocus(wanted)
+        heldRequest = wanted
     }
 
     private fun abandonFocus() {
-        audioManager?.abandonAudioFocusRequest(focusRequest)
+        heldRequest?.let { audioManager?.abandonAudioFocusRequest(it) }
+        heldRequest = null
     }
 
     private companion object {
-        const val UTTERANCE_ID = "masar"
+        const val RELEASE_DELAY_MS = 400L
         private const val REPEAT_GUARD_MS = 20_000L
     }
 }

@@ -135,6 +135,7 @@ class NavigationEngine(
     private val haptic: (com.masar.HapticKind) -> Unit = {},
     private val voiceRate: () -> Float = { 1f },
     private val voiceBoost: () -> Int = { 0 },
+    private val pauseMusic: () -> Boolean = { false },
     /** Position brute reçue (enregistrement du trajet, réglage) et fin du trajet. */
     private val onRawLocation: (Location) -> Unit = {},
     private val onTripEnded: () -> Unit = {},
@@ -199,6 +200,7 @@ class NavigationEngine(
             it.muted = muted
             it.rate = voiceRate()
             it.boostMb = voiceBoost()
+            it.pauseMusic = pauseMusic
             it.voiceName = voiceName()
         }
         tone = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, BEEP_VOLUME) }.getOrNull()
