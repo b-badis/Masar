@@ -55,7 +55,7 @@ sont adaptées pour fonctionner seul, sur le téléphone, avec des services grat
 | F3 | Alerte à l'approche d'un incident | M |
 | F4 | Confirmer / infirmer un incident | S |
 | F5 | Score de confiance et points | C |
-| G1 | Zones de danger (conformes à la loi) | S |
+| G1 | Zones de vigilance (conformes à la loi) | S |
 | H1 | Navigation dans les tunnels | S |
 | I1 | Trafic en couleur sur la carte | S |
 | I2 | Heure d'arrivée dynamique | S |
@@ -249,10 +249,10 @@ sont adaptées pour fonctionner seul, sur le téléphone, avec des services grat
 
 ---
 
-## G. Zones de danger
+## G. Zones de vigilance
 
-### G1 — Zones de danger · **S**
-- [ ] À l'approche d'une zone : « Zone de danger » + longueur de la zone, sans jamais indiquer la position précise d'un radar.
+### G1 — Zones de vigilance · **S**
+- [x] À l'approche d'une zone : « Zone de vigilance » (ex-« zone de danger ») dans X m, puis longueur restante, progression et limitation, tronçon tracé en orange sur la carte, sans jamais indiquer la position précise d'un radar.
 - [ ] Zone matérialisée sur la carte comme un tronçon coloré, pas comme un point.
 - [ ] Comportement configurable par pays depuis le serveur (cf. SPECIFICATION §9.2).
 - [ ] Respect automatique des arrêtés préfectoraux d'interdiction de signalement des contrôles.

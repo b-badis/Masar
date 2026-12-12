@@ -32,6 +32,7 @@ import org.maplibre.geojson.Point
  */
 
 private const val MANEUVER_SOURCE = "masar-maneuver"
+private const val VIGILANCE_SOURCE = "masar-vigilance"
 private const val MANEUVER_HEAD_SOURCE = "masar-maneuver-head"
 private const val TRAFFIC_SOURCE = "masar-traffic"
 private const val TRAFFIC_POINT_SOURCE = "masar-traffic-points"
@@ -90,6 +91,25 @@ fun addOverlayLayers(style: Style, density: Float) {
             PropertyFactory.lineColor(Expression.toColor(Expression.get(PROP_COLOR))),
             PropertyFactory.lineWidth(8f),
             PropertyFactory.lineDasharray(arrayOf(1.2f, 0.9f)),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+
+    // Zones de vigilance : bande orange sur le tracé, bordée de blanc (lisible sur le bleu de l'itinéraire).
+    style.addSource(GeoJsonSource(VIGILANCE_SOURCE))
+    style.addLayer(
+        LineLayer("masar-vigilance-casing", VIGILANCE_SOURCE).withProperties(
+            PropertyFactory.lineColor("#FFFFFF"),
+            PropertyFactory.lineWidth(9f),
+            PropertyFactory.lineCap(Property.LINE_CAP_BUTT),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+    style.addLayer(
+        LineLayer("masar-vigilance", VIGILANCE_SOURCE).withProperties(
+            PropertyFactory.lineColor("#F57C00"),
+            PropertyFactory.lineWidth(6f),
+            PropertyFactory.lineCap(Property.LINE_CAP_BUTT),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ),
     )
@@ -176,6 +196,12 @@ fun updateManeuverArrow(style: Style, points: List<GeoPoint>) {
     style.getSourceAs<GeoJsonSource>(
         MANEUVER_HEAD_SOURCE,
     )?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(head)))
+}
+
+/** Tronçons des zones de vigilance (jamais la position d'un radar). */
+fun updateVigilance(style: Style, zones: List<List<GeoPoint>>) {
+    val lines = zones.filter { it.size >= 2 }.map { Feature.fromGeometry(lineString(it)) }
+    style.getSourceAs<GeoJsonSource>(VIGILANCE_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(lines))
 }
 
 fun updateTraffic(style: Style, incidents: List<TrafficIncident>) {

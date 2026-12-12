@@ -44,6 +44,7 @@ import com.masar.data.trips.TripMeter
 import com.masar.data.trips.TripRecord
 import com.masar.navigation.NavigationEngine
 import com.masar.navigation.NavigationState
+import com.masar.navigation.remainingSeconds
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -953,6 +954,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 val active = state as? NavigationState.Active
                 val was = previous as? NavigationState.Active
                 val tripChanged = was?.destination != active?.destination || was?.stops != active?.stops
+                // Nouvelle destination, étape ajoutée ou passée : la référence est le prochain itinéraire calculé.
+                if (active == null || tripChanged) mainRoute = null
+                if (active != null && mainRoute == null && !active.isRerouting) mainRoute = active.route
                 if (active != null && tripChanged && !active.simulated) {
                     container.activeTrips.save(
                         com.masar.data.trips.ActiveTrip(
@@ -1111,25 +1115,113 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Commandes propres au guidage ; false si la commande ne le concerne pas. */
     private fun onGuidanceVoice(command: VoiceCommand): Boolean {
-        when (command) {
-            is VoiceCommand.Report -> report(command.type)
-            VoiceCommand.Stop -> stopNavigation()
-            VoiceCommand.OtherRoutes -> showRouteChoices()
-            VoiceCommand.Overview -> showOverview()
-            else -> return false
+        val active = engine.state.value as? NavigationState.Active ?: return false
+        val action: (() -> Unit)? = when (command) {
+            is VoiceCommand.Report -> ({ report(command.type) })
+            VoiceCommand.Stop -> ::stopNavigation
+            VoiceCommand.OtherRoutes -> ({ showRouteChoices(spoken = true) })
+            VoiceCommand.Overview -> ::showOverview
+            else -> midTripAction(command, active)
         }
-        return true
+        action?.invoke()
+        return action != null
+    }
+
+    /** Questions en cours de trajet : temps restant, trajet principal, maison, travail, parking. */
+    private fun midTripAction(command: VoiceCommand, active: NavigationState.Active): (() -> Unit)? {
+        val parking = command is VoiceCommand.Places && command.category == PoiCategory.PARKING && !command.cheapest
+        return when {
+            command == VoiceCommand.Remaining -> ({ sayRemaining(active) })
+            command == VoiceCommand.MainRoute -> ({ backToMainRoute(active) })
+            command == VoiceCommand.GoHome -> home.value?.let { place -> { goByVoice(place) } }
+            command == VoiceCommand.GoWork -> work.value?.let { place -> { goByVoice(place) } }
+            parking -> ({ viewModelScope.launch { proposeParkingByVoice(active) } })
+            else -> null
+        }
+    }
+
+    private val phrases = com.masar.navigation.InstructionLanguage.phrases()
+
+    /** Habitudes de conduite à cette heure : le même temps restant qu'à l'écran. */
+    private fun etaFactor() =
+        com.masar.data.trips.EtaLearning.factor(container.trips.trips.value, java.time.LocalTime.now().hour)
+
+    private fun remainingSeconds(active: NavigationState.Active) = active.remainingSeconds(etaFactor())
+
+    private fun sayRemaining(active: NavigationState.Active) {
+        val seconds = remainingSeconds(active)
+        val meters = active.progress?.remainingDistanceMeters ?: active.route.distanceMeters
+        engine.say(phrases.remaining(seconds, meters, java.time.LocalTime.now().plusSeconds(seconds.toLong())))
+    }
+
+    /** Itinéraire choisi au départ (ou après un changement de destination, d'étape) : la référence. */
+    private var mainRoute: Route? = null
+
+    private fun backToMainRoute(active: NavigationState.Active) {
+        val main = mainRoute ?: active.route
+        val position = active.progress?.position ?: return
+        when (val plan = com.masar.navigation.MainRoute.plan(main.geometry, position)) {
+            com.masar.navigation.MainRoute.Plan.OnRoute -> if (active.route === main) {
+                engine.say(phrases.alreadyOnMainRoute())
+            } else {
+                engine.switchRoute(main, announce = false)
+                engine.say(phrases.backToMainRoute())
+            }
+            is com.masar.navigation.MainRoute.Plan.Rejoin -> viewModelScope.launch {
+                val result = container.routing.routes(
+                    from = position,
+                    to = active.destination.location,
+                    options = active.options,
+                    headingDegrees = active.progress.bearingDegrees?.toDouble(),
+                    alternatives = 0,
+                    via = listOfNotNull(plan.point) + active.stops.map { it.location },
+                )
+                val route = (result as? Outcome.Success)?.value?.firstOrNull() ?: return@launch
+                if (engine.state.value !is NavigationState.Active) return@launch
+                engine.switchRoute(route, announce = false)
+                engine.say(phrases.backToMainRoute())
+            }
+        }
+    }
+
+    /** « On rentre à la maison » en route : nouvelle destination tout de suite ; sinon, la recherche. */
+    private fun goByVoice(place: Place) {
+        engine.changeDestination(place, announce = false)
+        engine.say(phrases.newDestination(place.name))
+    }
+
+    /** « Trouve un parking » en route : le meilleur près de la destination, proposé comme à l'arrivée. */
+    private suspend fun proposeParkingByVoice(active: NavigationState.Active) {
+        val best = bestParkingNear(active.destination.location)
+        if (engine.state.value !is NavigationState.Active) return
+        if (best == null) {
+            engine.say(phrases.noParkingFound())
+            return
+        }
+        arrivalParkingFor = active.destination.location
+        _arrivalParking.value = best
+        engine.say(phrases.parkingProposed(best.poi.name, best.distanceMeters))
     }
 
     /** « Autres itinéraires » pendant le guidage : null fermé, liste vide en cours de calcul. */
     private val _routeChoices = MutableStateFlow<RouteChoices?>(null)
     val routeChoices: StateFlow<RouteChoices?> = _routeChoices.asStateFlow()
 
-    fun showRouteChoices() {
+    fun showRouteChoices() = showRouteChoices(spoken = false)
+
+    /** [spoken] : demandé à la voix, on dit aussi combien il y en a et ce que gagne la meilleure. */
+    private fun showRouteChoices(spoken: Boolean) {
         _routeChoices.value = RouteChoices(loading = true)
         viewModelScope.launch {
             val routes = engine.alternatives()
-            if (_routeChoices.value != null) _routeChoices.value = RouteChoices(routes = routes, loading = false)
+            if (_routeChoices.value == null) return@launch
+            _routeChoices.value = RouteChoices(routes = routes, loading = false)
+            val active = engine.state.value as? NavigationState.Active ?: return@launch
+            if (spoken) {
+                val now = remainingSeconds(active)
+                val best = routes.minOfOrNull { it.durationSeconds * etaFactor() }
+                engine.say(phrases.routeChoices(routes.size, best?.let { roundDeltaMinutes(it - now) }))
+            }
         }
     }
 
@@ -1176,6 +1268,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         ) {
             return
         }
+        val best = bestParkingNear(destination) ?: return
+        if (engine.state.value is NavigationState.Active) _arrivalParking.value = best
+    }
+
+    private suspend fun bestParkingNear(destination: GeoPoint): RankedPoi? {
         // Sans réseau, le parking habituel reste proposé (il vient de mes visites, pas d'Internet).
         val found = (
             container.places.around(PoiCategory.PARKING, destination, ARRIVAL_PARKING_RADIUS_M) as? Outcome.Success
@@ -1186,9 +1283,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             PlaceRanking.around(enriched, destination, LocalDateTime.now()),
             ParkingSort.RECOMMENDED,
         )
-        val best = UsualParkings.withUsual(ranked, container.usualParkings.usualFor(destination), destination)
-            .firstOrNull { it.distanceMeters > MIN_PARKING_DISTANCE_M } ?: return
-        if (engine.state.value is NavigationState.Active) _arrivalParking.value = best
+        return UsualParkings.withUsual(ranked, container.usualParkings.usualFor(destination), destination)
+            .firstOrNull { it.distanceMeters > MIN_PARKING_DISTANCE_M }
     }
 
     private val _walkAfterParking = MutableStateFlow<Place?>(null)
@@ -1949,3 +2045,8 @@ private const val ROUNDING = 100.0
 
 /** Calques de la carte : lieux à environ 20 km autour de moi. */
 private const val LAYER_SPAN_DEG = 0.2
+
+/** Écart en minutes entier (négatif : plus court). */
+private fun roundDeltaMinutes(seconds: Double): Int = kotlin.math.round(seconds / SECONDS_PER_MINUTE_D).toInt()
+
+private const val SECONDS_PER_MINUTE_D = 60.0

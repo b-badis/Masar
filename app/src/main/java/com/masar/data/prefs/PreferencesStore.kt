@@ -19,6 +19,9 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /** Données de l'utilisateur, stockées uniquement sur le téléphone : options d'itinéraire, favoris, historique. */
+/** Voix « forte » par défaut : les consignes passent au-dessus du bruit de la route. */
+const val DEFAULT_VOICE_BOOST_MB = 600
+
 class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
 
     private val appContext = context.applicationContext
@@ -111,6 +114,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             consumption = prefs.getFloat(KEY_CONSUMPTION, 0f).takeIf { it > 0f }?.toDouble(),
             autonomyKm = prefs.getInt(KEY_AUTONOMY, 0).takeIf { it > 0 },
             voiceRate = prefs.getFloat(KEY_VOICE_RATE, 1f),
+            voiceBoostMb = prefs.getInt(KEY_VOICE_BOOST, DEFAULT_VOICE_BOOST_MB),
             leftHanded = prefs.getBoolean(KEY_LEFT_HANDED, false),
             simpleMode = prefs.getBoolean(KEY_SIMPLE_MODE, false),
             tipsSeen = prefs.getStringSet(KEY_TIPS, emptySet()).orEmpty().toSet(),
@@ -165,6 +169,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putFloat(KEY_CONSUMPTION, updated.consumption?.toFloat() ?: 0f)
             putInt(KEY_AUTONOMY, updated.autonomyKm ?: 0)
             putFloat(KEY_VOICE_RATE, updated.voiceRate)
+            putInt(KEY_VOICE_BOOST, updated.voiceBoostMb)
             putBoolean(KEY_LEFT_HANDED, updated.leftHanded)
             putBoolean(KEY_SIMPLE_MODE, updated.simpleMode)
             putStringSet(KEY_TIPS, updated.tipsSeen)
@@ -298,6 +303,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_CONSUMPTION = "consumption"
         const val KEY_AUTONOMY = "autonomy_km"
         const val KEY_VOICE_RATE = "voice_rate"
+        const val KEY_VOICE_BOOST = "voice_boost"
         const val KEY_LEFT_HANDED = "left_handed"
         const val KEY_SIMPLE_MODE = "simple_mode"
         const val KEY_TIPS = "tips_seen"
@@ -381,6 +387,8 @@ data class AppSettings(
     val autonomyKm: Int? = null,
     /** Vitesse de la voix (1 = normale). */
     val voiceRate: Float = 1f,
+    /** Renfort de la voix des consignes, en millibels (0, 600 ou 1200). */
+    val voiceBoostMb: Int = DEFAULT_VOICE_BOOST_MB,
     /** Boutons du guidage à gauche. */
     val leftHanded: Boolean = false,
     /** Guidage simplifié : grande flèche, distance et heure d'arrivée. */

@@ -34,6 +34,20 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun `mid trip questions`() {
+        assertEquals(VoiceCommand.Remaining, parse("il reste combien ?"))
+        assertEquals(VoiceCommand.Remaining, parse("Masar, on arrive quand"))
+        assertEquals(VoiceCommand.Remaining, parse("how long left"))
+        assertEquals(VoiceCommand.Remaining, parse("كم بقي"))
+        assertEquals(VoiceCommand.MainRoute, parse("reviens sur l'itinéraire principal"))
+        assertEquals(VoiceCommand.MainRoute, parse("retour au trajet principal"))
+        assertEquals(VoiceCommand.MainRoute, parse("back to the main route"))
+        assertEquals(VoiceCommand.OtherRoutes, parse("il y a d'autres itinéraires ?"))
+        assertEquals(VoiceCommand.Places(PoiCategory.PARKING), parse("trouve un parking"))
+        assertEquals(VoiceCommand.GoHome, parse("on va à la maison"))
+    }
+
+    @Test
     fun `anything else is a destination search`() {
         assertEquals(VoiceCommand.Search("Tour Eiffel"), parse("Masar, Tour Eiffel"))
         assertNull(parse("   "))

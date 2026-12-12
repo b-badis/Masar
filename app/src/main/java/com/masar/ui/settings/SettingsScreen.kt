@@ -334,6 +334,16 @@ fun SettingsScreen(
                         },
                     )
                 }) { v -> onUpdate { it.copy(voiceRate = v) } }
+                Text(stringResource(R.string.settings_voice_volume), style = MaterialTheme.typography.labelLarge)
+                ChoiceRow(VOICE_BOOSTS, settings.voiceBoostMb, label = { boost ->
+                    stringResource(
+                        when {
+                            boost <= 0 -> R.string.settings_voice_normal
+                            boost < MAX_BOOST_MB -> R.string.settings_voice_loud
+                            else -> R.string.settings_voice_louder
+                        },
+                    )
+                }) { v -> onUpdate { it.copy(voiceBoostMb = v) } }
                 VoicePicker(settings.voiceName) { name -> onUpdate { it.copy(voiceName = name) } }
                 SwitchRow(
                     Icons.Rounded.PanTool,
@@ -789,6 +799,8 @@ private fun AsrMadhab.label(): Int = when (this) {
 private val VEHICLE_HEIGHTS = listOf(null, 2.0, 2.2, 2.5, 3.0)
 private val AUTONOMY_KM: List<Int?> = listOf(null, 300, 400, 500, 600, 800, 1000)
 private val VOICE_RATES = listOf(0.8f, 1f, 1.25f)
+private const val MAX_BOOST_MB = 1200
+private val VOICE_BOOSTS = listOf(0, 600, MAX_BOOST_MB)
 private const val CONSUMPTION_STEP = 0.5
 private const val MIN_CONSUMPTION = 2.0
 private const val MAX_CONSUMPTION = 30.0

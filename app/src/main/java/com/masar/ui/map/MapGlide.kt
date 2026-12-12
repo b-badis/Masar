@@ -95,7 +95,9 @@ private fun alongRoute(base: Location, geometry: RouteGeometry, along: Double): 
     val ahead = geometry.pointAt((along + ROUTE_HEADING_M).coerceAtMost(geometry.lengthMeters))
     latitude = point.latitude
     longitude = point.longitude
-    if (point != ahead) bearing = GeoMath.bearingDegrees(point, ahead).toFloat()
+    // À l'arrêt, le cap reçu (figé par le guidage) reste : pas de rotation au gré du bruit GPS près d'un virage.
+    val moving = base.hasSpeed() && base.speed >= STILL_MPS
+    if (point != ahead && (moving || !base.hasBearing())) bearing = GeoMath.bearingDegrees(point, ahead).toFloat()
 }
 
 /** Point situé [meters] devant [location], dans sa direction. */
@@ -139,6 +141,7 @@ private const val ON_ROUTE_PREDICT_M = 20.0
 private const val ROUTE_HEADING_M = 15.0
 private const val BLEND_S = 0.6
 private const val MIN_PREDICT_MPS = 1.0f
+private const val STILL_MPS = 1.4f
 private const val METERS_PER_DEGREE = 111_320.0
 private const val MAX_GLIDE_METERS = 150.0
 private const val NANOS_PER_SECOND = 1_000_000_000.0

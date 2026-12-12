@@ -39,7 +39,7 @@ garée et sa photo, balises des tunnels, enregistrements GPS (partagés seulemen
 plantages, rendez-vous de l'agenda. La clé TomTom est chiffrée avec le Keystore d'Android. La sauvegarde
 manuelle (Réglages › Données) n'est pas chiffrée : c'est un fichier personnel.
 
-## Zones de danger
+## Zones de vigilance (« zones de danger » du décret)
 Conformément au décret n° 2012-3, Masar n'affiche ni n'annonce jamais l'emplacement d'un radar : il annonce des
 **zones de danger** de longueur fixe (300 m en ville, 2 km sur route, 4 km sur autoroute), le point étant placé à
 une position aléatoire dans la zone, sans préciser ce que la zone contient.

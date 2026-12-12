@@ -48,6 +48,7 @@ class RouteProgressTracker(val route: Route) {
     private var lastSegment = 0
     private var offRouteCount = 0
     private var lastAlong = -1.0
+    private var shownBearing: Float? = null
 
     /** Derniers écarts au tracé (m) de positions fiables en roulant : détecte une bretelle qui s'éloigne. */
     private val recentOffsets = ArrayDeque<Double>()
@@ -87,7 +88,11 @@ class RouteProgressTracker(val route: Route) {
             position = if (isOffRoute) fix.position else point,
             // Sur l'itinéraire : le cap de la route (stable, même au pas) ; sinon celui du GPS, ou du gyroscope
             // au pas et au démarrage, quand le cap du GPS manque ou tourne au hasard.
-            bearingDegrees = if (isOffRoute) displayBearing(fix) else routeBearing(along) ?: displayBearing(fix),
+            bearingDegrees = steadyBearing(
+                if (isOffRoute) displayBearing(fix) else routeBearing(along) ?: displayBearing(fix),
+                fix,
+                isOffRoute,
+            ),
             shapeIndex = projection.segmentIndex,
             nextManeuverIndex = next,
             distanceToNextManeuverMeters = distanceToNext,
@@ -190,6 +195,20 @@ class RouteProgressTracker(val route: Route) {
         }
     }
 
+    /**
+     * À l'arrêt (moins de 5 km/h), le cap affiché ne bouge plus : le GPS donne alors des caps au hasard, et un
+     * léger bruit de position près d'un virage fait passer le point de visée avant ou après le coin. Sans cela,
+     * la carte pivotait sans raison au feu rouge.
+     */
+    private fun steadyBearing(bearing: Float?, fix: NavigationFix, offRoute: Boolean): Float? {
+        val still = (fix.speedMetersPerSecond ?: 0f) < STILL_MPS
+        // Le gyroscope, lui, ne bouge pas à l'arrêt et suit les vrais virages au pas (parking) : on le garde.
+        val gyro = fix.fusedBearingDegrees?.takeIf { offRoute }
+        val shown = if (still) gyro ?: shownBearing ?: bearing else bearing
+        shownBearing = shown
+        return shown
+    }
+
     /** Cap de la route à [along] (degrés). */
     fun roadBearingAt(along: Double): Float? = routeBearing(along.coerceIn(0.0, geometry.lengthMeters))
 
@@ -242,6 +261,7 @@ class RouteProgressTracker(val route: Route) {
         const val MAX_MARGIN_METERS = 60.0
         const val ACCURACY_MARGIN = 1.5
         const val HEADING_MIN_MPS = 5f
+        const val STILL_MPS = 1.4f
         const val WRONG_WAY_DEGREES = 120.0
         const val WRONG_WAY_MIN_METERS = 8.0
         const val DIVERGING_DEGREES = 35.0

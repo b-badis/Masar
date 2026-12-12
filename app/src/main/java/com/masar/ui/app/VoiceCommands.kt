@@ -16,6 +16,12 @@ sealed interface VoiceCommand {
     data object Unmute : VoiceCommand
     data object Overview : VoiceCommand
 
+    /** « Il reste combien ? » : temps, distance et heure d'arrivée, dits à voix haute. */
+    data object Remaining : VoiceCommand
+
+    /** « Reviens sur le trajet principal » : rejoindre l'itinéraire choisi au départ. */
+    data object MainRoute : VoiceCommand
+
     /** Rien de connu : on cherche le texte comme une destination (« Tour Eiffel »). */
     data class Search(val text: String) : VoiceCommand
 }
@@ -27,6 +33,32 @@ sealed interface VoiceCommand {
 object VoiceCommandParser {
 
     private val rules: List<Pair<List<String>, (String) -> VoiceCommand>> = listOf(
+        listOf(
+            "il reste",
+            "reste combien",
+            "combien de temps",
+            "combien reste",
+            "heure d'arrivee",
+            "heure arrivee",
+            "encore loin",
+            "on arrive quand",
+            "how long",
+            "how far",
+            "time left",
+            "كم بقي",
+            "كم باقي",
+            "وقت الوصول",
+        ) to { _ -> VoiceCommand.Remaining },
+        listOf(
+            "trajet principal",
+            "itineraire principal",
+            "itineraire initial",
+            "itineraire de depart",
+            "route principale",
+            "main route",
+            "original route",
+            "المسار الرئيسي",
+        ) to { _ -> VoiceCommand.MainRoute },
         listOf("accident") to { _ -> VoiceCommand.Report(RoadNoteType.ACCIDENT) },
         listOf("bouchon", "embouteillage", "traffic jam", "ازدحام") to
             { _ -> VoiceCommand.Report(RoadNoteType.TRAFFIC_JAM) },
@@ -61,10 +93,11 @@ object VoiceCommandParser {
     fun parse(spoken: String): VoiceCommand? {
         val text = SearchRepository.normalize(spoken).replace(FILLER, "").trim()
         if (text.isBlank()) return null
-        val padded = " $text "
+        // « l'itinéraire » : l'apostrophe sépare les mots comme une espace.
+        val padded = " ${text.replace(APOSTROPHES, " ")} "
         rules.forEach { (keywords, build) ->
             if (keywords.any { keyword ->
-                    padded.contains(" ${SearchRepository.normalize(keyword)}")
+                    padded.contains(" ${SearchRepository.normalize(keyword).replace(APOSTROPHES, " ")}")
                 }
             ) {
                 return build(text)
@@ -73,3 +106,5 @@ object VoiceCommandParser {
         return VoiceCommand.Search(spoken.trim().replace(Regex("^(?i)(masar|massar|mesar)[ ,]+"), ""))
     }
 }
+
+private val APOSTROPHES = Regex("['’]")

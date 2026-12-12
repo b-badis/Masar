@@ -398,11 +398,8 @@ private fun ActiveGuidance(
                     Modifier.padding(top = 8.dp),
                 )
             }
-            state.dangerZoneRemainingMeters?.let { remainingMeters ->
-                DangerZoneBanner(
-                    Formatters.distance(context, remainingMeters),
-                    Modifier.padding(top = 8.dp),
-                )
+            state.vigilance?.let { vigilance ->
+                VigilanceBanner(vigilance, state.isOverSpeed, Modifier.padding(top = 8.dp))
             }
             val incident = state.nextIncident.takeUnless { actions.simpleMode }
             val incidentMeters = state.nextIncidentMeters
@@ -623,29 +620,6 @@ private fun shouldShowSpeed(mode: SpeedDisplay, state: NavigationState.Active): 
 }
 
 private const val NEAR_LIMIT_KMH = 10
-
-/** Zone de danger (FEATURES G1) : jamais la position d'un radar, seulement la longueur restante de la zone. */
-@Composable
-private fun DangerZoneBanner(remaining: String, modifier: Modifier = Modifier) {
-    Surface(color = GuidanceColors.Alert, shape = CircleShape, shadowElevation = 6.dp, modifier = modifier) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-        ) {
-            Icon(
-                Icons.Rounded.Warning,
-                contentDescription = null,
-                tint = Color.White,
-            )
-            Text(
-                stringResource(R.string.navigation_danger_zone, remaining),
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-    }
-}
 
 /** Prochain événement de circulation : « Accident · A6 · dans 1,2 km · +8 min ». */
 @Composable

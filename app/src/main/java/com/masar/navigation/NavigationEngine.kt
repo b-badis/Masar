@@ -66,8 +66,10 @@ sealed interface NavigationState {
         val lanes: Int? = null,
         /** La limitation vient de changer (affichage « intelligent » de la vitesse). */
         val limitChangedRecently: Boolean = false,
-        /** Dans une zone de danger : distance restante avant sa fin. */
-        val dangerZoneRemainingMeters: Double? = null,
+        /** Zone de vigilance où je suis, ou toute proche (jamais la position d'un radar). */
+        val vigilance: Vigilance? = null,
+        /** Zones de vigilance du trajet, dessinées sur la carte. */
+        val vigilanceZones: List<DangerZone> = emptyList(),
         /** Position dans le tunnel recalée par une balise Bluetooth connue. */
         val beaconAssisted: Boolean = false,
         /** Prochain événement de circulation sur le trajet et sa distance (FEATURES I2). */
@@ -132,6 +134,7 @@ class NavigationEngine(
     /** Vibration courte (true : double, pour une alerte) ; le réglage est vérifié par l'appelant. */
     private val haptic: (com.masar.HapticKind) -> Unit = {},
     private val voiceRate: () -> Float = { 1f },
+    private val voiceBoost: () -> Int = { 0 },
     /** Position brute reçue (enregistrement du trajet, réglage) et fin du trajet. */
     private val onRawLocation: (Location) -> Unit = {},
     private val onTripEnded: () -> Unit = {},
@@ -160,8 +163,7 @@ class NavigationEngine(
     private var lastFixElapsedMs = 0L
     private var lastSpeedMps = 0.0
     private var lastRawPosition: GeoPoint? = null
-    private var dangerZones: List<DangerZone> = emptyList()
-    private var currentZone: DangerZone? = null
+    private val vigilanceAlerts = VigilanceAlerts(speedCameras)
     private var lastLimit: Int? = null
     private var tunnelSession: TunnelSession? = null
     private var tunnelSessionEnd = 0.0
@@ -196,6 +198,7 @@ class NavigationEngine(
         voice = VoiceGuide(appContext, InstructionLanguage.locale()).also {
             it.muted = muted
             it.rate = voiceRate()
+            it.boostMb = voiceBoost()
             it.voiceName = voiceName()
         }
         tone = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, BEEP_VOLUME) }.getOrNull()
@@ -242,8 +245,7 @@ class NavigationEngine(
         com.masar.data.location.LocationRepository.burst = false
         noteAlerts = null
         lastRawPosition = null
-        dangerZones = emptyList()
-        currentZone = null
+        vigilanceAlerts.reset()
         lastLimit = null
         trafficJob = null
         incidentAlerts.clear()
@@ -269,6 +271,11 @@ class NavigationEngine(
         voice?.speakAlways(text)
     }
 
+    /** Réponse à une commande vocale : dite même voix coupée (c'est moi qui ai demandé). */
+    fun say(text: String) {
+        voice?.speakAlways(text)
+    }
+
     fun setMuted(muted: Boolean) {
         voice?.muted = muted
         updateActive { it.copy(isMuted = muted) }
@@ -290,7 +297,7 @@ class NavigationEngine(
     }
 
     /** Nouvelle destination en route (parking proposé à l'arrivée) : itinéraire recalculé depuis ma position. */
-    fun changeDestination(place: Place) {
+    fun changeDestination(place: Place, announce: Boolean = true) {
         val active = _state.value as? NavigationState.Active ?: return
         val from = active.progress?.position ?: return
         updateActive { it.copy(isRerouting = true) }
@@ -306,18 +313,18 @@ class NavigationEngine(
             if (result is Outcome.Success) {
                 updateActive { it.copy(destination = place, stops = emptyList()) }
                 useRoute(result.value.first(), announceDeparture = false)
-                speakRerouting()
+                if (announce) speakRerouting()
             }
             updateActive { it.copy(isRerouting = false) }
         }
     }
 
     /** Prend l'itinéraire choisi en route (« Autres itinéraires »). */
-    fun switchRoute(route: Route) {
+    fun switchRoute(route: Route, announce: Boolean = true) {
         if (_state.value !is NavigationState.Active) return
         rerouteJob?.cancel()
         useRoute(route, announceDeparture = false)
-        speakRerouting()
+        if (announce) speakRerouting()
     }
 
     /** Ajoute une étape (FEATURES O2) : le trajet passe par [stop] puis reprend vers la destination. */
@@ -426,11 +433,12 @@ class NavigationEngine(
                 // Itinéraire TomTom : ses durées comptent déjà le trafic du moment.
                 liveTrafficRatio = if (route.fromTomTom) 1.0 else null,
                 paceDelaySeconds = 0,
+                vigilance = null,
+                vigilanceZones = emptyList(),
             )
         }
         if ((_state.value as? NavigationState.Active)?.options?.mode == TravelMode.WALK) return
-        dangerZones = emptyList()
-        currentZone = null
+        vigilanceAlerts.reset()
         startTrafficUpdates(route)
         scope?.launch {
             val attributes = routing.roadAttributes(route)
@@ -452,7 +460,11 @@ class NavigationEngine(
                 tracker = RouteProgressTracker(current)
                 updateActive { it.copy(route = current) }
             }
-            if (dangerZonesEnabled()) loadDangerZones(current)
+            if (dangerZonesEnabled() &&
+                vigilanceAlerts.load(current) { tracker?.route?.geometry === current.geometry }
+            ) {
+                updateActive { it.copy(vigilanceZones = vigilanceAlerts.zones) }
+            }
         }
     }
 
@@ -489,14 +501,6 @@ class NavigationEngine(
         val base = progress?.remainingSeconds ?: route.durationSeconds
         if (base < 1.0) return
         updateActive { it.copy(liveTrafficRatio = (live / base).coerceIn(MIN_LIVE_RATIO, MAX_LIVE_RATIO)) }
-    }
-
-    /** Zones de danger (FEATURES G1) : radars OSM le long du trajet, transformés en zones légales. */
-    private suspend fun loadDangerZones(route: Route) {
-        val geometry = route.geometry
-        val step = (geometry.lengthMeters / MAX_CAMERA_SAMPLES).coerceAtLeast(CAMERA_SAMPLE_STEP_M)
-        val cameras = speedCameras(geometry.sample(0.0, geometry.lengthMeters, step))
-        if (tracker?.route?.geometry === geometry) dangerZones = DangerZones.build(route, cameras)
     }
 
     private suspend fun onLocation(location: Location) {
@@ -578,8 +582,7 @@ class NavigationEngine(
         lastLimit = limit
         val overSpeed = isOverSpeed(limit, progress.speedKmh)
         if (overSpeed && !active.isOverSpeed) tone?.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_DURATION_MS)
-        val zone = dangerZones.firstOrNull { progress.distanceAlongMeters in it }
-        announceDangerZone(zone, progress.distanceAlongMeters)
+        announceVigilance(vigilanceAlerts.update(progress.distanceAlongMeters))
         manageTunnelSession(route, progress, now)
         val along = progress.distanceAlongMeters
         val incidentSpeech = incidentAlerts.speech(along, phrases)
@@ -596,7 +599,7 @@ class NavigationEngine(
                 inTunnel = route.isTunnelAt(progress.shapeIndex),
                 lanes = route.lanesAt(progress.shapeIndex),
                 limitChangedRecently = lastLimitChangeMs > 0 && now - lastLimitChangeMs < LIMIT_CHANGE_DISPLAY_MS,
-                dangerZoneRemainingMeters = zone?.let { z -> z.endMeters - progress.distanceAlongMeters },
+                vigilance = vigilanceAlerts.status(progress.distanceAlongMeters),
                 beaconAssisted = tunnelSession?.beaconAssisted == true,
                 nextIncident = nextIncident,
                 nextIncidentMeters = nextIncident?.let { n -> (n.alongMeters - along).coerceAtLeast(0.0) },
@@ -688,17 +691,16 @@ class NavigationEngine(
     private fun isOverSpeed(limit: Int?, speedKmh: Int?): Boolean =
         limit != null && speedKmh != null && speedKmh > limit + speedToleranceKmh()
 
-    private fun announceDangerZone(zone: DangerZone?, alongMeters: Double) {
-        if (zone == currentZone) return
-        when {
-            zone != null -> {
+    private fun announceVigilance(change: VigilanceAlerts.Change?) {
+        when (change) {
+            is VigilanceAlerts.Change.Entered -> {
                 haptic(com.masar.HapticKind.ALERT)
                 tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_DURATION_MS)
-                voice?.speak(phrases.dangerZone(zone.endMeters - alongMeters))
+                voice?.speak(phrases.dangerZone(change.remainingMeters, change.zone.limitKmh))
             }
-            currentZone != null && !importantOnly() -> voice?.speak(phrases.dangerZoneEnd())
+            VigilanceAlerts.Change.Left -> if (!importantOnly()) voice?.speak(phrases.dangerZoneEnd())
+            null -> Unit
         }
-        currentZone = zone
     }
 
     /** Sans position GPS depuis quelques secondes (tunnel…), le curseur continue d'avancer sur le tracé. */
@@ -838,8 +840,6 @@ class NavigationEngine(
         private const val TUNNEL_EXIT_MARGIN_M = 20.0
         private const val TUNNEL_ABANDON_M = 2_000.0
         private const val RELIABLE_EXIT_ACCURACY_M = 20f
-        private const val MAX_CAMERA_SAMPLES = 400
-        private const val CAMERA_SAMPLE_STEP_M = 500.0
         private const val MAX_TRAFFIC_SAMPLES = 300
         private const val TRAFFIC_SAMPLE_STEP_M = 1_000.0
         private const val TRAFFIC_REFRESH_MS = 180_000L

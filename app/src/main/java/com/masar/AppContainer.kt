@@ -133,6 +133,7 @@ class AppContainer(context: Context) {
         beaconsEnabled = { preferences.settings.value.tunnelBeaconsEnabled },
         haptic = { kind -> if (preferences.settings.value.hapticsEnabled) Haptics.vibrate(appContext, kind) },
         voiceRate = { preferences.settings.value.voiceRate },
+        voiceBoost = { preferences.settings.value.voiceBoostMb },
         traffic = { geometry, line ->
             if (preferences.settings.value.trafficEnabled) {
                 traffic.along(geometry, line)

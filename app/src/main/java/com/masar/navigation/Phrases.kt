@@ -10,18 +10,38 @@ import kotlin.math.roundToInt
  * Phrases vocales, dans la même langue que les instructions Valhalla
  * (le français sert aussi pour l'interface arabe, Valhalla ne proposant pas l'arabe).
  */
-interface Phrases {
+interface Phrases : VoiceAnswers {
     fun inDistance(distanceMeters: Double, instruction: String): String
     fun rerouting(): String
     fun arrived(side: com.masar.data.routing.Side? = null): String
     fun stopReached(name: String): String
     fun overSpeed(limitKmh: Int): String
     fun noteAhead(type: RoadNoteType): String
-    fun dangerZone(lengthMeters: Double): String
+    fun dangerZone(lengthMeters: Double, limitKmh: Int? = null): String
     fun dangerZoneEnd(): String
     fun lanes(advice: LaneAdvice): String
     fun incidentAhead(kind: IncidentKind, distanceMeters: Double, road: String?): String
 }
+
+/** Réponses aux questions posées à la voix pendant le guidage. */
+interface VoiceAnswers {
+    /** Réponse à « il reste combien ? » : temps, distance et heure d'arrivée (« 18 h 45 »). */
+    fun remaining(seconds: Double, meters: Double, arrival: java.time.LocalTime): String
+
+    /** Réponse à « autres itinéraires » : combien, et l'écart du meilleur en minutes (négatif : plus court). */
+    fun routeChoices(count: Int, bestDeltaMinutes: Int?): String
+    fun backToMainRoute(): String
+    fun alreadyOnMainRoute(): String
+    fun newDestination(name: String): String
+    fun parkingProposed(name: String?, meters: Double): String
+    fun noParkingFound(): String
+}
+
+private const val SECONDS_PER_MINUTE = 60.0
+private const val MINUTES_PER_HOUR = 60
+
+/** Minutes restantes, arrondies (au moins 1). */
+internal fun roundedMinutes(seconds: Double): Int = (seconds / SECONDS_PER_MINUTE).roundToInt().coerceAtLeast(1)
 
 object InstructionLanguage {
     fun valhallaCode(locale: Locale = Locale.getDefault()): String = if (locale.language == "en") "en-US" else "fr-FR"
@@ -69,7 +89,7 @@ object FrenchPhrases : Phrases {
     }
     override fun stopReached(name: String) = if (name.isBlank()) "Étape atteinte." else "Étape atteinte : $name."
     override fun overSpeed(limitKmh: Int) = "Attention, limitation à $limitKmh."
-    override fun dangerZone(lengthMeters: Double): String {
+    override fun dangerZone(lengthMeters: Double, limitKmh: Int?): String {
         val rounded = roundedDistance(lengthMeters)
         val distance = if (rounded >= KM) {
             val km = rounded / KM
@@ -77,10 +97,53 @@ object FrenchPhrases : Phrases {
         } else {
             "${rounded.toInt()} mètres"
         }
-        return "Zone de danger sur $distance."
+        return "Zone de vigilance sur $distance" + (limitKmh?.let { ", limitée à $it." } ?: ".")
     }
 
-    override fun dangerZoneEnd() = "Fin de la zone de danger."
+    override fun dangerZoneEnd() = "Fin de la zone de vigilance."
+
+    override fun remaining(seconds: Double, meters: Double, arrival: java.time.LocalTime): String {
+        val minutes = roundedMinutes(seconds)
+        val time = if (minutes >= MINUTES_PER_HOUR) {
+            val h = minutes / MINUTES_PER_HOUR
+            val m = minutes % MINUTES_PER_HOUR
+            "${if (h == 1) "1 heure" else "$h heures"}" + if (m > 0) " $m" else ""
+        } else {
+            if (minutes == 1) "1 minute" else "$minutes minutes"
+        }
+        val distance = spokenDistance(meters)
+        val clock = "${arrival.hour} h ${"%02d".format(arrival.minute)}"
+        return "Il reste $time, $distance. Arrivée vers $clock."
+    }
+
+    private fun spokenDistance(meters: Double): String {
+        val rounded = roundedDistance(meters)
+        return if (rounded >= KM) {
+            "${format.format(rounded / KM)} ${if (rounded / KM >= 2) "kilomètres" else "kilomètre"}"
+        } else {
+            "${rounded.toInt()} mètres"
+        }
+    }
+
+    override fun routeChoices(count: Int, bestDeltaMinutes: Int?): String = when {
+        count == 0 -> "Pas d'autre itinéraire pour le moment."
+        bestDeltaMinutes == null || bestDeltaMinutes == 0 ->
+            if (count == 1) "Un autre itinéraire, à l'écran, aussi rapide." else "$count autres itinéraires, à l'écran."
+        else -> {
+            val n = kotlin.math.abs(bestDeltaMinutes)
+            val more = if (bestDeltaMinutes > 0) "plus" else "moins"
+            val delta = "${if (n == 1) "1 minute" else "$n minutes"} de $more"
+            (if (count == 1) "Un autre itinéraire" else "$count autres itinéraires") +
+                " à l'écran, le meilleur : $delta."
+        }
+    }
+
+    override fun backToMainRoute() = "Retour vers l'itinéraire principal."
+    override fun alreadyOnMainRoute() = "Vous êtes sur l'itinéraire principal."
+    override fun newDestination(name: String) = "Nouvelle destination : $name."
+    override fun parkingProposed(name: String?, meters: Double) =
+        (name?.let { "Parking proposé : $it" } ?: "Parking proposé") + ", à ${spokenDistance(meters)} de l'arrivée."
+    override fun noParkingFound() = "Aucun parking trouvé près de l'arrivée."
 
     override fun lanes(advice: LaneAdvice): String {
         val side = when (advice.side) {
@@ -143,7 +206,7 @@ object EnglishPhrases : Phrases {
     }
     override fun stopReached(name: String) = if (name.isBlank()) "Stop reached." else "Stop reached: $name."
     override fun overSpeed(limitKmh: Int) = "Caution, speed limit $limitKmh."
-    override fun dangerZone(lengthMeters: Double): String {
+    override fun dangerZone(lengthMeters: Double, limitKmh: Int?): String {
         val rounded = roundedDistance(lengthMeters)
         val distance = if (rounded >= KM) {
             val km = rounded / KM
@@ -151,10 +214,51 @@ object EnglishPhrases : Phrases {
         } else {
             "${rounded.toInt()} meters"
         }
-        return "Danger zone for $distance."
+        return "Caution zone for $distance" + (limitKmh?.let { ", limit $it." } ?: ".")
     }
 
-    override fun dangerZoneEnd() = "End of danger zone."
+    override fun dangerZoneEnd() = "End of caution zone."
+
+    override fun remaining(seconds: Double, meters: Double, arrival: java.time.LocalTime): String {
+        val minutes = roundedMinutes(seconds)
+        val time = if (minutes >= MINUTES_PER_HOUR) {
+            val h = minutes / MINUTES_PER_HOUR
+            val m = minutes % MINUTES_PER_HOUR
+            "${if (h == 1) "1 hour" else "$h hours"}" + if (m > 0) " $m minutes" else ""
+        } else {
+            if (minutes == 1) "1 minute" else "$minutes minutes"
+        }
+        val clock = arrival.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", Locale.US))
+        return "$time left, ${spokenDistance(meters)}. Arriving around $clock."
+    }
+
+    private fun spokenDistance(meters: Double): String {
+        val rounded = roundedDistance(meters)
+        return if (rounded >= KM) {
+            "${format.format(rounded / KM)} ${if (rounded / KM >= 2) "kilometers" else "kilometer"}"
+        } else {
+            "${rounded.toInt()} meters"
+        }
+    }
+
+    override fun routeChoices(count: Int, bestDeltaMinutes: Int?): String = when {
+        count == 0 -> "No other route right now."
+        bestDeltaMinutes == null || bestDeltaMinutes == 0 ->
+            if (count == 1) "One other route on screen, just as fast." else "$count other routes on screen."
+        else -> {
+            val n = kotlin.math.abs(bestDeltaMinutes)
+            val longer = if (bestDeltaMinutes > 0) "longer" else "shorter"
+            val delta = "${if (n == 1) "1 minute" else "$n minutes"} $longer"
+            (if (count == 1) "One other route" else "$count other routes") + " on screen, the best is $delta."
+        }
+    }
+
+    override fun backToMainRoute() = "Heading back to the main route."
+    override fun alreadyOnMainRoute() = "You are on the main route."
+    override fun newDestination(name: String) = "New destination: $name."
+    override fun parkingProposed(name: String?, meters: Double) =
+        (name?.let { "Suggested car park: $it" } ?: "Suggested car park") + ", ${spokenDistance(meters)} from arrival."
+    override fun noParkingFound() = "No car park found near your destination."
 
     override fun lanes(advice: LaneAdvice): String {
         val side = when (advice.side) {

@@ -29,6 +29,21 @@ fun maneuverArrowPoints(state: NavigationState.Active): List<GeoPoint> {
     )
 }
 
+/**
+ * Tracé de chaque zone de vigilance pas encore finie (points tous les 20 m). Calculé seulement quand la liste
+ * change (nouvel itinéraire, zone terminée), pas à chaque position.
+ */
+@Composable
+fun rememberVigilancePoints(state: NavigationState.Active?): List<List<GeoPoint>> {
+    val along = state?.progress?.distanceAlongMeters ?: 0.0
+    val zones = state?.vigilanceZones.orEmpty().filter { it.endMeters > along }
+    val geometry = state?.route?.geometry
+    return remember(geometry, zones) {
+        if (geometry == null) return@remember emptyList()
+        zones.map { geometry.sample(it.startMeters, it.endMeters, VIGILANCE_STEP_M) }
+    }
+}
+
 /** Prix sous l'icône : parking à l'heure, station pour mon carburant. */
 @Composable
 fun rememberPoiPriceLabel(fuelType: FuelType): (Poi) -> String? {
@@ -64,3 +79,4 @@ private const val ARROW_SHOW_M = 500.0
 private const val ARROW_BEFORE_M = 35.0
 private const val ARROW_AFTER_M = 25.0
 private const val ARROW_STEP_M = 5.0
+private const val VIGILANCE_STEP_M = 20.0

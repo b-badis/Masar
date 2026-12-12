@@ -27,6 +27,33 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
 
     private val tts = TextToSpeech(appContext, this)
 
+    /**
+     * Voix plus forte que le volume du téléphone : les annonces passent par une session audio à elles, renforcée
+     * par un LoudnessEnhancer (la musique et les autres sons ne changent pas). Sans session, la voix reste normale.
+     */
+    private val sessionId = audioManager?.generateAudioSessionId() ?: AudioManager.ERROR
+    private val enhancer = if (sessionId > 0) {
+        runCatching { android.media.audiofx.LoudnessEnhancer(sessionId) }.getOrNull()
+    } else {
+        null
+    }
+
+    /** Renfort de la voix en millibels (0 = normal, 600 = fort, 1200 = très fort). */
+    @Volatile var boostMb: Int = 0
+        set(value) {
+            field = value
+            enhancer?.let { e ->
+                runCatching {
+                    e.setTargetGain(value)
+                    e.enabled = value > 0
+                }
+            }
+        }
+
+    private val params = android.os.Bundle().apply {
+        if (sessionId > 0) putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID, sessionId)
+    }
+
     @Volatile private var ready = false
 
     @Volatile private var pending: String? = null
@@ -86,20 +113,21 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
             return
         }
         requestFocus()
-        tts.speak(text, if (afterCurrent) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
+        tts.speak(text, if (afterCurrent) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH, params, UTTERANCE_ID)
     }
 
     /** Demandé par l'utilisateur (toucher le bandeau) : dit même si la voix est coupée. */
     fun speakAlways(text: String) {
         if (!ready || text.isBlank()) return
         requestFocus()
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, UTTERANCE_ID)
     }
 
     fun shutdown() {
         ready = false
         tts.stop()
         tts.shutdown()
+        runCatching { enhancer?.release() }
         abandonFocus()
     }
 

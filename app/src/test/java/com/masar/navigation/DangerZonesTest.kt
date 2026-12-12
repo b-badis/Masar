@@ -57,4 +57,20 @@ class DangerZonesTest {
         )
         assertEquals(1, zones.size)
     }
+
+    @Test
+    fun `vigilance shows before, inside, then nothing`() {
+        val zones = listOf(DangerZone(5_000.0, 7_000.0, 90))
+        assertEquals(null, DangerZones.status(zones, 3_000.0))
+        val before = checkNotNull(DangerZones.status(zones, 4_400.0))
+        assertEquals(600.0, before.aheadMeters, 0.1)
+        assertEquals(2_000.0, before.remainingMeters, 0.1)
+        assertEquals(false, before.inside)
+        val inside = checkNotNull(DangerZones.status(zones, 6_500.0))
+        assertEquals(true, inside.inside)
+        assertEquals(500.0, inside.remainingMeters, 0.1)
+        assertEquals(0.75f, inside.done, 0.01f)
+        assertEquals(90, inside.limitKmh)
+        assertEquals(null, DangerZones.status(zones, 7_100.0))
+    }
 }

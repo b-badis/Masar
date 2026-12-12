@@ -471,6 +471,7 @@ class ScreenshotsTest {
         toManeuver: Double = 180.0,
         speed: Int = 47,
         limit: Int = 50,
+        vigilance: com.masar.navigation.Vigilance? = null,
     ) {
         NavigationScreen(
             speedDisplay = com.masar.data.prefs.SpeedDisplay.ALWAYS,
@@ -498,9 +499,32 @@ class ScreenshotsTest {
                 nextIncident = com.masar.data.traffic.RouteIncident(sampleIncident, 4_000.0),
                 nextIncidentMeters = 1_800.0,
                 trafficDelaySeconds = 420,
+                vigilance = vigilance,
             ),
             nextPrayer = null,
             actions = NavigationActions(noop, noop, noop, noop, {}, noop, {}, noop, {}, {}),
+        )
+    }
+
+    /** Dans une zone de vigilance de 2 km : reste, progression, limitation (jamais de radar). */
+    @Test
+    fun navigationVigilance() = capture("45-zone-vigilance") {
+        NavigationContent(
+            toManeuver = 1_400.0,
+            speed = 84,
+            limit = 90,
+            vigilance = com.masar.navigation.Vigilance(0.0, 1_200.0, 2_000.0, 90),
+        )
+    }
+
+    /** À l'approche d'une zone de vigilance, en mode sombre. */
+    @Test
+    fun navigationVigilanceAhead() = capture("46-zone-vigilance-approche", dark = true) {
+        NavigationContent(
+            toManeuver = 1_400.0,
+            speed = 84,
+            limit = 90,
+            vigilance = com.masar.navigation.Vigilance(600.0, 2_000.0, 2_000.0, 90),
         )
     }
 

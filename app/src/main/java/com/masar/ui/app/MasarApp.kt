@@ -391,6 +391,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
             parkingZones = mapLayers.zones,
             poiLabel = poiLabel,
             maneuverArrow = activeNavigation?.takeIf { isNavigating }?.let { maneuverArrowPoints(it) }.orEmpty(),
+            vigilanceZones = com.masar.ui.map.rememberVigilancePoints(activeNavigation?.takeIf { isNavigating }),
             incidents = (if (isNavigating) activeNavigation?.incidents else preview?.traffic?.incidents)
                 .orEmpty().map { it.incident },
             styleUrl = if (isNight) OPEN_FREE_MAP_DARK_STYLE else OPEN_FREE_MAP_STYLE,
