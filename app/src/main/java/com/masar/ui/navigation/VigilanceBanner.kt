@@ -33,8 +33,9 @@ import com.masar.navigation.Vigilance
 import com.masar.ui.format.Formatters
 import com.masar.ui.theme.GuidanceColors
 
-/** Violet de vigilance, le même que la zone sur la carte (jamais confondu avec le trafic) ; contraste 9:1. */
-private val VigilanceColor = Color(0xFF6A1B9A)
+/** Jaune de vigilance, le même que la zone sur la carte ; texte presque noir (contraste 11:1). */
+private val VigilanceColor = Color(0xFFFFC107)
+private val VigilanceInk = Color(0xFF212121)
 
 /**
  * Zone de vigilance (FEATURES G1), présentée comme une alerte radar : à l'approche (« dans 600 m »), puis
@@ -49,8 +50,10 @@ fun VigilanceBanner(vigilance: Vigilance, overSpeed: Boolean, modifier: Modifier
     } else {
         stringResource(R.string.navigation_vigilance_ahead, Formatters.distance(context, vigilance.aheadMeters))
     }
+    val alert = overSpeed && vigilance.inside
+    val content = if (alert) Color.White else VigilanceInk
     Surface(
-        color = if (overSpeed && vigilance.inside) GuidanceColors.Alert else VigilanceColor,
+        color = if (alert) GuidanceColors.Alert else VigilanceColor,
         shape = RoundedCornerShape(20.dp),
         shadowElevation = 6.dp,
         modifier = modifier,
@@ -62,22 +65,22 @@ fun VigilanceBanner(vigilance: Vigilance, overSpeed: Boolean, modifier: Modifier
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(36.dp).background(Color.White.copy(alpha = 0.2f), CircleShape),
+                modifier = Modifier.size(36.dp).background(content.copy(alpha = 0.2f), CircleShape),
             ) {
-                Icon(Icons.Rounded.Visibility, contentDescription = null, tint = Color.White)
+                Icon(Icons.Rounded.Visibility, contentDescription = null, tint = content)
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     stringResource(R.string.navigation_danger_zone),
-                    color = Color.White,
+                    color = content,
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Text(detail, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                Text(detail, color = content, style = MaterialTheme.typography.bodyMedium)
                 if (vigilance.inside) {
                     LinearProgressIndicator(
                         progress = { vigilance.done },
-                        color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.3f),
+                        color = content,
+                        trackColor = content.copy(alpha = 0.3f),
                         modifier = Modifier.width(120.dp).padding(top = 4.dp),
                     )
                 }

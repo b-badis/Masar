@@ -105,7 +105,7 @@ fun MasarMap(
     maneuverArrow: List<GeoPoint> = emptyList(),
     /** Événements de circulation sur le trajet : tronçons colorés et icônes. */
     incidents: List<TrafficIncident> = emptyList(),
-    /** Zones de vigilance du trajet : couloir violet autour du tracé. */
+    /** Zones de vigilance du trajet : halo jaune autour du tracé. */
     vigilanceZones: List<List<GeoPoint>> = emptyList(),
     /** Texte sous l'icône d'un lieu (prix du parking, de mon carburant). */
     poiLabel: (Poi) -> String? = { null },
@@ -238,6 +238,7 @@ fun MasarMap(
         holder.style?.getLayer(NIGHT_LAYER)?.setProperties(
             PropertyFactory.visibility(if (night) Property.VISIBLE else Property.NONE),
         )
+        holder.style?.let { updateVigilanceNight(it, night) }
     }
     // Hors guidage : point bleu à chaque position. En guidage, la flèche glisse (effet ci-dessous).
     LaunchedEffect(holder.ready, userLocation, navigationMode) {

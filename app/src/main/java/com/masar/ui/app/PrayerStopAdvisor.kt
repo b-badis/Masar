@@ -32,27 +32,40 @@ enum class PrayerAnswer { NO, FIRST, AFTER_ARRIVAL }
 
 /**
  * Rappel de prière en route (FEATURES O5) : quand la prochaine prière approche (30 min au plus), cherche une
- * mosquée devant, atteignable avant l'heure et à 6 min de détour au plus. Une seule proposition par prière.
+ * mosquée devant, atteignable avant l'heure et à 6 min de détour au plus. Une seule proposition par prière
+ * et par jour, même si son heure bouge de quelques secondes en roulant (elle dépend de la position) et même
+ * après un nouveau trajet (vers la mosquée, par exemple). Rien si je vais déjà à une mosquée.
  */
 class PrayerStopAdvisor(private val places: PlacesRepository) {
 
-    private var handled: ZonedDateTime? = null
+    private val handled = mutableSetOf<Pair<com.masar.data.prayer.Prayer, java.time.LocalDate>>()
 
-    fun reset() {
-        handled = null
-    }
+    /** Fin du trajet : les prières déjà proposées le restent (pas de nouvelle proposition au trajet suivant). */
+    fun reset() = Unit
 
     suspend fun check(active: NavigationState.Active, next: NextPrayer?, now: ZonedDateTime): PrayerStopSuggestion? {
         val prayer = next?.takeIf { isDue(it, now) } ?: return null
-        handled = prayer.time
+        handled += key(prayer)
         val along = active.progress?.distanceAlongMeters ?: return null
         val arrival = now.plusSeconds(active.remainingSeconds().toLong())
         // J'arrive avant la prière (avec 5 min de marge) : la mosquée la plus proche de ma destination.
         if (!arrival.plus(ARRIVAL_MARGIN).isAfter(prayer.time)) {
-            return nearDestination(active)?.let { PrayerStopSuggestion(prayer, it, afterArrival = true, arrival) }
+            return nearDestination(active)
+                ?.takeUnless { alreadyGoing(active, it) }
+                ?.let { PrayerStopSuggestion(prayer, it, afterArrival = true, arrival) }
         }
-        return findMosque(active, along, prayer)?.let { PrayerStopSuggestion(prayer, it) }
+        return findMosque(active, along, prayer)
+            ?.takeUnless { alreadyGoing(active, it) }
+            ?.let { PrayerStopSuggestion(prayer, it) }
     }
+
+    private fun key(prayer: NextPrayer) = prayer.prayer to prayer.time.toLocalDate()
+
+    /** La mosquée est déjà ma destination ou une étape. */
+    private fun alreadyGoing(active: NavigationState.Active, mosque: RankedPoi): Boolean =
+        (active.stops + active.destination).any {
+            GeoMath.distanceMeters(it.location, mosque.poi.location) <= SAME_PLACE_M
+        }
 
     private suspend fun nearDestination(active: NavigationState.Active): RankedPoi? {
         val destination = active.destination.location
@@ -66,7 +79,7 @@ class PrayerStopAdvisor(private val places: PlacesRepository) {
 
     private fun isDue(prayer: NextPrayer, now: ZonedDateTime): Boolean {
         val remaining = Duration.between(now, prayer.time)
-        return handled != prayer.time && remaining <= WINDOW && remaining >= MIN_REMAINING
+        return key(prayer) !in handled && remaining <= WINDOW && remaining >= MIN_REMAINING
     }
 
     private suspend fun findMosque(active: NavigationState.Active, along: Double, prayer: NextPrayer): RankedPoi? {
@@ -87,6 +100,7 @@ class PrayerStopAdvisor(private val places: PlacesRepository) {
         const val RADIUS_M = 1_500
         const val MAX_DETOUR_S = 360.0
         const val NEAR_DESTINATION_M = 1_500
+        const val SAME_PLACE_M = 60.0
         val ARRIVAL_MARGIN: Duration = Duration.ofMinutes(5)
     }
 }

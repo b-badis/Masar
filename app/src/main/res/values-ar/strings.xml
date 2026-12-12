@@ -457,6 +457,10 @@
     <string name="settings_voice_louder">مرتفع جدًا</string>
     <string name="settings_pause_music">إيقاف الموسيقى مؤقتًا أثناء الإرشادات</string>
     <string name="settings_pause_music_hint">وإلا تنخفض الموسيقى أثناء حديث مسار وتعود بعد آخر جملة. أثناء المكالمة يصمت مسار.</string>
+    <string name="settings_wake_word">«أوكي مسار»: أوامر دون لمس الشاشة</string>
+    <string name="settings_wake_word_hint">أثناء الإرشاد، قل «يا مسار» ثم طلبك («كم بقي»، «ابحث عن موقف»…). يستمع الميكروفون فقط والتطبيق ظاهر على الشاشة، ويبقى كل شيء على الهاتف (تعرّف دون اتصال، أندرويد 12 فما فوق).</string>
+    <string name="wake_word_listening">قل «يا مسار»</string>
+    <string name="wake_word_unavailable">التعرّف على الصوت دون اتصال غير متاح على هذا الهاتف: نزّل اللغة من إعدادات الإدخال الصوتي.</string>
     <string name="settings_voice_rate">سرعة الصوت</string>
     <string name="settings_voice_slow">بطيئة</string>
     <string name="settings_voice_normal">عادية</string>

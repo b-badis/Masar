@@ -263,6 +263,35 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     }
     val navigationPermissionsLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.updateSettings { it.copy(wakeWordEnabled = true) }
+    }
+    // « OK Masar » : écoute pendant le guidage, appli à l'écran, micro autorisé.
+    val wakeWordOn = settings.wakeWordEnabled &&
+        screen is Screen.Navigation &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+    var wakeListening by remember { mutableStateOf(false) }
+    if (wakeWordOn) {
+        androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+            val listener = WakeWordListener(
+                context,
+                java.util.Locale.getDefault().toLanguageTag(),
+                busy = { viewModel.voiceBusy },
+                onCommand = viewModel::onVoice,
+                onCalled = viewModel::onWakeWord,
+            )
+            wakeListening = listener.start()
+            if (!wakeListening) {
+                android.widget.Toast.makeText(context, R.string.wake_word_unavailable, android.widget.Toast.LENGTH_LONG)
+                    .show()
+            }
+            onPauseOrDispose {
+                listener.stop()
+                wakeListening = false
+            }
+        }
+    }
     val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         viewModel.updateSettings { it.copy(calendarEnabled = granted) }
     }
@@ -651,6 +680,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                         settings.shows(com.masar.data.prefs.OptionalFeature.MAP_NOTES)
                     },
                     jamGain = jamGain,
+                    wakeWordListening = wakeListening,
                     lowVolume = lowVolume,
                     onRaiseVolume = viewModel.volume::raise,
                     onDismissVolume = viewModel.volume::dismiss,
@@ -702,6 +732,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 onToggleVoice = viewModel::toggleVoice,
                 onUpdate = viewModel::updateSettings,
                 onEnableCalendar = { calendarLauncher.launch(Manifest.permission.READ_CALENDAR) },
+                onEnableWakeWord = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
                 onClearNotes = viewModel::clearNotes,
                 onExport = { runCatching { backupSaver.launch("masar-sauvegarde.json") } },
                 onRestore = {

@@ -37,6 +37,9 @@ class VoiceGuide(context: Context, private val locale: Locale) : TextToSpeech.On
     @Volatile var pauseMusic: () -> Boolean = { false }
 
     private val focus = VoiceFocus()
+
+    /** Masar parle (l'écoute « OK Masar » attend la fin). */
+    val isSpeaking: Boolean get() = focus.isSpeaking()
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val release = Runnable { if (!focus.isSpeaking()) abandonFocus() }
 

@@ -35,9 +35,16 @@ private const val MANEUVER_SOURCE = "masar-maneuver"
 private const val VIGILANCE_SOURCE = "masar-vigilance"
 private const val VIGILANCE_START_SOURCE = "masar-vigilance-start"
 private const val VIGILANCE_IMAGE = "masar-vigilance-eye"
+private const val VIGILANCE_BAND_LAYER = "masar-vigilance-band"
 
-/** Violet de vigilance : aucune couleur du trafic (rouge, orange) ni de l'itinéraire (bleu). */
-internal const val VIGILANCE = "#6A1B9A"
+/**
+ * Jaune de vigilance (comme la « vigilance jaune ») : à l'opposé du bleu de l'itinéraire, il ressort de jour
+ * comme de nuit ; ambre le jour (fond clair), jaune vif la nuit.
+ */
+internal const val VIGILANCE = "#FFC107"
+internal const val VIGILANCE_NIGHT = "#FFD600"
+private const val VIGILANCE_INK = "#212121"
+private const val ROUTE_CASING_LAYER = "masar-routes-casing"
 private const val MANEUVER_HEAD_SOURCE = "masar-maneuver-head"
 private const val TRAFFIC_SOURCE = "masar-traffic"
 private const val TRAFFIC_POINT_SOURCE = "masar-traffic-points"
@@ -100,21 +107,25 @@ fun addOverlayLayers(style: Style, density: Float) {
         ),
     )
 
-    // Zones de vigilance : couloir violet translucide autour de la route, et un œil au
-    // début de la zone. Rien à voir avec le trafic (trait coloré SUR la route, rouge ou orange) : ici c'est
-    // une bande large et transparente, on voit toujours la route et ses bouchons à travers.
+    // Zones de vigilance : halo jaune SOUS la route (elle reste bleue, ses bouchons restent visibles) et un œil
+    // au début de la zone. Rien à voir avec le trafic, trait coloré SUR la route (rouge ou orange).
     style.addImage(VIGILANCE_IMAGE, vigilanceIcon(density))
     style.addSource(GeoJsonSource(VIGILANCE_SOURCE))
     style.addSource(GeoJsonSource(VIGILANCE_START_SOURCE))
-    style.addLayer(
-        LineLayer("masar-vigilance-band", VIGILANCE_SOURCE).withProperties(
-            PropertyFactory.lineColor(VIGILANCE),
-            PropertyFactory.lineOpacity(0.22f),
-            PropertyFactory.lineWidth(26f),
-            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-        ),
+    val band = LineLayer(VIGILANCE_BAND_LAYER, VIGILANCE_SOURCE).withProperties(
+        PropertyFactory.lineColor(VIGILANCE),
+        PropertyFactory.lineOpacity(0.85f),
+        PropertyFactory.lineWidth(22f),
+        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
     )
+    if (style.getLayer(ROUTE_CASING_LAYER) !=
+        null
+    ) {
+        style.addLayerBelow(band, ROUTE_CASING_LAYER)
+    } else {
+        style.addLayer(band)
+    }
     style.addLayer(
         SymbolLayer("masar-vigilance-eye", VIGILANCE_START_SOURCE).withProperties(
             PropertyFactory.iconImage(VIGILANCE_IMAGE),
@@ -205,6 +216,13 @@ fun updateManeuverArrow(style: Style, points: List<GeoPoint>) {
     style.getSourceAs<GeoJsonSource>(
         MANEUVER_HEAD_SOURCE,
     )?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(head)))
+}
+
+/** Nuit (soir, tunnel) : jaune plus vif sur le fond sombre. */
+fun updateVigilanceNight(style: Style, night: Boolean) {
+    style.getLayer(VIGILANCE_BAND_LAYER)?.setProperties(
+        PropertyFactory.lineColor(if (night) VIGILANCE_NIGHT else VIGILANCE),
+    )
 }
 
 /** Tronçons des zones de vigilance (jamais la position d'un radar). */
@@ -322,17 +340,18 @@ private fun incidentIcon(density: Float, color: String): Bitmap {
     return bitmap
 }
 
-/** Pastille violette cerclée de blanc avec un œil : début d'une zone de vigilance (pas un radar). */
+/** Pastille jaune cerclée de blanc avec un œil sombre : début d'une zone de vigilance (pas un radar). */
 @Suppress("MagicNumber")
 private fun vigilanceIcon(density: Float): Bitmap {
     val size = (30 * density).toInt()
     val c = size / 2f
     val bitmap = createBitmap(size, size)
     val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = "#FFFFFF".toColorInt() }
-    val violet = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = VIGILANCE.toColorInt() }
+    val yellow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = VIGILANCE.toColorInt() }
+    val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = VIGILANCE_INK.toColorInt() }
     Canvas(bitmap).apply {
         drawCircle(c, c, size * 0.48f, white)
-        drawCircle(c, c, size * 0.40f, violet)
+        drawCircle(c, c, size * 0.40f, yellow)
         val w = size * 0.26f
         val h = size * 0.17f
         val eye = Path().apply {
@@ -341,9 +360,9 @@ private fun vigilanceIcon(density: Float): Bitmap {
             quadTo(c, c + 2 * h, c - w, c)
             close()
         }
-        drawPath(eye, white)
-        drawCircle(c, c, h * 0.75f, violet)
-        drawCircle(c, c, h * 0.35f, white)
+        drawPath(eye, ink)
+        drawCircle(c, c, h * 0.75f, white)
+        drawCircle(c, c, h * 0.4f, ink)
     }
     return bitmap
 }

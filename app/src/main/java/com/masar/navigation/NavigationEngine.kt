@@ -273,6 +273,9 @@ class NavigationEngine(
         voice?.speakAlways(text)
     }
 
+    /** Une annonce est en cours. */
+    val isSpeaking: Boolean get() = voice?.isSpeaking == true
+
     /** Réponse à une commande vocale : dite même voix coupée (c'est moi qui ai demandé). */
     fun say(text: String) {
         voice?.speakAlways(text)

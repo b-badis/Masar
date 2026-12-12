@@ -433,6 +433,10 @@
     <string name="settings_voice_louder">Very loud</string>
     <string name="settings_pause_music">Pause music during announcements</string>
     <string name="settings_pause_music_hint">Otherwise, music is lowered while Masar speaks and comes back after the last sentence. During a call, Masar stays silent.</string>
+    <string name="settings_wake_word">“OK Masar”: hands-free commands</string>
+    <string name="settings_wake_word_hint">During guidance, say “OK Masar” then your request (“how long left”, “find a parking”…). The microphone listens only while the app is on screen, and everything stays on the phone (offline recognition, Android 12 and later).</string>
+    <string name="wake_word_listening">Say “OK Masar”</string>
+    <string name="wake_word_unavailable">Offline speech recognition is not available on this phone: download the language in the voice typing settings.</string>
     <string name="settings_voice_rate">Voice speed</string>
     <string name="settings_voice_slow">Slow</string>
     <string name="settings_voice_normal">Normal</string>

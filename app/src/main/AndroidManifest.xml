@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Facultative : demandée seulement si l'utilisateur active « Rendez-vous de l'agenda » (FEATURES M4). -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- « OK Masar » (option) : écoute pendant le guidage, reconnaissance hors ligne sur le téléphone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Balises Bluetooth dans les tunnels : on en déduit une position, d'où l'absence de neverForLocation. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />

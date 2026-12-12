@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.PanTool
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
@@ -115,6 +116,7 @@ fun SettingsScreen(
     onShareCrashLog: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onEnableWakeWord: () -> Unit = {},
     language: AppLanguage = AppLocale.current,
     onLanguage: (AppLanguage) -> Unit = {},
     onDownloadPackGroup: (String) -> Unit = {},
@@ -353,6 +355,19 @@ fun SettingsScreen(
                 ) { v -> onUpdate { it.copy(pauseMusicForVoice = v) } }
                 Text(
                     stringResource(R.string.settings_pause_music_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // « OK Masar » : demande l'accès au micro à l'activation.
+                SwitchRow(
+                    Icons.Rounded.RecordVoiceOver,
+                    stringResource(R.string.settings_wake_word),
+                    settings.wakeWordEnabled,
+                ) { enabled ->
+                    if (enabled) onEnableWakeWord() else onUpdate { it.copy(wakeWordEnabled = false) }
+                }
+                Text(
+                    stringResource(R.string.settings_wake_word_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

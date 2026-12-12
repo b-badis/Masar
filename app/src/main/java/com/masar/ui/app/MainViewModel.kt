@@ -994,8 +994,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             while (true) {
                 (engine.state.value as? NavigationState.Active)?.let { active ->
                     prayerAdvisor.check(active, prayer.value?.next, java.time.ZonedDateTime.now())?.let {
-                        _prayerStop.value =
-                            it
+                        showPrayerStop(it)
                     }
                 }
                 delay(PRAYER_CHECK_MS)
@@ -1154,6 +1153,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val phrases = com.masar.navigation.InstructionLanguage.phrases()
 
     /** Habitudes de conduite à cette heure : le même temps restant qu'à l'écran. */
+    /** « OK Masar » sans commande : « Oui ? », la suite est écoutée. */
+    fun onWakeWord() = engine.say(phrases.listening())
+
+    val voiceBusy: Boolean get() = engine.isSpeaking
+
     private fun etaFactor() =
         com.masar.data.trips.EtaLearning.factor(container.trips.trips.value, java.time.LocalTime.now().hour)
 
@@ -1289,6 +1293,15 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun changeDestination() {
         _routeChoices.value = null
         openSearch(SearchTarget.DESTINATION)
+    }
+
+    /** La proposition s'efface seule après 45 s sans réponse (« Non » implicite) : la carte reste dégagée. */
+    private fun showPrayerStop(suggestion: PrayerStopSuggestion) {
+        _prayerStop.value = suggestion
+        viewModelScope.launch {
+            delay(PRAYER_CARD_MS)
+            if (_prayerStop.value === suggestion) _prayerStop.value = null
+        }
     }
 
     /** « Y aller » : la mosquée devient une étape ; « Non merci » : plus de proposition pour cette prière. */
@@ -2029,6 +2042,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         const val RESUME_MIN_DISTANCE_M = 200.0
         const val SAME_PLACE_M = 60.0
         const val PRAYER_CHECK_MS = 60_000L
+        const val PRAYER_CARD_MS = 45_000L
         const val ARRIVAL_CHECK_MS = 10_000L
         const val ARRIVAL_PARKING_M = 800.0
         const val ARRIVAL_PARKING_RADIUS_M = 400

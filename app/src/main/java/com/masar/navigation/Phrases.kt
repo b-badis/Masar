@@ -37,6 +37,9 @@ interface VoiceAnswers {
     fun noParkingFound(): String
     fun stopAdded(name: String?, aheadMeters: Double): String
     fun noPlaceAhead(): String
+
+    /** « OK Masar » sans commande : j'écoute la suite. */
+    fun listening(): String
 }
 
 private const val SECONDS_PER_MINUTE = 60.0
@@ -149,6 +152,7 @@ object FrenchPhrases : Phrases {
     override fun stopAdded(name: String?, aheadMeters: Double) =
         (name?.let { "Étape ajoutée : $it" } ?: "Étape ajoutée") + ", dans ${spokenDistance(aheadMeters)}."
     override fun noPlaceAhead() = "Rien trouvé sur votre route pour le moment."
+    override fun listening() = "Oui ?"
 
     override fun lanes(advice: LaneAdvice): String {
         val side = when (advice.side) {
@@ -267,6 +271,7 @@ object EnglishPhrases : Phrases {
     override fun stopAdded(name: String?, aheadMeters: Double) =
         (name?.let { "Stop added: $it" } ?: "Stop added") + ", in ${spokenDistance(aheadMeters)}."
     override fun noPlaceAhead() = "Nothing found along your route for now."
+    override fun listening() = "Yes?"
 
     override fun lanes(advice: LaneAdvice): String {
         val side = when (advice.side) {

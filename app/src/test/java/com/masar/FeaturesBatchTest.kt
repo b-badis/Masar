@@ -128,6 +128,10 @@ class FeaturesBatchTest {
         assertNotNull(suggestion)
         assertEquals("Mosquée Al-Fath", suggestion!!.mosque.poi.name)
         assertNull(advisor.check(active(600.0), asr, now)) // une seule fois par prière
+        // En roulant, l'heure de la prière bouge de quelques secondes (elle dépend de la position) : toujours rien.
+        assertNull(advisor.check(active(900.0), NextPrayer(Prayer.ASR, now.plusMinutes(20).plusSeconds(7)), now))
+        advisor.reset() // nouveau trajet (vers la mosquée) : pas de nouvelle proposition
+        assertNull(advisor.check(active(100.0), asr, now.plusMinutes(1)))
         assertNull(advisor.check(active(600.0), NextPrayer(Prayer.MAGHRIB, now.plusHours(2)), now)) // trop tôt
     }
 

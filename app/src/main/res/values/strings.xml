@@ -446,6 +446,10 @@
     <string name="settings_voice_louder">Très fort</string>
     <string name="settings_pause_music">Mettre la musique en pause pendant les annonces</string>
     <string name="settings_pause_music_hint">Sinon, la musique baisse pendant que Masar parle et revient après la dernière phrase. Pendant un appel, Masar se tait.</string>
+    <string name="settings_wake_word">« OK Masar » : commandes sans toucher l\'écran</string>
+    <string name="settings_wake_word_hint">Pendant le guidage, dites « OK Masar » puis votre demande (« il reste combien », « trouve un parking »…). Le micro écoute seulement quand l\'appli est à l\'écran, et tout reste sur le téléphone (reconnaissance hors ligne, Android 12 et plus).</string>
+    <string name="wake_word_listening">Dites « OK Masar »</string>
+    <string name="wake_word_unavailable">Reconnaissance vocale hors ligne indisponible sur ce téléphone : téléchargez la langue dans les réglages de la saisie vocale.</string>
     <string name="settings_voice_rate">Vitesse de la voix</string>
     <string name="settings_voice_slow">Lente</string>
     <string name="settings_voice_normal">Normale</string>

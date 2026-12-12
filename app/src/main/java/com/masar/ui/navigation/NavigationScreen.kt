@@ -281,6 +281,8 @@ data class NavigationActions(
     val lowVolume: Boolean = false,
     val onRaiseVolume: () -> Unit = {},
     val onDismissVolume: () -> Unit = {},
+    /** « OK Masar » écoute : petit rappel sous le bandeau. */
+    val wakeWordListening: Boolean = false,
 )
 
 @Composable
@@ -429,6 +431,9 @@ private fun ActiveGuidance(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     // Signal GPS faible : on explique pourquoi la flèche peut hésiter (immeubles, parking).
                     if (state.weakGps) InfoChip(text = stringResource(R.string.navigation_weak_gps))
+                    if (actions.wakeWordListening && !landscape) {
+                        InfoChip(text = stringResource(R.string.wake_word_listening))
+                    }
                     // Paysage : seulement « GPS faible », la place sous le bandeau est comptée.
                     state.lanes?.takeIf { it > 1 && !landscape }?.let { lanes ->
                         InfoChip(text = pluralStringResource(R.plurals.navigation_lanes, lanes, lanes))
