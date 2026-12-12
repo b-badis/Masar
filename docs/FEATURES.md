@@ -483,3 +483,14 @@ Profils moto, poids lourd (hauteur, poids), camping-car.
 
 ### W2 — Intégration OBD-II · **W**
 Lecture de la vitesse réelle via un boîtier Bluetooth OBD-II, pour un mode tunnel plus précis.
+
+## Lot I — confort en route
+
+- [x] Retour automatique sur ma position 10 s après avoir déplacé la carte pendant le guidage.
+- [x] Volume du téléphone trop bas au départ (< 30 %) : bandeau « Monter le son » (60 %).
+- [x] « Ajoute une station / une mosquée / une boulangerie… » à la voix : le meilleur lieu devant moi
+  (≥ 500 m, ouvert, détour ≤ 5 min ; le moins cher pour « la moins chère ») devient une étape.
+- [x] Mode bouchon : au pas dans un bouchon signalé, longueur restante et retard ; si un autre itinéraire
+  (trafic en direct, chemin vraiment différent) fait gagner au moins 3 min, bouton pour le voir.
+- [x] Bilan de fin de trajet : temps passé dans les bouchons, zones de vigilance traversées et respectées.
+- [x] Pause : la traversée en ferry compte comme une pause ; la nuit (0 h – 6 h), rappel toutes les 1 h 30.

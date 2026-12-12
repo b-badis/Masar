@@ -247,6 +247,11 @@
     <string name="incident_weather">Difficult conditions</string>
     <string name="incident_broken_down">Broken-down vehicle</string>
     <string name="incident_in">in %1$s</string>
+    <string name="jam_title">In a traffic jam</string>
+    <string name="jam_left">%1$s left</string>
+    <string name="jam_gain">Other route: %1$s faster</string>
+    <string name="volume_low">Phone volume is low: you may not hear the voice.</string>
+    <string name="volume_raise">Turn it up</string>
     <string name="incident_at_km">at %1$s</string>
     <string name="incident_delay">+%1$s</string>
     <string name="traffic_source_tomtom">TomTom</string>
@@ -514,6 +519,9 @@
     <string name="rest_no_area">Stop as soon as you can; 15 minutes is enough.</string>
     <string name="rest_later">Later</string>
     <string name="trip_summary">Trip: %1$s</string>
+    <string name="trip_jam">%1$s in traffic jams</string>
+    <string name="trip_zones_ok">Caution zones: %1$d, all respected</string>
+    <string name="trip_zones_over">Caution zones: %1$d, speed limit exceeded in %2$d</string>
     <string name="parking_pay_title">Pay for parking</string>
     <string name="map_error_button">Something wrong on the map?</string>
     <string name="map_error_title">Report a map error</string>

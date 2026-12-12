@@ -382,6 +382,9 @@ class ScreenshotsTest {
                     cost = 1.11,
                     currency = "EUR",
                     co2Kg = 1.4,
+                    jamSeconds = 540,
+                    cautionZones = 2,
+                    cautionZonesOverSpeed = 0,
                 ),
                 showParkingPay = true,
                 onMapError = {},
@@ -472,6 +475,8 @@ class ScreenshotsTest {
         speed: Int = 47,
         limit: Int = 50,
         vigilance: com.masar.navigation.Vigilance? = null,
+        jam: Boolean = false,
+        lowVolume: Boolean = false,
     ) {
         NavigationScreen(
             speedDisplay = com.masar.data.prefs.SpeedDisplay.ALWAYS,
@@ -500,9 +505,26 @@ class ScreenshotsTest {
                 nextIncidentMeters = 1_800.0,
                 trafficDelaySeconds = 420,
                 vigilance = vigilance,
+                incidents = if (jam) {
+                    // Bouchon de 2 km qui commence juste devant moi.
+                    listOf(
+                        com.masar.data.traffic.RouteIncident(
+                            sampleIncident.copy(
+                                id = "jam",
+                                points = listOf(GeoPoint(48.85, 2.30), GeoPoint(48.85, 2.3273)),
+                            ),
+                            100.0,
+                        ),
+                    )
+                } else {
+                    emptyList()
+                },
             ),
             nextPrayer = null,
-            actions = NavigationActions(noop, noop, noop, noop, {}, noop, {}, noop, {}, {}),
+            actions = NavigationActions(noop, noop, noop, noop, {}, noop, {}, noop, {}, {}).copy(
+                jamGain = ("jam" to 6).takeIf { jam },
+                lowVolume = lowVolume,
+            ),
         )
     }
 
@@ -516,6 +538,16 @@ class ScreenshotsTest {
             vigilance = com.masar.navigation.Vigilance(0.0, 1_200.0, 2_000.0, 90),
         )
     }
+
+    /** Au pas dans un bouchon : longueur restante, retard, et un autre itinéraire qui fait gagner 6 min. */
+    @Test
+    fun navigationJam() = capture("47-mode-bouchon") {
+        NavigationContent(toManeuver = 2_400.0, speed = 8, limit = 90, jam = true)
+    }
+
+    /** Départ avec le volume du téléphone trop bas. */
+    @Test
+    fun navigationLowVolume() = capture("48-volume-bas") { NavigationContent(lowVolume = true) }
 
     /** À l'approche d'une zone de vigilance, en mode sombre. */
     @Test

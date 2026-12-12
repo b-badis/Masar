@@ -255,6 +255,11 @@
     <string name="incident_weather">ظروف صعبة</string>
     <string name="incident_broken_down">مركبة معطلة</string>
     <string name="incident_in">بعد %1$s</string>
+    <string name="jam_title">داخل الازدحام</string>
+    <string name="jam_left">متبقٍ %1$s</string>
+    <string name="jam_gain">مسار آخر: أسرع بـ %1$s</string>
+    <string name="volume_low">صوت الهاتف منخفض: قد لا تسمع الإرشاد الصوتي.</string>
+    <string name="volume_raise">رفع الصوت</string>
     <string name="incident_at_km">على بعد %1$s</string>
     <string name="incident_delay">+%1$s</string>
     <string name="traffic_source_tomtom">TomTom</string>
@@ -550,6 +555,9 @@
     <string name="rest_no_area">توقف في أقرب وقت ممكن، 15 دقيقة تكفي.</string>
     <string name="rest_later">لاحقاً</string>
     <string name="trip_summary">الرحلة: %1$s</string>
+    <string name="trip_jam">%1$s في الازدحام</string>
+    <string name="trip_zones_ok">مناطق الحذر: %1$d، احتُرمت كلها</string>
+    <string name="trip_zones_over">مناطق الحذر: %1$d، تجاوز السرعة في %2$d</string>
     <string name="parking_pay_title">دفع رسوم الوقوف</string>
     <string name="map_error_button">خطأ في الخريطة؟</string>
     <string name="map_error_title">الإبلاغ عن خطأ في الخريطة</string>

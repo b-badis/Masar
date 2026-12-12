@@ -39,7 +39,14 @@ class TripCompanion(private val container: AppContainer, private val clock: () -
     /** Appelé toutes les 10 s pendant le guidage. */
     suspend fun checkRest(active: NavigationState.Active) {
         val speed = active.progress?.speedKmh ?: 0
-        if (!reminder.check(clock(), moving = speed > MOVING_KMH)) return
+        val hour = java.time.Instant.ofEpochMilli(clock()).atZone(java.time.ZoneId.systemDefault()).hour
+        val due = reminder.check(
+            clock(),
+            moving = speed > MOVING_KMH,
+            onFerry = onFerry(active),
+            night = hour < NIGHT_END_HOUR,
+        )
+        if (!due) return
         _restStop.value = RestSuggestion(restAreaAhead(active))
     }
 
@@ -64,6 +71,12 @@ class TripCompanion(private val container: AppContainer, private val clock: () -
 
     fun clearSummary() {
         _summary.value = null
+    }
+
+    /** Sur un ferry : la dernière manœuvre passée est l'embarquement. */
+    private fun onFerry(active: NavigationState.Active): Boolean {
+        val next = active.progress?.nextManeuverIndex ?: return false
+        return active.route.maneuvers.getOrNull(next - 1)?.type == com.masar.data.routing.ManeuverType.FERRY
     }
 
     private suspend fun restAreaAhead(active: NavigationState.Active): RankedPoi? {
@@ -107,6 +120,7 @@ class TripCompanion(private val container: AppContainer, private val clock: () -
 
     private companion object {
         const val MOVING_KMH = 10
+        const val NIGHT_END_HOUR = 6
         const val REST_LOOKAHEAD_M = 40_000.0
         const val SAMPLE_STEP_M = 1_500.0
         const val REST_RADIUS_M = 1_000

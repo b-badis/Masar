@@ -100,7 +100,7 @@ fun addOverlayLayers(style: Style, density: Float) {
         ),
     )
 
-    // Zones de vigilance : couloir violet translucide autour de la route, bordé de pointillés, et un œil au
+    // Zones de vigilance : couloir violet translucide autour de la route, et un œil au
     // début de la zone. Rien à voir avec le trafic (trait coloré SUR la route, rouge ou orange) : ici c'est
     // une bande large et transparente, on voit toujours la route et ses bouchons à travers.
     style.addImage(VIGILANCE_IMAGE, vigilanceIcon(density))
@@ -115,17 +115,6 @@ fun addOverlayLayers(style: Style, density: Float) {
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ),
     )
-    listOf(-12f, 12f).forEachIndexed { i, offset ->
-        style.addLayer(
-            LineLayer("masar-vigilance-edge-$i", VIGILANCE_SOURCE).withProperties(
-                PropertyFactory.lineColor(VIGILANCE),
-                PropertyFactory.lineWidth(2f),
-                PropertyFactory.lineOffset(offset),
-                PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
-                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-            ),
-        )
-    }
     style.addLayer(
         SymbolLayer("masar-vigilance-eye", VIGILANCE_START_SOURCE).withProperties(
             PropertyFactory.iconImage(VIGILANCE_IMAGE),

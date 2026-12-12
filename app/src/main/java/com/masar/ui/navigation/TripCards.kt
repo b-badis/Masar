@@ -103,7 +103,25 @@ internal fun TripSummaryLine(record: TripRecord, showCo2: Boolean) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    // Rapport de fin : temps perdu dans les bouchons, zones de vigilance respectées.
+    val jam = record.jamSeconds?.takeIf { it >= MIN_JAM_SHOWN_S }?.let {
+        stringResource(R.string.trip_jam, Formatters.duration(context, it.toDouble()))
+    }
+    val zones = record.cautionZones?.takeIf { it > 0 }?.let { count ->
+        val over = record.cautionZonesOverSpeed ?: 0
+        if (over == 0) {
+            stringResource(R.string.trip_zones_ok, count)
+        } else {
+            stringResource(R.string.trip_zones_over, count, over)
+        }
+    }
+    listOfNotNull(jam, zones).forEach {
+        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
+
+/** En dessous d'une minute de bouchon, on n'en parle pas. */
+private const val MIN_JAM_SHOWN_S = 60L
 
 /** Payer le stationnement dans l'appli de la ville (PayByPhone, EasyPark…). */
 @Composable

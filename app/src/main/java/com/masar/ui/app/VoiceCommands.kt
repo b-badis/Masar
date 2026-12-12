@@ -6,7 +6,9 @@ import com.masar.data.search.SearchRepository
 
 /** Ce que l'on peut demander à la voix (bouton micro), en français, en anglais ou en arabe. */
 sealed interface VoiceCommand {
-    data class Places(val category: PoiCategory, val cheapest: Boolean = false) : VoiceCommand
+    /** [addStop] : « ajoute une station » en route, le meilleur lieu devant moi devient une étape. */
+    data class Places(val category: PoiCategory, val cheapest: Boolean = false, val addStop: Boolean = false) :
+        VoiceCommand
     data class Report(val type: RoadNoteType) : VoiceCommand
     data object GoHome : VoiceCommand
     data object GoWork : VoiceCommand
@@ -87,6 +89,17 @@ object VoiceCommandParser {
         listOf("hopital", "urgences", "hospital", "مستشفى") to { _ -> VoiceCommand.Places(PoiCategory.HOSPITAL) },
     )
 
+    private val ADD_STOP = listOf(
+        "ajoute",
+        "ajouter",
+        "rajoute",
+        "passe par",
+        "passer par",
+        "etape",
+        "add",
+        "أضف",
+        "اضف",
+    )
     private val CHEAP = listOf("moins cher", "moins chere", "pas cher", "cheapest", "cheap", "ارخص", "أرخص")
     private val FILLER = Regex("^(masar|massar|mesar|مسار)[ ,]+")
 
@@ -95,13 +108,17 @@ object VoiceCommandParser {
         if (text.isBlank()) return null
         // « l'itinéraire » : l'apostrophe sépare les mots comme une espace.
         val padded = " ${text.replace(APOSTROPHES, " ")} "
+        fun matches(keywords: List<String>) = keywords.any { keyword ->
+            padded.contains(" ${SearchRepository.normalize(keyword).replace(APOSTROPHES, " ")}")
+        }
+        // « Ajoute une station », « add a fuel stop » : un lieu, même si « stop » ressemble à « arrête ».
+        if (matches(ADD_STOP)) {
+            rules.firstNotNullOfOrNull { (keywords, build) ->
+                (build(text) as? VoiceCommand.Places)?.takeIf { matches(keywords) }
+            }?.let { return it.copy(addStop = true) }
+        }
         rules.forEach { (keywords, build) ->
-            if (keywords.any { keyword ->
-                    padded.contains(" ${SearchRepository.normalize(keyword).replace(APOSTROPHES, " ")}")
-                }
-            ) {
-                return build(text)
-            }
+            if (matches(keywords)) return build(text)
         }
         return VoiceCommand.Search(spoken.trim().replace(Regex("^(?i)(masar|massar|mesar)[ ,]+"), ""))
     }

@@ -249,6 +249,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     }
     val locationEnabled by viewModel.locationEnabled.collectAsStateWithLifecycle()
     val isNight by viewModel.isNight.collectAsStateWithLifecycle()
+    val jamGain by viewModel.jamGain.collectAsStateWithLifecycle()
+    val lowVolume by viewModel.volume.low.collectAsStateWithLifecycle()
 
     var following by rememberSaveable { mutableStateOf(true) }
     var recenterRequest by remember { mutableIntStateOf(0) }
@@ -301,6 +303,15 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     BackHandler(enabled = screen !is Screen.Home && screen !is Screen.Navigation) { viewModel.back() }
 
     val isNavigating = screen is Screen.Navigation
+    // Carte déplacée à la main pendant le guidage : retour au suivi 10 s après le dernier geste.
+    var mapGestures by remember { mutableIntStateOf(0) }
+    LaunchedEffect(mapGestures, isNavigating) {
+        if (isNavigating && !following) {
+            kotlinx.coroutines.delay(AUTO_RECENTER_MS)
+            following = true
+            recenterRequest += 1
+        }
+    }
     val activeNavigation = navigation as? NavigationState.Active
     val preview = screen as? Screen.Preview
 
@@ -384,7 +395,10 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     else -> 48.dp
                 },
             ),
-            onUserMovedMap = { following = false },
+            onUserMovedMap = {
+                following = false
+                mapGestures += 1
+            },
             recenterRequest = recenterRequest,
             navigationMode = isNavigating,
             poiLayer = mapLayers.pois,
@@ -636,6 +650,10 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     onMapError = viewModel::reportMapError.takeIf {
                         settings.shows(com.masar.data.prefs.OptionalFeature.MAP_NOTES)
                     },
+                    jamGain = jamGain,
+                    lowVolume = lowVolume,
+                    onRaiseVolume = viewModel.volume::raise,
+                    onDismissVolume = viewModel.volume::dismiss,
                 ),
             )
             is Screen.Places -> PlacesScreen(
@@ -1040,3 +1058,6 @@ private const val TIP_DELAY_MS = 4_000L
 /** Écrans où le réseau compte (recherche, itinéraires) : le bandeau « Hors connexion » y est utile. */
 private fun showsOfflineBanner(screen: Screen) =
     screen is Screen.Home || screen is Screen.Preview || screen is Screen.Search
+
+/** Pendant le guidage, la carte revient sur ma position 10 s après le dernier geste. */
+private const val AUTO_RECENTER_MS = 10_000L

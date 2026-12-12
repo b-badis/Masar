@@ -35,6 +35,8 @@ interface VoiceAnswers {
     fun newDestination(name: String): String
     fun parkingProposed(name: String?, meters: Double): String
     fun noParkingFound(): String
+    fun stopAdded(name: String?, aheadMeters: Double): String
+    fun noPlaceAhead(): String
 }
 
 private const val SECONDS_PER_MINUTE = 60.0
@@ -144,6 +146,9 @@ object FrenchPhrases : Phrases {
     override fun parkingProposed(name: String?, meters: Double) =
         (name?.let { "Parking proposé : $it" } ?: "Parking proposé") + ", à ${spokenDistance(meters)} de l'arrivée."
     override fun noParkingFound() = "Aucun parking trouvé près de l'arrivée."
+    override fun stopAdded(name: String?, aheadMeters: Double) =
+        (name?.let { "Étape ajoutée : $it" } ?: "Étape ajoutée") + ", dans ${spokenDistance(aheadMeters)}."
+    override fun noPlaceAhead() = "Rien trouvé sur votre route pour le moment."
 
     override fun lanes(advice: LaneAdvice): String {
         val side = when (advice.side) {
@@ -259,6 +264,9 @@ object EnglishPhrases : Phrases {
     override fun parkingProposed(name: String?, meters: Double) =
         (name?.let { "Suggested car park: $it" } ?: "Suggested car park") + ", ${spokenDistance(meters)} from arrival."
     override fun noParkingFound() = "No car park found near your destination."
+    override fun stopAdded(name: String?, aheadMeters: Double) =
+        (name?.let { "Stop added: $it" } ?: "Stop added") + ", in ${spokenDistance(aheadMeters)}."
+    override fun noPlaceAhead() = "Nothing found along your route for now."
 
     override fun lanes(advice: LaneAdvice): String {
         val side = when (advice.side) {

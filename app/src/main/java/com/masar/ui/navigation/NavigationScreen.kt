@@ -275,6 +275,12 @@ data class NavigationActions(
     val showParkingPay: Boolean = false,
     /** Signaler une erreur de carte (null : option masquée). */
     val onMapError: ((String) -> Unit)? = null,
+    /** Dans un bouchon : (bouchon, minutes gagnées par le meilleur autre itinéraire) ; null : rien de mieux. */
+    val jamGain: Pair<String, Int>? = null,
+    /** Volume du téléphone trop bas au départ, et les réponses. */
+    val lowVolume: Boolean = false,
+    val onRaiseVolume: () -> Unit = {},
+    val onDismissVolume: () -> Unit = {},
 )
 
 @Composable
@@ -401,7 +407,16 @@ private fun ActiveGuidance(
             state.vigilance?.let { vigilance ->
                 VigilanceBanner(vigilance, state.isOverSpeed, Modifier.padding(top = 8.dp))
             }
-            val incident = state.nextIncident.takeUnless { actions.simpleMode }
+            if (actions.lowVolume) {
+                LowVolumeBanner(actions.onRaiseVolume, actions.onDismissVolume, Modifier.padding(top = 8.dp))
+            }
+            val along = state.progress?.distanceAlongMeters ?: 0.0
+            val jam = com.masar.navigation.Jams.current(state.incidents, along, state.progress?.speedKmh)
+            jam?.let {
+                val gain = actions.jamGain?.takeIf { (id, _) -> id == it.incidentId }?.second
+                JamBanner(it, gain, actions.onOtherRoutes, Modifier.padding(top = 8.dp))
+            }
+            val incident = state.nextIncident.takeUnless { actions.simpleMode || jam != null }
             val incidentMeters = state.nextIncidentMeters
             if (incident != null && incidentMeters != null && incidentMeters <= INCIDENT_BANNER_M) {
                 IncidentBanner(

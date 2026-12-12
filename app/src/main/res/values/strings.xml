@@ -256,6 +256,11 @@
     <string name="incident_weather">Conditions difficiles</string>
     <string name="incident_broken_down">Véhicule en panne</string>
     <string name="incident_in">dans %1$s</string>
+    <string name="jam_title">Dans le bouchon</string>
+    <string name="jam_left">encore %1$s</string>
+    <string name="jam_gain">Autre itinéraire : %1$s de moins</string>
+    <string name="volume_low">Volume du téléphone bas : la voix risque de ne pas s\'entendre.</string>
+    <string name="volume_raise">Monter le son</string>
     <string name="incident_at_km">à %1$s</string>
     <string name="incident_delay">+%1$s</string>
     <string name="traffic_source_tomtom">TomTom</string>
@@ -530,6 +535,9 @@
     <string name="rest_no_area">Arrêtez-vous dès que possible, 15 minutes suffisent.</string>
     <string name="rest_later">Plus tard</string>
     <string name="trip_summary">Trajet : %1$s</string>
+    <string name="trip_jam">%1$s dans les bouchons</string>
+    <string name="trip_zones_ok">Zones de vigilance : %1$d, toutes respectées</string>
+    <string name="trip_zones_over">Zones de vigilance : %1$d, limitation dépassée dans %2$d</string>
     <string name="parking_pay_title">Payer le stationnement</string>
     <string name="map_error_button">Une erreur sur la carte ?</string>
     <string name="map_error_title">Signaler une erreur de carte</string>

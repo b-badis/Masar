@@ -48,6 +48,19 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun `add a place as a stop`() {
+        assertEquals(VoiceCommand.Places(PoiCategory.FUEL, addStop = true), parse("ajoute une station"))
+        assertEquals(VoiceCommand.Places(PoiCategory.MOSQUE, addStop = true), parse("passe par une mosquée"))
+        assertEquals(VoiceCommand.Places(PoiCategory.FUEL, addStop = true), parse("add a fuel stop"))
+        assertEquals(
+            VoiceCommand.Places(PoiCategory.FUEL, cheapest = true, addStop = true),
+            parse("ajoute la station la moins chère"),
+        )
+        assertEquals(VoiceCommand.Places(PoiCategory.BAKERY, addStop = true), parse("أضف مخبزة"))
+        assertEquals(VoiceCommand.Stop, parse("arrête le guidage"))
+    }
+
+    @Test
     fun `anything else is a destination search`() {
         assertEquals(VoiceCommand.Search("Tour Eiffel"), parse("Masar, Tour Eiffel"))
         assertNull(parse("   "))

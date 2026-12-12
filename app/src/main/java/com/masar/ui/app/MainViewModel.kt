@@ -329,6 +329,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     // et liraient sinon un champ pas encore créé (plantage à l'ouverture de la version release).
     // Utilisé dès les blocs init : déclaré avant eux (ordre d'initialisation Kotlin).
     val companion = TripCompanion(container)
+    val volume = VolumeAdvisor(container.appContext)
     val restStop = companion.restStop
     val tripSummary = companion.summary
 
@@ -966,6 +967,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                         ),
                     )
                 }
+                if (active != null && previous !is NavigationState.Active && !active.simulated) {
+                    volume.check(voiceOn = !active.isMuted)
+                }
                 if (state is NavigationState.Arrived) {
                     lastArrival =
                         state.destination.location to System.currentTimeMillis()
@@ -979,6 +983,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                     if (!ended.simulated) companion.onTripEnded(record, arrived = state is NavigationState.Arrived)
                     _prayerStop.value = null
                     prayerAdvisor.reset()
+                    volume.dismiss()
+                    _jamGain.value = null
+                    jamChecked = null
                 }
                 previous = state
             }
@@ -998,6 +1005,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             while (true) {
                 (engine.state.value as? NavigationState.Active)?.let {
                     checkArrivalParking(it)
+                    checkJam(it)
                     if (settings.value.shows(OptionalFeature.REST_REMINDER)) companion.checkRest(it)
                 }
                 if (engine.state.value !is NavigationState.Active) _arrivalParking.value = null
@@ -1130,6 +1138,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     /** Questions en cours de trajet : temps restant, trajet principal, maison, travail, parking. */
     private fun midTripAction(command: VoiceCommand, active: NavigationState.Active): (() -> Unit)? {
         val parking = command is VoiceCommand.Places && command.category == PoiCategory.PARKING && !command.cheapest
+        if (command is VoiceCommand.Places && command.addStop) {
+            return { viewModelScope.launch { addStopByVoice(active, command) } }
+        }
         return when {
             command == VoiceCommand.Remaining -> ({ sayRemaining(active) })
             command == VoiceCommand.MainRoute -> ({ backToMainRoute(active) })
@@ -1190,6 +1201,27 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         engine.say(phrases.newDestination(place.name))
     }
 
+    /** « Ajoute une station » en route : le meilleur lieu devant moi devient une étape, sans passer par la liste. */
+    private suspend fun addStopByVoice(active: NavigationState.Active, command: VoiceCommand.Places) {
+        val geometry = active.route.geometry
+        val along = active.progress?.distanceAlongMeters ?: 0.0
+        val line = geometry.sample(along, along + VOICE_STOP_LOOKAHEAD_M, VOICE_STOP_STEP_M)
+        val found = (container.places.alongLine(command.category, line, VOICE_STOP_RADIUS_M) as? Outcome.Success)
+            ?.value.orEmpty()
+        val fuel = settings.value.fuelType
+        val price: ((com.masar.data.places.Poi) -> Double?)? =
+            if (command.cheapest && command.category == PoiCategory.FUEL) ({ it.fuelPrice(fuel) }) else null
+        val best = PlaceRanking.bestStop(PlaceRanking.alongRoute(found, geometry, along, LocalDateTime.now()), price)
+        if (engine.state.value !is NavigationState.Active) return
+        if (best == null) {
+            engine.say(phrases.noPlaceAhead())
+            return
+        }
+        val name = best.poi.name ?: best.poi.brand
+        engine.addStop(Place.of(name.orEmpty(), "", best.poi.location, PlaceKind.POI), announce = false)
+        engine.say(phrases.stopAdded(name, best.aheadMeters ?: best.distanceMeters))
+    }
+
     /** « Trouve un parking » en route : le meilleur près de la destination, proposé comme à l'arrivée. */
     private suspend fun proposeParkingByVoice(active: NavigationState.Active) {
         val best = bestParkingNear(active.destination.location)
@@ -1201,6 +1233,29 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         arrivalParkingFor = active.destination.location
         _arrivalParking.value = best
         engine.say(phrases.parkingProposed(best.poi.name, best.distanceMeters))
+    }
+
+    private val _jamGain = MutableStateFlow<Pair<String, Int>?>(null)
+
+    /** Dans un bouchon : (bouchon, minutes gagnées par un autre itinéraire), si ça vaut le coup. */
+    val jamGain: StateFlow<Pair<String, Int>?> = _jamGain.asStateFlow()
+    private var jamChecked: String? = null
+
+    /** Une fois par bouchon : un autre itinéraire (trafic en direct) fait-il gagner au moins 3 min ? */
+    private suspend fun checkJam(active: NavigationState.Active) {
+        val progress = active.progress ?: return
+        val jam = com.masar.navigation.Jams.current(active.incidents, progress.distanceAlongMeters, progress.speedKmh)
+        if (jam == null || jam.incidentId == jamChecked) return
+        jamChecked = jam.incidentId
+        val now = remainingSeconds(active)
+        val best = engine.alternatives()
+            .filter {
+                it.fromTomTom &&
+                    !com.masar.navigation.Jams.samePath(it.geometry, active.route.geometry, progress.position)
+            }
+            .minOfOrNull { it.durationSeconds } ?: return
+        val gain = roundDeltaMinutes(now - best)
+        if (gain >= MIN_JAM_GAIN_MIN) _jamGain.value = jam.incidentId to gain
     }
 
     /** « Autres itinéraires » pendant le guidage : null fermé, liste vide en cours de calcul. */
@@ -1978,6 +2033,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         const val ARRIVAL_PARKING_M = 800.0
         const val ARRIVAL_PARKING_RADIUS_M = 400
         const val MIN_PARKING_DISTANCE_M = 30.0
+        const val VOICE_STOP_LOOKAHEAD_M = 30_000.0
+        const val VOICE_STOP_STEP_M = 1_500.0
+        const val VOICE_STOP_RADIUS_M = 1_000
+        const val MIN_JAM_GAIN_MIN = 3
         const val LEARN_AFTER_ARRIVAL_MS = 2 * 60 * 60 * 1000L
         const val SAME_VISIT_MS = 6 * 60 * 60 * 1000L
         const val ETA_GRID = 100.0 // ~1 km

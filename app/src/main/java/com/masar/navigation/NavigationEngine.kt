@@ -328,7 +328,7 @@ class NavigationEngine(
     }
 
     /** Ajoute une étape (FEATURES O2) : le trajet passe par [stop] puis reprend vers la destination. */
-    fun addStop(stop: Place) {
+    fun addStop(stop: Place, announce: Boolean = true) {
         val active = _state.value as? NavigationState.Active ?: return
         val from = active.progress?.position ?: return
         val stops = (active.stops + stop).take(MAX_STOPS)
@@ -345,7 +345,7 @@ class NavigationEngine(
             )
             if (result is Outcome.Success) {
                 useRoute(result.value.first(), announceDeparture = false)
-                speakRerouting()
+                if (announce) speakRerouting()
             } else {
                 updateActive { it.copy(stops = active.stops) }
             }

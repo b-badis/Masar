@@ -36,6 +36,11 @@ data class TripRecord(
     val co2Kg: Double? = null,
     /** Durée prévue au départ (secondes) : comparée à la durée réelle pour corriger les heures d'arrivée. */
     val predictedSeconds: Double? = null,
+    /** Temps passé au pas dans des bouchons signalés (secondes). */
+    val jamSeconds: Long? = null,
+    /** Zones de vigilance traversées, et celles où j'ai dépassé la limitation. */
+    val cautionZones: Int? = null,
+    val cautionZonesOverSpeed: Int? = null,
 ) {
     val start: Instant get() = Instant.ofEpochMilli(startEpochMs)
 }
@@ -129,6 +134,12 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
     private var lastRouteLength = -1.0
     private var lastAlong = 0.0
     private var active = false
+    private var jamMs = 0L
+    private var lastStateMs: Long? = null
+    private var zones = 0
+    private var zonesOver = 0
+    private var inZone = false
+    private var overInZone = false
 
     /** [cost] : coût estimé de l'itinéraire choisi ([routeMeters] de long), pour le carnet. */
     @Suppress("LongParameterList") // Valeurs facultatives, passées par nom.
@@ -152,11 +163,18 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
         lastRouteLength = -1.0
         lastAlong = 0.0
         active = true
+        jamMs = 0L
+        lastStateMs = null
+        zones = 0
+        zonesOver = 0
+        inZone = false
+        overInZone = false
     }
 
     fun onState(state: NavigationState) {
         val nav = state as? NavigationState.Active ?: return
         val along = nav.progress?.distanceAlongMeters ?: return
+        countJamAndZones(nav, along)
         val length = nav.route.distanceMeters
         if (length != lastRouteLength) {
             // Nouvel itinéraire (recalcul) : on repart de sa position actuelle.
@@ -166,6 +184,24 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
         }
         if (along > lastAlong) traveled += along - lastAlong
         lastAlong = along
+    }
+
+    private fun countJamAndZones(nav: NavigationState.Active, along: Double) {
+        val now = clock()
+        val previous = lastStateMs
+        lastStateMs = now
+        val jam = com.masar.navigation.Jams.current(nav.incidents, along, nav.progress?.speedKmh)
+        if (jam != null && previous != null) jamMs += (now - previous).coerceAtMost(MAX_GAP_MS)
+        val inside = nav.vigilance?.inside == true
+        if (inside && !inZone) {
+            zones++
+            overInZone = false
+        }
+        if (inside && nav.isOverSpeed && !overInZone) {
+            overInZone = true
+            zonesOver++
+        }
+        inZone = inside
     }
 
     /** Fin du trajet : l'enregistrement, ou null pour un trajet trop court (essai, demi-tour). */
@@ -184,6 +220,9 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
             currency.takeIf { costPerMeter != null },
             co2PerMeter?.let { it * traveled },
             predicted,
+            jamSeconds = jamMs / MS_PER_SECOND,
+            cautionZones = zones,
+            cautionZonesOverSpeed = zonesOver,
         )
             .takeIf { traveled >= MIN_TRIP_M }
     }
@@ -191,6 +230,9 @@ class TripMeter(private val clock: () -> Long = System::currentTimeMillis) {
     private companion object {
         const val MS_PER_SECOND = 1_000L
         const val MIN_TRIP_M = 200.0
+
+        /** Pas de position pendant plus longtemps (tunnel, appli en pause) : on ne compte pas le trou. */
+        const val MAX_GAP_MS = 30_000L
     }
 }
 

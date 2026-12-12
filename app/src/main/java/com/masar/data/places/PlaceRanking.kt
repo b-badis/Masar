@@ -25,6 +25,27 @@ enum class ParkingSort { RECOMMENDED, CLOSEST, CHEAPEST }
 
 object PlaceRanking {
 
+    private const val STOP_MIN_AHEAD_M = 500.0
+    private const val STOP_MAX_DETOUR_S = 300.0
+
+    /**
+     * Étape ajoutée à la voix (« ajoute une station ») : un lieu devant moi (au moins 500 m, le temps de
+     * changer de file), ouvert, à moins de 5 min de détour. Le plus proche, ou le moins cher si [price] est donné.
+     */
+    fun bestStop(ranked: List<RankedPoi>, price: ((Poi) -> Double?)? = null): RankedPoi? {
+        val candidates = ranked.filter {
+            (it.aheadMeters ?: 0.0) >= STOP_MIN_AHEAD_M &&
+                it.openOnArrival != false &&
+                (it.detourSeconds ?: 0.0) <= STOP_MAX_DETOUR_S
+        }
+        val priced = price?.let { p -> candidates.filter { p(it.poi) != null } }.orEmpty()
+        return if (price != null && priced.isNotEmpty()) {
+            priced.minWith(compareBy<RankedPoi> { price(it.poi) }.thenBy { it.aheadMeters })
+        } else {
+            candidates.minByOrNull { it.aheadMeters ?: Double.MAX_VALUE }
+        }
+    }
+
     private const val DETOUR_SPEED_MPS = 8.3 // ~30 km/h pour quitter et rejoindre le trajet
     private const val ROAD_FACTOR = 1.3 // la route est plus longue que la ligne droite
     private const val MIN_AHEAD_METERS = 100.0
