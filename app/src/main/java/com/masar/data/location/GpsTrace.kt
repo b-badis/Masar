@@ -51,6 +51,24 @@ object GpsTrace {
         }
         .toList()
 
+    /** Positions utilisables pour un rejeu : les plus imprécises (antennes, Wi-Fi lointain) sont écartées. */
+    fun usable(points: List<TracePoint>): List<TracePoint> =
+        points.filter { (it.accuracy ?: 0f) <= REPLAY_MAX_ACCURACY_M }.sortedBy { it.timeMs }
+
+    /** Durée (s) et distance (m) d'un enregistrement. */
+    fun summary(points: List<TracePoint>): Pair<Long, Double> {
+        val usable = usable(points)
+        if (usable.size < 2) return 0L to 0.0
+        val seconds = (usable.last().timeMs - usable.first().timeMs) / MS_PER_SECOND
+        val meters = usable.zipWithNext().sumOf { (a, b) ->
+            com.masar.core.geo.GeoMath.distanceMeters(
+                com.masar.core.geo.GeoPoint(a.latitude, a.longitude),
+                com.masar.core.geo.GeoPoint(b.latitude, b.longitude),
+            )
+        }
+        return seconds to meters
+    }
+
     fun of(location: Location) = TracePoint(
         timeMs = location.elapsedRealtimeNanos / NANOS_PER_MS,
         latitude = location.latitude,
@@ -61,6 +79,8 @@ object GpsTrace {
     )
 
     private const val NANOS_PER_MS = 1_000_000L
+    private const val MS_PER_SECOND = 1_000L
+    private const val REPLAY_MAX_ACCURACY_M = 40f
 }
 
 /**
@@ -95,6 +115,12 @@ class GpsTraceRecorder(context: Context) {
     fun latest(): File? {
         close()
         return dir.listFiles { f -> f.name.endsWith(".csv") }?.maxByOrNull { it.lastModified() }
+    }
+
+    /** Trajets enregistrés, du plus récent au plus ancien. */
+    fun all(): List<File> {
+        close()
+        return dir.listFiles { f -> f.name.endsWith(".csv") }?.sortedByDescending { it.lastModified() }.orEmpty()
     }
 
     private fun open(): BufferedWriter? = try {

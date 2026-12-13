@@ -107,6 +107,8 @@ fun MasarMap(
     incidents: List<TrafficIncident> = emptyList(),
     /** Zones de vigilance du trajet : halo jaune autour du tracé. */
     vigilanceZones: List<List<GeoPoint>> = emptyList(),
+    /** ZFE interdite à ma vignette (anneaux du polygone) : surface et contour rouges. */
+    lowEmissionZone: List<List<GeoPoint>> = emptyList(),
     /** Texte sous l'icône d'un lieu (prix du parking, de mon carburant). */
     poiLabel: (Poi) -> String? = { null },
     /** Style local (carte hors ligne) ; prioritaire sur [styleUrl] quand il est fourni. */
@@ -233,6 +235,7 @@ fun MasarMap(
     LaunchedEffect(holder.ready, maneuverArrow) { holder.style?.let { updateManeuverArrow(it, maneuverArrow) } }
     LaunchedEffect(holder.ready, incidents) { holder.style?.let { updateTraffic(it, incidents) } }
     LaunchedEffect(holder.ready, vigilanceZones) { holder.style?.let { updateVigilance(it, vigilanceZones) } }
+    LaunchedEffect(holder.ready, lowEmissionZone) { holder.style?.let { updateLowEmissionZone(it, lowEmissionZone) } }
     LaunchedEffect(holder.ready, parkingZones) { holder.style?.let { updateZones(it, parkingZones) } }
     LaunchedEffect(holder.ready, night) {
         holder.style?.getLayer(NIGHT_LAYER)?.setProperties(

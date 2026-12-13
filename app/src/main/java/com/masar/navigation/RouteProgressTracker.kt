@@ -15,6 +15,8 @@ data class NavigationFix(
     val bearingAccuracyDegrees: Float? = null,
     /** Cap donné par le gyroscope recalé sur le GPS ([HeadingFusion]), quand il est connu. */
     val fusedBearingDegrees: Float? = null,
+    /** Horloge monotone de la position (ms), pour repérer les sauts impossibles (reflets entre immeubles). */
+    val timeMs: Long? = null,
 )
 
 data class RouteProgress(
@@ -53,7 +55,11 @@ class RouteProgressTracker(val route: Route) {
     /** Derniers écarts au tracé (m) de positions fiables en roulant : détecte une bretelle qui s'éloigne. */
     private val recentOffsets = ArrayDeque<Double>()
 
-    val needsReroute: Boolean get() = offRouteCount >= OFF_ROUTE_FIXES_BEFORE_REROUTE
+    /** Positions hors tracé à attendre avant de recalculer (plus en ville, où le GPS se décale). */
+    private var fixesBeforeReroute = OFF_ROUTE_FIXES_BEFORE_REROUTE
+    private val urban = UrbanGps()
+
+    val needsReroute: Boolean get() = offRouteCount >= fixesBeforeReroute
 
     fun resetOffRoute() {
         offRouteCount = 0
@@ -69,7 +75,7 @@ class RouteProgressTracker(val route: Route) {
         }
         lastSegment = projection.segmentIndex
 
-        val isOffRoute = isOffRoute(projection, fix)
+        val isOffRoute = checkOffRoute(projection, fix)
         when {
             isOffRoute && fix.accuracyMeters <= MAX_RELIABLE_ACCURACY_METERS -> offRouteCount++
             projection.offRouteMeters < BACK_ON_ROUTE_METERS -> offRouteCount = 0
@@ -216,6 +222,29 @@ class RouteProgressTracker(val route: Route) {
     fun isNearBranch(along: Double): Boolean = maneuverDistances.indices
         .filter { it in 1 until maneuverDistances.lastIndex }
         .any { along - maneuverDistances[it] in -BRANCH_BEFORE_METERS..BRANCH_AFTER_METERS }
+
+    /**
+     * Sortie d'itinéraire, GPS des villes compris : un saut impossible (reflet du signal sur les immeubles)
+     * n'en est pas une, et un décalage imprécis le long de la route demande plus de positions avant de recalculer.
+     */
+    private fun checkOffRoute(projection: com.masar.core.geo.Projection, fix: NavigationFix): Boolean {
+        if (!urban.plausible(fix)) {
+            com.masar.core.crash.DiagnosticLog.count("saut du GPS ignoré")
+            return false
+        }
+        val off = isOffRoute(projection, fix)
+        if (off) fixesBeforeReroute = urban.fixesBeforeReroute(fix, projection.offRouteMeters, roadGap(projection, fix))
+        return off
+    }
+
+    /** Écart (°) entre le cap mesuré et celui de la route au point projeté, ou null sans cap. */
+    private fun roadGap(projection: com.masar.core.geo.Projection, fix: NavigationFix): Double? {
+        val bearing = fix.bearingDegrees ?: fix.fusedBearingDegrees ?: return null
+        val segment = projection.segmentIndex.coerceAtMost(geometry.points.size - 2)
+        if (segment < 0) return null
+        val road = com.masar.core.geo.GeoMath.bearingDegrees(geometry.points[segment], geometry.points[segment + 1])
+        return angleBetween(bearing.toDouble(), road)
+    }
 
     private fun angleBetween(a: Double, b: Double): Double {
         val d = kotlin.math.abs(a - b) % FULL_CIRCLE

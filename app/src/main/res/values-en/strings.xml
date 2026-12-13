@@ -136,8 +136,8 @@
     <string name="settings_clear_notes">Clear my road notes (%1$d)</string>
     <string name="settings_clear_all">Delete all my data</string>
     <string name="settings_clear_all_confirm">Tap again to confirm</string>
-    <string name="settings_crash_log">Error log</string>
-    <string name="settings_crash_log_empty">No error recorded.</string>
+    <string name="settings_crash_log">Diagnostic log</string>
+    <string name="settings_crash_log_empty">Nothing recorded.</string>
     <string name="share">Share</string>
     <string name="settings_about">Maps: OpenFreeMap / OpenStreetMap. Routing: Valhalla (FOSSGIS). Search: BAN, Recherche d\'entreprises, Photon. Places: Overpass.</string>
     <string name="prayer_method_auto">Automatic</string>
@@ -644,4 +644,15 @@
     <string name="junction_exit_right">Exit on the right</string>
     <string name="junction_exit_left">Exit on the left</string>
     <string name="junction_lanes">recommended lanes: %1$s</string>
+    <string name="replay_destination">End of replayed trip</string>
+    <string name="replay_title">Replay a recorded trip</string>
+    <string name="replay_hint">Guidance relives the trip with its real positions, without moving (×4: four times faster). Nothing is sent.</string>
+    <string name="replay_empty">No recorded trip: turn on “Record my GPS trips”, then drive once.</string>
+    <string name="replay_line">%1$s · %2$d min · %3$s</string>
+    <string name="replay_failed">Could not replay this trip (no route found or no network).</string>
+    <string name="settings_wake_word_sensitive">React to “Masar” alone</string>
+    <string name="settings_wake_word_sensitive_hint">More responsive, but the radio or a conversation may trigger it. Otherwise, say “OK Masar” or “Hey Masar”.</string>
+    <string name="zfe_unknown_vehicle">This trip crosses a low emission zone (%1$s). Set your Crit\'Air sticker in Settings › My vehicle to know whether you may enter.</string>
+    <string name="zfe_ahead">No-entry LEZ in %1$s</string>
+    <string name="car_remaining">Time left</string>
 </resources>

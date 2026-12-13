@@ -308,6 +308,14 @@ private fun PreviewContent(
                             },
                         )
                     }
+                    // Vignette pas indiquée : on ne sait pas si la zone est interdite, on invite à la renseigner.
+                    state.zfeUnknown?.let { zone ->
+                        Text(
+                            stringResource(R.string.zfe_unknown_vehicle, zone.name ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (state.mode == TravelMode.CAR && !state.isLoading && state.error == null) {
                         state.selectedCost?.let { CostDetails(it, state) }
                     }

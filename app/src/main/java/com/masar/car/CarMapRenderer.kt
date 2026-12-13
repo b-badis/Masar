@@ -38,6 +38,12 @@ class CarMapRenderer : SurfaceCallback {
     }
     private val arrow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
 
+    /** Zone de vigilance : halo jaune sous la route, comme sur le téléphone. */
+    private val vigilance = Paint(road).apply {
+        color = VIGILANCE_COLOR
+        strokeWidth = ROUTE_WIDTH + VIGILANCE_EXTRA
+    }
+
     override fun onSurfaceAvailable(container: SurfaceContainer) {
         surface = container.surface
         width = container.width
@@ -83,10 +89,23 @@ class CarMapRenderer : SurfaceCallback {
         val geometry = active.route.geometry
         val ahead = geometry.sample(progress.distanceAlongMeters, progress.distanceAlongMeters + AHEAD_M, STEP_M)
         val path = Path()
+        val zones = Path()
+        var inZone = false
         ahead.forEachIndexed { i, point ->
             val (x, y) = project(origin, point, heading, scale)
             if (i == 0) path.moveTo(centerX + x, centerY + y) else path.lineTo(centerX + x, centerY + y)
+            val along = progress.distanceAlongMeters + i * STEP_M
+            val zone = active.vigilanceZones.any { along in it }
+            if (zone &&
+                !inZone
+            ) {
+                zones.moveTo(centerX + x, centerY + y)
+            } else if (zone) {
+                zones.lineTo(centerX + x, centerY + y)
+            }
+            inZone = zone
         }
+        canvas.drawPath(zones, vigilance)
         canvas.drawPath(path, casing)
         canvas.drawPath(path, road)
         // Ma position : flèche vers le haut (carte orientée dans le sens de la marche).
@@ -114,6 +133,8 @@ class CarMapRenderer : SurfaceCallback {
         val BACKGROUND = Color.rgb(0x14, 0x1C, 0x2B)
         val ROUTE_COLOR = Color.rgb(0x2F, 0x80, 0xED)
         val CASING_COLOR = Color.rgb(0x1B, 0x4F, 0x9C)
+        val VIGILANCE_COLOR = Color.rgb(0xFF, 0xD6, 0x00)
+        const val VIGILANCE_EXTRA = 22f
         const val ROUTE_WIDTH = 18f
         const val CASING_EXTRA = 8f
         const val VIEW_METERS = 700f

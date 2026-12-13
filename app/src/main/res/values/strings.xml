@@ -143,8 +143,8 @@
     <string name="settings_clear_notes">Effacer mes notes de route (%1$d)</string>
     <string name="settings_clear_all">Effacer toutes mes données</string>
     <string name="settings_clear_all_confirm">Toucher encore pour confirmer</string>
-    <string name="settings_crash_log">Journal des erreurs</string>
-    <string name="settings_crash_log_empty">Aucune erreur enregistrée.</string>
+    <string name="settings_crash_log">Journal de diagnostic</string>
+    <string name="settings_crash_log_empty">Aucun événement enregistré.</string>
     <string name="share">Partager</string>
     <string name="settings_about">Cartes : OpenFreeMap / OpenStreetMap. Itinéraires : Valhalla (FOSSGIS). Recherche : BAN, Recherche d\'entreprises, Photon. Lieux : Overpass.</string>
     <string name="prayer_method_auto">Automatique</string>
@@ -660,4 +660,15 @@
     <string name="junction_exit_right">Sortie à droite</string>
     <string name="junction_exit_left">Sortie à gauche</string>
     <string name="junction_lanes">voies conseillées : %1$s</string>
+    <string name="replay_destination">Fin du trajet rejoué</string>
+    <string name="replay_title">Rejouer un trajet enregistré</string>
+    <string name="replay_hint">Le guidage revit le trajet avec ses vraies positions, sans bouger (×4 : quatre fois plus vite). Rien n\'est envoyé.</string>
+    <string name="replay_empty">Aucun trajet enregistré : activez « Enregistrer mes trajets GPS », puis conduisez une fois.</string>
+    <string name="replay_line">%1$s · %2$d min · %3$s</string>
+    <string name="replay_failed">Impossible de rejouer ce trajet (itinéraire introuvable ou pas de réseau).</string>
+    <string name="settings_wake_word_sensitive">Réagir à « Masar » seul</string>
+    <string name="settings_wake_word_sensitive_hint">Plus réactif, mais la radio ou une conversation peuvent le déclencher. Sinon, dites « OK Masar » ou « Dis Masar ».</string>
+    <string name="zfe_unknown_vehicle">Le trajet traverse une zone à faibles émissions (%1$s). Indiquez votre vignette Crit\'Air dans Réglages › Mon véhicule pour savoir si elle vous est interdite.</string>
+    <string name="zfe_ahead">ZFE interdite dans %1$s</string>
+    <string name="car_remaining">Temps restant</string>
 </resources>

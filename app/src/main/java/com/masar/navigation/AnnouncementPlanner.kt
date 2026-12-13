@@ -14,6 +14,9 @@ class AnnouncementPlanner(
     private val lanesFor: (Int) -> List<Lane>? = { null },
     /** Mode « messages importants » : pas d'annonce lointaine ni de conseil de voie. */
     private val importantOnly: () -> Boolean = { false },
+    /** Rang du feu où se fait la manœuvre (index, position le long du tracé), ou null (chargé après coup). */
+    private val lightAt: (Int, Double) -> Int? = { _, _ -> null },
+    private val wording: GuidanceWording = GuidanceWording.of(phrases),
 ) {
 
     /**
@@ -36,12 +39,14 @@ class AnnouncementPlanner(
         val maneuver = maneuvers.getOrNull(index) ?: return null
         val stage = newStage(index, progress) ?: return null
         val isFinal = stage == 0
+        val light = lightAt(index, progress.distanceAlongMeters)
+        fun atLight(text: String) = light?.let { wording.atTrafficLight(it, text) } ?: text
         val instruction = if (isFinal) {
-            maneuver.verbalPre ?: maneuver.instruction
+            atLight(maneuver.verbalPre ?: maneuver.instruction)
         } else {
             phrases.inDistance(
                 spokenDistance(progress),
-                maneuver.verbalAlert ?: maneuver.verbalPre ?: maneuver.instruction,
+                atLight(maneuver.verbalAlert ?: maneuver.verbalPre ?: maneuver.instruction),
             )
         }
         // Conseil de voie sur les annonces anticipées : c'est là qu'on a le temps de se placer.

@@ -6,6 +6,7 @@ import com.masar.core.geo.RouteGeometry
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
@@ -69,6 +70,13 @@ data class LowEmissionZone(
 
     fun forbids(vehicle: CritAir): Boolean = vehicle.rank >= forbiddenFromRank
 
+    /**
+     * Interdiction en vigueur à [at] : période de validité, puis horaires publiés (« Mo-Fr 08:00-20:00 »).
+     * Horaires illisibles : on considère la zone active (prudence).
+     */
+    fun activeAt(at: LocalDateTime): Boolean =
+        isActive(at.toLocalDate()) && (isAllDay || com.masar.data.places.OpeningHours.isOpen(hours, at) != false)
+
     val isAllDay: Boolean get() = hours.isNullOrBlank() ||
         hours == "24/7" ||
         hours.contains("00:00-00:00") ||
@@ -87,16 +95,53 @@ private const val MAX_AVOID_PERIMETER_M = 9_500.0
 /** La voiture n'a pas le droit d'entrer dans [zone] (à ces [hours]) : le trajet la traverse. */
 data class ZfeWarning(val zone: LowEmissionZone, val vehicle: CritAir, val destinationInside: Boolean)
 
+/** Entrée dans une ZFE interdite, à [alongMeters] du début de l'itinéraire du guidage. */
+data class ZfeEntry(val zone: LowEmissionZone, val alongMeters: Double)
+
 object LowEmissionZoneCheck {
     private const val STEP_M = 250.0
+    private const val ENTRY_STEP_M = 100.0
 
-    /** Première zone active aujourd'hui, interdite à la vignette [vehicle], que traverse le trajet. */
-    fun check(zones: List<LowEmissionZone>, route: RouteGeometry, vehicle: CritAir, today: LocalDate): ZfeWarning? {
-        val relevant = zones.filter { it.isActive(today) && it.forbids(vehicle) }
+    /**
+     * Première zone interdite à la vignette [vehicle] que traverse le trajet, active aujourd'hui et, quand
+     * [during] est donné (départ, arrivée), en vigueur à l'un de ces moments (zones limitées aux heures de jour).
+     */
+    fun check(
+        zones: List<LowEmissionZone>,
+        route: RouteGeometry,
+        vehicle: CritAir,
+        today: LocalDate,
+        during: List<LocalDateTime> = emptyList(),
+    ): ZfeWarning? {
+        val relevant = zones.filter { z ->
+            z.isActive(today) && z.forbids(vehicle) && (during.isEmpty() || during.any { z.activeAt(it) })
+        }
         if (relevant.isEmpty()) return null
         val samples = route.sample(0.0, route.lengthMeters, STEP_M) + route.points.last()
         val zone = relevant.firstOrNull { z -> samples.any { it in z } } ?: return null
         return ZfeWarning(zone, vehicle, route.points.last() in zone)
+    }
+
+    /** Une ZFE active aujourd'hui sur le trajet, quelle que soit la vignette (vignette pas encore indiquée). */
+    fun anyCrossed(zones: List<LowEmissionZone>, route: RouteGeometry, today: LocalDate): LowEmissionZone? {
+        val active = zones.filter { it.isActive(today) }
+        if (active.isEmpty()) return null
+        val samples = route.sample(0.0, route.lengthMeters, STEP_M) + route.points.last()
+        return active.firstOrNull { z -> samples.any { it in z } }
+    }
+
+    /**
+     * Guidage : où l'itinéraire entre dans une zone interdite à [vehicle] et en vigueur à [at]. Une zone où
+     * l'on se trouve déjà au départ est ignorée (trop tard pour prévenir, le conducteur le sait).
+     */
+    fun entry(zones: List<LowEmissionZone>, route: RouteGeometry, vehicle: CritAir, at: LocalDateTime): ZfeEntry? {
+        val start = route.points.firstOrNull() ?: return null
+        val relevant = zones.filter { it.forbids(vehicle) && it.activeAt(at) && start !in it }
+        if (relevant.isEmpty()) return null
+        route.sample(0.0, route.lengthMeters, ENTRY_STEP_M).forEachIndexed { i, point ->
+            relevant.firstOrNull { point in it }?.let { return ZfeEntry(it, i * ENTRY_STEP_M) }
+        }
+        return null
     }
 }
 

@@ -143,6 +143,8 @@ internal data class ValhallaTraceFilters(
         "edge.length",
         "edge.begin_shape_index",
         "edge.end_shape_index",
+        "edge.traffic_signal",
+        "node.traffic_signal",
     ),
     val action: String = "include",
 )
@@ -166,4 +168,13 @@ internal data class ValhallaEdge(
     val length: Double? = null,
     @SerialName("begin_shape_index") val beginShapeIndex: Int? = null,
     @SerialName("end_shape_index") val endShapeIndex: Int? = null,
-)
+    /** Feu tricolore au bout du tronçon, dans ce sens de circulation. */
+    @SerialName("traffic_signal") val trafficSignal: Boolean? = null,
+    @SerialName("end_node") val endNode: ValhallaNode? = null,
+) {
+    /** Le tronçon se termine à un feu (sur le carrefour ou juste avant, selon la saisie OpenStreetMap). */
+    val endsAtSignal: Boolean get() = trafficSignal == true || endNode?.trafficSignal == true
+}
+
+@Serializable
+internal data class ValhallaNode(@SerialName("traffic_signal") val trafficSignal: Boolean? = null)

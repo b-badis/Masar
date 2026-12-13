@@ -83,6 +83,8 @@ data class RoadAttributes(
     val tollMeters: Double = 0.0,
     /** Limitations probables (type de route) là où OpenStreetMap n'en donne pas : affichées « ≈ ». */
     val probableLimits: List<SpeedLimitSpan> = emptyList(),
+    /** Index du tracé des feux tricolores (fin des tronçons qui y mènent). */
+    val trafficSignals: List<Int> = emptyList(),
 )
 
 /**
@@ -162,6 +164,8 @@ data class Route(
     val probableLimits: List<SpeedLimitSpan> = emptyList(),
     /** Calculé par TomTom (cartes commerciales, trafic en direct) plutôt que par Valhalla (OpenStreetMap). */
     val fromTomTom: Boolean = false,
+    /** Index du tracé des feux tricolores (OpenStreetMap), chargés avec les limitations. */
+    val trafficSignals: List<Int> = emptyList(),
 ) {
     fun speedLimitAt(shapeIndex: Int): Int? =
         speedLimits.firstOrNull { shapeIndex >= it.beginIndex && shapeIndex < it.endIndex }?.kmh
@@ -183,5 +187,39 @@ data class Route(
         tunnels = attributes.tunnels,
         lanes = attributes.lanes,
         probableLimits = attributes.probableLimits,
+        trafficSignals = attributes.trafficSignals,
     )
+
+    /**
+     * La manœuvre [index] se fait-elle à un feu ? Si oui, son rang depuis [fromAlong] (1 : le prochain feu,
+     * 2 : le deuxième…), sinon null. Les feux à moins de 30 m l'un de l'autre (deux chaussées) comptent pour un.
+     */
+    fun trafficLightOrdinal(index: Int, fromAlong: Double): Int? {
+        val maneuver = maneuvers.getOrNull(index) ?: return null
+        if (maneuver.type !in TURNS || trafficSignals.isEmpty()) return null
+        val cumulative = geometry.cumulativeMeters
+        val at = cumulative[maneuver.beginShapeIndex.coerceIn(0, cumulative.lastIndex)]
+        val lights = trafficSignals.map { cumulative[it.coerceIn(0, cumulative.lastIndex)] }.sorted()
+            .fold(mutableListOf<Double>()) { acc, d ->
+                if (acc.isEmpty() || d - acc.last() > SAME_LIGHT_M) acc += d
+                acc
+            }
+        if (lights.none { it in at - LIGHT_BEFORE_M..at + LIGHT_AFTER_M }) return null
+        return lights.count { it > fromAlong && it <= at + LIGHT_AFTER_M }.takeIf { it >= 1 }
+    }
+
+    private companion object {
+        val TURNS = setOf(
+            ManeuverType.LEFT,
+            ManeuverType.RIGHT,
+            ManeuverType.SHARP_LEFT,
+            ManeuverType.SHARP_RIGHT,
+            ManeuverType.SLIGHT_LEFT,
+            ManeuverType.SLIGHT_RIGHT,
+            ManeuverType.UTURN,
+        )
+        const val SAME_LIGHT_M = 30.0
+        const val LIGHT_BEFORE_M = 35.0
+        const val LIGHT_AFTER_M = 10.0
+    }
 }

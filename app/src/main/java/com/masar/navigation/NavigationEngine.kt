@@ -36,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -147,6 +148,8 @@ class NavigationEngine(
     private val carSpeed: StateFlow<CarSpeed?> = MutableStateFlow(null),
     /** Scénario à simuler au prochain guidage (consommé au démarrage), ou null : vrai GPS. */
     private val simulation: MutableStateFlow<SimulationScenario?> = MutableStateFlow(null),
+    /** Trajet enregistré à rejouer au prochain guidage (consommé au démarrage), ou null. */
+    private val replay: MutableStateFlow<TraceReplay?> = MutableStateFlow(null),
     /** Bilan local du trajet terminé (précision, coupures, fluidité, batterie). */
     private val onQualityReport: (TripQualityReport) -> Unit = {},
 ) {
@@ -191,9 +194,9 @@ class NavigationEngine(
         stops: List<Place> = emptyList(),
     ) {
         stop()
-        val scenario = simulation.value
-        simulation.value = null
-        simulated = scenario != null
+        val scenario = simulation.getAndUpdate { null }
+        val replayed = replay.getAndUpdate { null }
+        simulated = scenario != null || replayed != null
         val newScope = CoroutineScope(SupervisorJob() + worker)
         scope = newScope
         voice = VoiceGuide(appContext, InstructionLanguage.locale()).also {
@@ -220,8 +223,8 @@ class NavigationEngine(
         pendingDeparture = null
         rerouteCalm.reset()
         sensors.start(newScope)
-        diagnostics.start()
-        val locations = scenario?.let { simulatedLocations(it) { tracker?.route } } ?: locationRepository.updates()
+        diagnostics.start(scenario, replayed != null, route.distanceMeters)
+        val locations = testLocations(scenario, replayed) { tracker?.route } ?: locationRepository.updates()
         newScope.launch {
             useRoute(route, announceDeparture = true)
             lastFixElapsedMs = SystemClock.elapsedRealtime()
@@ -422,6 +425,7 @@ class NavigationEngine(
                 route.maneuvers,
                 phrases,
                 lanesFor = { index -> tracker?.route?.laneGuidance?.get(index) },
+                lightAt = { index, along -> tracker?.route?.trafficLightOrdinal(index, along) },
                 importantOnly = importantOnly,
             ).also { p ->
                 if (announceDeparture && !importantOnly()) pendingDeparture = p.departure()
@@ -685,14 +689,6 @@ class NavigationEngine(
         tunnelSession = null
     }
 
-    /** Clé stable d'un tunnel dans un sens : entrée et sortie arrondies (~100 m). Chaque tube a la sienne. */
-    private fun tunnelKey(route: Route, span: ShapeSpan): String {
-        val a = route.geometry.points[span.beginIndex]
-        val b = route.geometry.points[span.endIndex.coerceAtMost(route.geometry.points.size - 1)]
-        fun GeoPoint.r() = "%.3f,%.3f".format(java.util.Locale.ROOT, latitude, longitude)
-        return "${a.r()}>${b.r()}"
-    }
-
     private fun isOverSpeed(limit: Int?, speedKmh: Int?): Boolean =
         limit != null && speedKmh != null && speedKmh > limit + speedToleranceKmh()
 
@@ -745,10 +741,10 @@ class NavigationEngine(
     }
 
     private fun reroute(active: NavigationState.Active, fix: NavigationFix) {
-        diagnostics.onReroute()
         updateActive { it.copy(isRerouting = true) }
         // Recalculs rapprochés : le conducteur suit son propre chemin, on cherche un itinéraire qui continue.
         val insistent = rerouteCalm.onReroute(SystemClock.elapsedRealtime())
+        diagnostics.onReroute(insistent)
         rerouteJob = scope?.launch {
             val result = routing.routes(
                 from = fix.position,
@@ -771,6 +767,7 @@ class NavigationEngine(
                 }
                 // Échec (pas de réseau…) : on garde l'itinéraire et on réessaiera après quelques positions.
                 is Outcome.Failure -> {
+                    diagnostics.onRerouteFailed(result.error.toString())
                     lastRerouteFailureMs = SystemClock.elapsedRealtime()
                     tracker?.resetOffRoute()
                 }
@@ -868,4 +865,15 @@ private fun rawFix(location: Location, lastSpeedMps: Double) = NavigationFix(
     bearingDegrees = if (location.hasBearing()) location.bearing else null,
     speedAccuracyMps = location.speedAccuracyMetersPerSecond.takeIf { location.hasSpeedAccuracy() },
     bearingAccuracyDegrees = location.bearingAccuracyDegrees.takeIf { location.hasBearingAccuracy() },
+    timeMs = location.elapsedRealtimeNanos / FIX_NANOS_PER_MS,
 )
+
+private const val FIX_NANOS_PER_MS = 1_000_000L
+
+/** Clé stable d'un tunnel dans un sens : entrée et sortie arrondies (~100 m). Chaque tube a la sienne. */
+private fun tunnelKey(route: Route, span: ShapeSpan): String {
+    val a = route.geometry.points[span.beginIndex]
+    val b = route.geometry.points[span.endIndex.coerceAtMost(route.geometry.points.size - 1)]
+    fun GeoPoint.r() = "%.3f,%.3f".format(java.util.Locale.ROOT, latitude, longitude)
+    return "${a.r()}>${b.r()}"
+}

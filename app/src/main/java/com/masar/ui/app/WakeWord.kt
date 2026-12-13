@@ -16,19 +16,26 @@ import com.masar.data.search.SearchRepository
  * (« OK Masar, il reste combien ? »). Logique pure, testée.
  */
 object WakeWord {
-    private val NAMES = listOf("masar", "massar", "mesar", "messar", "مسار")
+    private val NAMES = listOf("masar", "massar", "مسار")
+
+    /** Prononciations approchantes, acceptées seulement en mode sensible. */
+    private val LOOSE_NAMES = NAMES + listOf("mesar", "messar", "masard", "massard")
     private val PREFIXES = listOf("ok", "okay", "o k", "hey", "eh", "dis", "يا")
 
-    /** Ce qui suit « OK Masar » (vide : juste l'appel) ; null si la phrase ne m'est pas adressée. */
-    fun command(heard: String): String? {
+    /**
+     * Ce qui suit « OK Masar » (vide : juste l'appel) ; null si la phrase ne m'est pas adressée.
+     * Mode normal : « OK », « Hey », « Dis » ou « يا » avant le nom (la radio dit rarement « OK Masar »).
+     * Mode [sensitive] : le nom seul en tête suffit, et les prononciations approchantes sont acceptées.
+     */
+    fun command(heard: String, sensitive: Boolean = false): String? {
         val words = SearchRepository.normalize(heard).replace(Regex("[,.!?؟،]"), " ")
             .split(' ').filter { it.isNotBlank() }
-        val at = words.indexOfFirst { it in NAMES }
+        val names = if (sensitive) LOOSE_NAMES else NAMES
+        val at = words.indexOfFirst { it in names }
         if (at < 0) return null
-        // Le nom en tête, ou juste après « OK », « hey », « dis » : sinon on parle peut-être d'autre chose.
         val before = words.take(at).joinToString(" ")
-        if (at > 0 && before !in PREFIXES) return null
-        return words.drop(at + 1).joinToString(" ")
+        val addressed = if (at == 0) sensitive else before in PREFIXES
+        return if (addressed) words.drop(at + 1).joinToString(" ") else null
     }
 }
 
@@ -43,6 +50,8 @@ class WakeWordListener(
     private val busy: () -> Boolean,
     private val onCommand: (String) -> Unit,
     private val onCalled: () -> Unit,
+    /** Mode sensible (Réglages) : « Masar » seul suffit. */
+    private val sensitive: Boolean = false,
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
@@ -87,9 +96,15 @@ class WakeWordListener(
         if (running) handler.postDelayed(::listen, delayMs)
     }
 
-    private fun heard(texts: List<String>) {
+    private fun heard(texts: List<String>, confidence: FloatArray?) {
         val now = android.os.SystemClock.elapsedRealtime()
-        val command = texts.firstNotNullOfOrNull(WakeWord::command)
+        // Mode normal : une reconnaissance peu sûre d'elle (bruit, musique) est ignorée.
+        val sure = sensitive ||
+            confidence == null ||
+            confidence.isEmpty() ||
+            confidence[0] < 0f ||
+            confidence[0] >= MIN_CONFIDENCE
+        val command = if (sure) texts.firstNotNullOfOrNull { WakeWord.command(it, sensitive) } else null
         when {
             command != null && command.isNotBlank() -> onCommand(command)
             command != null -> {
@@ -105,19 +120,20 @@ class WakeWordListener(
 
     private val listener = object : RecognitionListener {
         override fun onResults(results: Bundle?) {
-            heard(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty())
+            heard(
+                results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty(),
+                results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES),
+            )
             again(RESTART_MS)
         }
 
-        override fun onError(error: Int) = again(
-            if (error ==
-                SpeechRecognizer.ERROR_RECOGNIZER_BUSY
-            ) {
-                ERROR_RETRY_MS
-            } else {
-                RESTART_MS
-            },
-        )
+        override fun onError(error: Int) {
+            // Silence ou phrase non comprise : normal en écoute continue ; le reste est noté dans le journal.
+            if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                com.masar.core.crash.DiagnosticLog.count("micro OK Masar : erreur $error")
+            }
+            again(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) ERROR_RETRY_MS else RESTART_MS)
+        }
 
         override fun onReadyForSpeech(params: Bundle?) = Unit
         override fun onBeginningOfSpeech() = Unit
@@ -133,5 +149,6 @@ class WakeWordListener(
         const val ERROR_RETRY_MS = 2_000L
         const val BUSY_RETRY_MS = 500L
         const val AWAIT_MS = 8_000L
+        const val MIN_CONFIDENCE = 0.4f
     }
 }

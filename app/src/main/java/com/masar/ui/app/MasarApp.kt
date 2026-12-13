@@ -112,6 +112,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val settingsLoaded by viewModel.settingsLoaded.collectAsStateWithLifecycle()
     val simulation by viewModel.simulation.collectAsStateWithLifecycle()
+    val traces by viewModel.traces.collectAsStateWithLifecycle()
+    val zfeAhead by viewModel.zfeAhead.collectAsStateWithLifecycle()
     val tripQuality by viewModel.tripQuality.collectAsStateWithLifecycle()
     val parkedCar by viewModel.parkedCar.collectAsStateWithLifecycle()
     val picked by viewModel.picked.collectAsStateWithLifecycle()
@@ -266,23 +268,27 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) viewModel.updateSettings { it.copy(wakeWordEnabled = true) }
     }
-    // « OK Masar » : écoute pendant le guidage, appli à l'écran, micro autorisé.
+    // « OK Masar » : écoute pendant le guidage, appli à l'écran, micro autorisé, batterie pas trop faible.
+    val batteryLow by viewModel.batteryLow.collectAsStateWithLifecycle()
     val wakeWordOn = settings.wakeWordEnabled &&
+        !batteryLow &&
         screen is Screen.Navigation &&
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
         PackageManager.PERMISSION_GRANTED
     var wakeListening by remember { mutableStateOf(false) }
     if (wakeWordOn) {
-        androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        androidx.lifecycle.compose.LifecycleResumeEffect(settings.wakeWordSensitive) {
             val listener = WakeWordListener(
                 context,
                 java.util.Locale.getDefault().toLanguageTag(),
                 busy = { viewModel.voiceBusy },
                 onCommand = viewModel::onVoice,
                 onCalled = viewModel::onWakeWord,
+                sensitive = settings.wakeWordSensitive,
             )
             wakeListening = listener.start()
             if (!wakeListening) {
+                com.masar.core.crash.DiagnosticLog.add("OK Masar indisponible (reconnaissance hors ligne absente)")
                 android.widget.Toast.makeText(context, R.string.wake_word_unavailable, android.widget.Toast.LENGTH_LONG)
                     .show()
             }
@@ -435,6 +441,8 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
             poiLabel = poiLabel,
             maneuverArrow = activeNavigation?.takeIf { isNavigating }?.let { maneuverArrowPoints(it) }.orEmpty(),
             vigilanceZones = com.masar.ui.map.rememberVigilancePoints(activeNavigation?.takeIf { isNavigating }),
+            // ZFE interdite à ma vignette sur le trajet proposé : contour rouge sur la carte.
+            lowEmissionZone = preview?.zfe?.zone?.rings.orEmpty(),
             incidents = (if (isNavigating) activeNavigation?.incidents else preview?.traffic?.incidents)
                 .orEmpty().map { it.incident },
             styleUrl = if (isNight) OPEN_FREE_MAP_DARK_STYLE else OPEN_FREE_MAP_STYLE,
@@ -681,6 +689,7 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     },
                     jamGain = jamGain,
                     wakeWordListening = wakeListening,
+                    zfeAheadMeters = zfeAhead,
                     lowVolume = lowVolume,
                     onRaiseVolume = viewModel.volume::raise,
                     onDismissVolume = viewModel.volume::dismiss,
@@ -728,7 +737,11 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                 onClearBeacons = viewModel::clearBeacons,
                 voiceEnabled = voiceEnabled,
                 notesCount = notes.size,
-                crashLog = { CrashLog.read(context) },
+                crashLog = {
+                    listOf(CrashLog.read(context), com.masar.core.crash.DiagnosticLog.read())
+                        .filter { it.isNotBlank() }
+                        .joinToString("\n")
+                },
                 onToggleVoice = viewModel::toggleVoice,
                 onUpdate = viewModel::updateSettings,
                 onEnableCalendar = { calendarLauncher.launch(Manifest.permission.READ_CALENDAR) },
@@ -754,6 +767,17 @@ fun MasarApp(viewModel: MainViewModel, onLanguage: (com.masar.core.locale.AppLan
                     onSimulation = viewModel::setSimulation,
                     reports = tripQuality,
                     onClearReports = viewModel::clearTripQuality,
+                    traces = traces,
+                    onLoadTraces = viewModel::loadTraces,
+                    onReplay = { name, speed ->
+                        viewModel.replayTrace(name, speed) {
+                            android.widget.Toast.makeText(
+                                context,
+                                R.string.replay_failed,
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
                 ),
                 update = update,
                 onInstallUpdate = viewModel::installUpdate,

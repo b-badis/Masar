@@ -497,3 +497,26 @@ Lecture de la vitesse réelle via un boîtier Bluetooth OBD-II, pour un mode tun
 - [x] Voix prioritaire sur la musique : la musique baisse pendant l'annonce et ne revient qu'après la
   dernière phrase (plus de remontée entre deux phrases) ; option « Mettre la musique en pause pendant les
   annonces » ; pendant un appel (téléphone ou appli d'appel), Masar se tait.
+
+## Lot J — stabilité et finitions
+
+- [x] Rejouer un trajet enregistré (Réglages › Outils de test) : vrai guidage avec les positions
+  enregistrées, ×1 ou ×4, sans bouger ; rien n'est envoyé, aucun nouveau trajet n'est enregistré.
+- [x] Journal de diagnostic (Réglages) : plantages, fermetures par le système, et événements du guidage
+  (départ, recalculs, recalculs impossibles, GPS retrouvé, sauts du GPS ignorés, micro, batterie faible).
+  Jamais de position ni d'adresse ; partagé seulement à la demande.
+- [x] GPS en ville : un saut impossible (plus rapide que la voiture) ne compte pas comme une sortie
+  d'itinéraire ; un décalage modéré, imprécis, au pas et dans le sens de la route demande 6 positions
+  au lieu de 3 avant de recalculer.
+- [x] « OK Masar » : en pause quand la batterie est à 20 % ou moins ; mode normal (« OK / Hey / Dis Masar »,
+  reconnaissance sûre d'elle) ou sensible (« Masar » seul, prononciations approchantes).
+- [x] Annonces aux feux : « Au feu, tournez à droite », « Dans 300 mètres, au deuxième feu, … »
+  (feux d'OpenStreetMap, jusqu'au troisième).
+- [x] Android Auto : halo jaune des zones de vigilance sur la carte de la voiture, message à l'entrée
+  d'une zone, bouton « Temps restant » (dit à voix haute).
+- [x] ZFE : horaires de la zone respectés (départ ou arrivée), contour rouge sur la carte de l'aperçu,
+  rappel d'indiquer la vignette Crit'Air si elle manque ; en guidage, annonce 3 km avant d'entrer dans une
+  zone interdite à ma vignette (une fois par zone, aussi après un recalcul) et pastille « ZFE interdite
+  dans … ».
+- [x] Tunisie : couverture vérifiée (limitations connues sur 53 à 83 % des trajets d'essai, sinon valeurs
+  habituelles 110 / 90 / 50 affichées « ≈ » ; noms de rues présents à plus de 95 %).

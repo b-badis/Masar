@@ -283,6 +283,8 @@ data class NavigationActions(
     val onDismissVolume: () -> Unit = {},
     /** « OK Masar » écoute : petit rappel sous le bandeau. */
     val wakeWordListening: Boolean = false,
+    /** ZFE interdite à ma vignette devant, à cette distance (m), ou null. */
+    val zfeAheadMeters: Double? = null,
 )
 
 @Composable
@@ -431,6 +433,9 @@ private fun ActiveGuidance(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     // Signal GPS faible : on explique pourquoi la flèche peut hésiter (immeubles, parking).
                     if (state.weakGps) InfoChip(text = stringResource(R.string.navigation_weak_gps))
+                    actions.zfeAheadMeters?.let { meters ->
+                        InfoChip(text = stringResource(R.string.zfe_ahead, Formatters.distance(context, meters)))
+                    }
                     if (actions.wakeWordListening && !landscape) {
                         InfoChip(text = stringResource(R.string.wake_word_listening))
                     }

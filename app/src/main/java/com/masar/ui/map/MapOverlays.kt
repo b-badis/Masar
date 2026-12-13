@@ -14,6 +14,7 @@ import com.masar.data.traffic.IncidentKind
 import com.masar.data.traffic.TrafficIncident
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -23,6 +24,7 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
 
 /*
  * Calques ajoutés au fond de carte :
@@ -33,6 +35,9 @@ import org.maplibre.geojson.Point
 
 private const val MANEUVER_SOURCE = "masar-maneuver"
 private const val VIGILANCE_SOURCE = "masar-vigilance"
+private const val ZFE_SOURCE = "masar-zfe"
+private const val ZFE_COLOR = "#D32F2F"
+private const val MIN_RING = 3
 private const val VIGILANCE_START_SOURCE = "masar-vigilance-start"
 private const val VIGILANCE_IMAGE = "masar-vigilance-eye"
 private const val VIGILANCE_BAND_LAYER = "masar-vigilance-band"
@@ -84,6 +89,22 @@ fun addOverlayLayers(style: Style, density: Float) {
     style.addImage(INCIDENT_SEVERE, incidentIcon(density, SEVERE))
     style.addImage(INCIDENT_WARNING, incidentIcon(density, WARNING))
     PoiIcon.entries.forEach { style.addImage(it.image, poiIcon(density, it)) }
+
+    // ZFE interdite à ma vignette : surface rouge très légère et contour en tirets, sous tout le reste.
+    style.addSource(GeoJsonSource(ZFE_SOURCE))
+    style.addLayer(
+        FillLayer("masar-zfe-fill", ZFE_SOURCE).withProperties(
+            PropertyFactory.fillColor(ZFE_COLOR),
+            PropertyFactory.fillOpacity(0.10f),
+        ),
+    )
+    style.addLayer(
+        LineLayer("masar-zfe-line", ZFE_SOURCE).withProperties(
+            PropertyFactory.lineColor(ZFE_COLOR),
+            PropertyFactory.lineWidth(2.5f),
+            PropertyFactory.lineDasharray(arrayOf(2f, 1.5f)),
+        ),
+    )
 
     // Circulation, sous le tracé de l'itinéraire mais au-dessus du fond de carte.
     style.addSource(GeoJsonSource(TRAFFIC_SOURCE))
@@ -223,6 +244,18 @@ fun updateVigilanceNight(style: Style, night: Boolean) {
     style.getLayer(VIGILANCE_BAND_LAYER)?.setProperties(
         PropertyFactory.lineColor(if (night) VIGILANCE_NIGHT else VIGILANCE),
     )
+}
+
+/** Contour de la ZFE interdite (anneaux : contour et trous), ou rien. */
+fun updateLowEmissionZone(style: Style, rings: List<List<GeoPoint>>) {
+    val shown = rings.filter { it.size >= MIN_RING }.map { ring ->
+        ring.map { Point.fromLngLat(it.longitude, it.latitude) }.let { pts ->
+            if (pts.first() == pts.last()) pts else pts + pts.first()
+        }
+    }
+    // Un polygone par anneau : une ZFE peut compter plusieurs morceaux (agglomération et communes voisines).
+    val features = shown.map { Feature.fromGeometry(Polygon.fromLngLats(listOf(it))) }
+    style.getSourceAs<GeoJsonSource>(ZFE_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
 /** Tronçons des zones de vigilance (jamais la position d'un radar). */

@@ -136,8 +136,8 @@
     <string name="settings_clear_notes">حذف ملاحظات الطريق (%1$d)</string>
     <string name="settings_clear_all">حذف كل بياناتي</string>
     <string name="settings_clear_all_confirm">المس مجددًا للتأكيد</string>
-    <string name="settings_crash_log">سجل الأخطاء</string>
-    <string name="settings_crash_log_empty">لا توجد أخطاء مسجلة.</string>
+    <string name="settings_crash_log">سجل التشخيص</string>
+    <string name="settings_crash_log_empty">لا توجد أحداث مسجلة.</string>
     <string name="share">مشاركة</string>
     <string name="settings_about">الخرائط: OpenFreeMap / OpenStreetMap. المسارات: Valhalla (FOSSGIS). البحث: BAN وPhoton. الأماكن: Overpass.</string>
     <string name="prayer_method_auto">تلقائي</string>
@@ -680,4 +680,15 @@
     <string name="junction_exit_right">المخرج على اليمين</string>
     <string name="junction_exit_left">المخرج على اليسار</string>
     <string name="junction_lanes">المسارات المقترحة: %1$s</string>
+    <string name="replay_destination">نهاية الرحلة المعادة</string>
+    <string name="replay_title">إعادة تشغيل رحلة مسجلة</string>
+    <string name="replay_hint">يعيد التوجيه الرحلة بمواقعها الحقيقية دون أن تتحرك (×4: أسرع بأربع مرات). لا يُرسل أي شيء.</string>
+    <string name="replay_empty">لا توجد رحلة مسجلة: فعّل «تسجيل رحلاتي بنظام GPS» ثم قد السيارة مرة واحدة.</string>
+    <string name="replay_line">%1$s · %2$d د · %3$s</string>
+    <string name="replay_failed">تعذّرت إعادة هذه الرحلة (لا يوجد مسار أو لا توجد شبكة).</string>
+    <string name="settings_wake_word_sensitive">الاستجابة لكلمة «مسار» وحدها</string>
+    <string name="settings_wake_word_sensitive_hint">استجابة أسرع، لكن قد يشغّلها الراديو أو حديث جانبي. وإلا قل «OK Masar» أو «يا مسار».</string>
+    <string name="zfe_unknown_vehicle">تعبر هذه الرحلة منطقة منخفضة الانبعاثات (%1$s). حدّد ملصق Crit\'Air في الإعدادات › مركبتي لتعرف إن كان الدخول ممنوعًا عليك.</string>
+    <string name="zfe_ahead">منطقة انبعاثات ممنوعة بعد %1$s</string>
+    <string name="car_remaining">الوقت المتبقي</string>
 </resources>

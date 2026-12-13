@@ -103,6 +103,9 @@ class AppContainer(context: Context) {
     /** Scénario d'essai sans conduire pour le prochain guidage (Réglages › Outils de test). */
     val simulation = kotlinx.coroutines.flow.MutableStateFlow<com.masar.navigation.SimulationScenario?>(null)
 
+    /** Trajet enregistré à rejouer au prochain guidage (Réglages › Outils de test). */
+    val replay = kotlinx.coroutines.flow.MutableStateFlow<com.masar.navigation.TraceReplay?>(null)
+
     /** Bilans locaux des derniers trajets. */
     val tripQuality = com.masar.data.trips.TripQualityStore(appContext)
     val usualParkings = com.masar.data.parking.UsualParkingStore(appContext)
@@ -111,6 +114,7 @@ class AppContainer(context: Context) {
     val navigation = NavigationEngine(
         carSpeed = carSpeed,
         simulation = simulation,
+        replay = replay,
         onQualityReport = { report ->
             backgroundScope.launch { tripQuality.add(report) }
         },

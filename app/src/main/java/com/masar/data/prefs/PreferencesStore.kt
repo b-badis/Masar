@@ -117,6 +117,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             voiceBoostMb = prefs.getInt(KEY_VOICE_BOOST, DEFAULT_VOICE_BOOST_MB),
             pauseMusicForVoice = prefs.getBoolean(KEY_PAUSE_MUSIC, false),
             wakeWordEnabled = prefs.getBoolean(KEY_WAKE_WORD, false),
+            wakeWordSensitive = prefs.getBoolean(KEY_WAKE_WORD_SENSITIVE, false),
             leftHanded = prefs.getBoolean(KEY_LEFT_HANDED, false),
             simpleMode = prefs.getBoolean(KEY_SIMPLE_MODE, false),
             tipsSeen = prefs.getStringSet(KEY_TIPS, emptySet()).orEmpty().toSet(),
@@ -174,6 +175,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
             putInt(KEY_VOICE_BOOST, updated.voiceBoostMb)
             putBoolean(KEY_PAUSE_MUSIC, updated.pauseMusicForVoice)
             putBoolean(KEY_WAKE_WORD, updated.wakeWordEnabled)
+            putBoolean(KEY_WAKE_WORD_SENSITIVE, updated.wakeWordSensitive)
             putBoolean(KEY_LEFT_HANDED, updated.leftHanded)
             putBoolean(KEY_SIMPLE_MODE, updated.simpleMode)
             putStringSet(KEY_TIPS, updated.tipsSeen)
@@ -310,6 +312,7 @@ class PreferencesStore(context: Context, private val io: CoroutineDispatcher) {
         const val KEY_VOICE_BOOST = "voice_boost"
         const val KEY_PAUSE_MUSIC = "pause_music_for_voice"
         const val KEY_WAKE_WORD = "wake_word"
+        const val KEY_WAKE_WORD_SENSITIVE = "wake_word_sensitive"
         const val KEY_LEFT_HANDED = "left_handed"
         const val KEY_SIMPLE_MODE = "simple_mode"
         const val KEY_TIPS = "tips_seen"
@@ -399,6 +402,8 @@ data class AppSettings(
     val pauseMusicForVoice: Boolean = false,
     /** « OK Masar » : commandes à la voix sans toucher l'écran, pendant le guidage. */
     val wakeWordEnabled: Boolean = false,
+    /** « Masar » seul suffit, prononciations approchantes acceptées (plus de faux déclenchements). */
+    val wakeWordSensitive: Boolean = false,
     /** Boutons du guidage à gauche. */
     val leftHanded: Boolean = false,
     /** Guidage simplifié : grande flèche, distance et heure d'arrivée. */

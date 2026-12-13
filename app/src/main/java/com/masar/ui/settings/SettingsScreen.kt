@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalGasStation
@@ -371,6 +372,18 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (settings.wakeWordEnabled) {
+                    SwitchRow(
+                        Icons.Rounded.Hearing,
+                        stringResource(R.string.settings_wake_word_sensitive),
+                        settings.wakeWordSensitive,
+                    ) { v -> onUpdate { it.copy(wakeWordSensitive = v) } }
+                    Text(
+                        stringResource(R.string.settings_wake_word_sensitive_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 VoicePicker(settings.voiceName) { name -> onUpdate { it.copy(voiceName = name) } }
                 SwitchRow(
                     Icons.Rounded.PanTool,
@@ -626,13 +639,7 @@ fun SettingsScreen(
                 }
             }
 
-            TestToolsSection(
-                simulation = testTools.simulation,
-                onSimulation = testTools.onSimulation,
-                reports = testTools.reports,
-                onShare = onShareCrashLog,
-                onClear = testTools.onClearReports,
-            )
+            TestToolsSection(testTools, onShare = onShareCrashLog)
 
             Section {
                 Row(verticalAlignment = Alignment.CenterVertically) {

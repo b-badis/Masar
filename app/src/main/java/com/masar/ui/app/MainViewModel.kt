@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -117,6 +118,8 @@ sealed interface Screen {
         val download: com.masar.data.offline.RouteDownload? = null,
         /** Zone à faibles émissions à contourner (petite zone seulement). */
         val avoidZone: com.masar.data.zfe.LowEmissionZone? = null,
+        /** Vignette Crit'Air pas indiquée, et le trajet traverse une ZFE : on invite à la renseigner. */
+        val zfeUnknown: com.masar.data.zfe.LowEmissionZone? = null,
     ) : Screen {
         val selectedCost: com.masar.data.cost.TripCost? get() = costs.getOrNull(selected)
     }
@@ -296,7 +299,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     /** Nuit selon le soleil à ma position (coucher → lever), ou forcée dans les réglages (FEATURES C5). */
     /** Batterie faible : carte sombre (moins d'énergie sur écran OLED) et GPS moins fréquent. */
     private val lowBattery = com.masar.core.common.lowBatteryFlow(container.appContext)
-        .onEach { com.masar.data.location.LocationRepository.batterySaver = it }
+        .onEach {
+            com.masar.data.location.LocationRepository.batterySaver = it
+            if (it) com.masar.core.crash.DiagnosticLog.add("batterie faible : mode économie")
+        }
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)
+
+    /** Batterie à 20 % ou moins, hors charge : « OK Masar » se met en pause. */
+    val batteryLow: StateFlow<Boolean> = lowBattery.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val isNight: StateFlow<Boolean> = combine(
         userLocation.map { it?.toGeoPoint()?.rounded() }.distinctUntilChanged(),
@@ -332,6 +342,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val volume = VolumeAdvisor(container.appContext)
     val restStop = companion.restStop
     val tripSummary = companion.summary
+
+    private val zfeGuard = ZfeGuard()
+    private val _zfeAhead = MutableStateFlow<Double?>(null)
+
+    /** Guidage : distance (m) avant d'entrer dans une ZFE interdite à ma vignette, quand elle est proche. */
+    val zfeAhead: StateFlow<Double?> = _zfeAhead.asStateFlow()
 
     private val _arrivalParking = MutableStateFlow<RankedPoi?>(null)
 
@@ -788,7 +804,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun selectRoute(index: Int) {
         cancelCountdown()
-        updatePreview { it.copy(selected = index, traffic = null, zfe = null, weather = null) }
+        updatePreview { it.copy(selected = index, traffic = null, zfe = null, zfeUnknown = null, weather = null) }
         loadPreviewTraffic()
         loadRouteExtras()
     }
@@ -818,20 +834,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private fun loadPreviewTraffic() {
         val preview = _screen.value as? Screen.Preview ?: return
         val route = preview.routes.getOrNull(preview.selected) ?: return
-        val critAir = settings.value.critAir
-        if (preview.mode == TravelMode.CAR && critAir != null) {
-            viewModelScope.launch {
-                val warning = runCatching {
-                    com.masar.data.zfe.LowEmissionZoneCheck.check(
-                        container.lowEmissionZones.zones(),
-                        route.geometry,
-                        critAir,
-                        java.time.LocalDate.now(),
-                    )
-                }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
-                updatePreview { if (it.routes.getOrNull(it.selected) === route) it.copy(zfe = warning) else it }
-            }
-        }
+        if (preview.mode == TravelMode.CAR) checkPreviewZfe(route)
         if (preview.mode != TravelMode.CAR || !settings.value.trafficEnabled) return
         trafficJob?.cancel()
         trafficJob = viewModelScope.launch {
@@ -839,6 +842,29 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             val step = (geometry.lengthMeters / TRAFFIC_SAMPLES).coerceAtLeast(TRAFFIC_STEP_M)
             val report = container.traffic.along(geometry, geometry.sample(0.0, geometry.lengthMeters, step))
             updatePreview { if (it.routes.getOrNull(it.selected) === route) it.copy(traffic = report) else it }
+        }
+    }
+
+    /**
+     * ZFE sur le trajet : interdite à ma vignette au départ ou à l'arrivée (horaires de la zone), ou, vignette
+     * pas encore indiquée, simple rappel qu'une zone est traversée.
+     */
+    private fun checkPreviewZfe(route: com.masar.data.routing.Route) {
+        val critAir = settings.value.critAir
+        viewModelScope.launch {
+            val zones = runCatching { container.lowEmissionZones.zones() }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                .getOrNull().orEmpty()
+            val now = java.time.LocalDateTime.now()
+            val arrival = now.plusSeconds(route.durationSeconds.toLong())
+            val check = com.masar.data.zfe.LowEmissionZoneCheck
+            val warning = critAir?.let {
+                check.check(zones, route.geometry, it, now.toLocalDate(), during = listOf(now, arrival))
+            }
+            val unknown = if (critAir == null) check.anyCrossed(zones, route.geometry, now.toLocalDate()) else null
+            updatePreview {
+                if (it.routes.getOrNull(it.selected) === route) it.copy(zfe = warning, zfeUnknown = unknown) else it
+            }
         }
     }
 
@@ -1005,9 +1031,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 (engine.state.value as? NavigationState.Active)?.let {
                     checkArrivalParking(it)
                     checkJam(it)
+                    checkZfe(it)
                     if (settings.value.shows(OptionalFeature.REST_REMINDER)) companion.checkRest(it)
                 }
-                if (engine.state.value !is NavigationState.Active) _arrivalParking.value = null
+                if (engine.state.value !is NavigationState.Active) {
+                    _arrivalParking.value = null
+                    _zfeAhead.value = null
+                    zfeGuard.reset()
+                }
                 delay(ARRIVAL_CHECK_MS)
             }
         }
@@ -1260,6 +1291,27 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             .minOfOrNull { it.durationSeconds } ?: return
         val gain = roundDeltaMinutes(now - best)
         if (gain >= MIN_JAM_GAIN_MIN) _jamGain.value = jam.incidentId to gain
+    }
+
+    /** ZFE interdite à ma vignette sur l'itinéraire suivi (recalculé à chaque nouvel itinéraire) : prévenir avant. */
+    private suspend fun checkZfe(active: NavigationState.Active) {
+        val critAir = settings.value.critAir
+        if (critAir == null || active.options.mode != TravelMode.CAR) return
+        val geometry = active.route.geometry
+        if (zfeGuard.needsCheck(geometry)) {
+            val zones = runCatching { container.lowEmissionZones.zones() }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                .getOrNull().orEmpty()
+            val entry = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                com.masar.data.zfe.LowEmissionZoneCheck.entry(zones, geometry, critAir, java.time.LocalDateTime.now())
+            }
+            zfeGuard.set(geometry, entry)
+        }
+        val ahead = zfeGuard.ahead(active.progress?.distanceAlongMeters ?: return)
+        _zfeAhead.value = ahead?.takeIf { it <= ZfeGuard.SHOW_M }
+        if (ahead != null && zfeGuard.warnOnce(ahead)) {
+            engine.say(com.masar.navigation.GuidanceWording.of(phrases).zfeAhead(ahead))
+        }
     }
 
     /** « Autres itinéraires » pendant le guidage : null fermé, liste vide en cours de calcul. */
@@ -1919,6 +1971,35 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setSimulation(scenario: com.masar.navigation.SimulationScenario?) {
         container.simulation.value = scenario
+    }
+
+    private val replays = TraceReplays(container.gpsTraces, container.routing, container.io)
+    private val _traces = MutableStateFlow<List<TraceSummary>>(emptyList())
+
+    /** Trajets enregistrés sur le téléphone, à rejouer (Réglages › Outils de test). */
+    val traces: StateFlow<List<TraceSummary>> = _traces.asStateFlow()
+
+    fun loadTraces() {
+        viewModelScope.launch { _traces.value = replays.list() }
+    }
+
+    /** Rejoue un trajet enregistré [speed] fois plus vite : vrai guidage, positions de l'enregistrement. */
+    fun replayTrace(name: String, speed: Int, onFailure: () -> Unit) {
+        viewModelScope.launch {
+            val options = routeOptions.value
+            val prepared = replays.prepare(name, options) ?: return@launch onFailure()
+            if (engine.state.value !is NavigationState.Idle) engine.stop()
+            container.replay.value = com.masar.navigation.TraceReplay(prepared.points, speed)
+            val destination = Place.of(
+                container.appContext.getString(R.string.replay_destination),
+                "",
+                prepared.end,
+                PlaceKind.ADDRESS,
+            )
+            engine.start(destination, prepared.route, options, muted = !voiceEnabled.value)
+            container.startNavigationService()
+            _screen.value = Screen.Navigation
+        }
     }
 
     val tripQuality: StateFlow<List<com.masar.navigation.TripQualityReport>> = container.tripQuality.reports

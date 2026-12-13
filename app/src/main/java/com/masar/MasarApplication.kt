@@ -34,6 +34,7 @@ class MasarApplication : Application() {
         super.onCreate()
         if (BuildConfig.DEBUG) enableStrictMode()
         CrashLog.install(this)
+        com.masar.core.crash.DiagnosticLog.install(this)
         if (!NativeMap.unavailable) MapLibre.getInstance(this)
         container = AppContainer(this)
         applicationScope.launch(Dispatchers.IO) { CrashLog.recordExitReasons(this@MasarApplication) }

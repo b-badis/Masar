@@ -38,6 +38,9 @@ class CarNavigationScreen(carContext: CarContext, private val container: AppCont
     private val renderer = CarMapRenderer()
     private val navigationManager = carContext.getCarService(NavigationManager::class.java)
 
+    /** Dernière zone de vigilance signalée à l'écran de la voiture (une seule fois par zone). */
+    private var vigilanceShown = false
+
     init {
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         navigationManager.setNavigationManagerCallback(
@@ -49,6 +52,7 @@ class CarNavigationScreen(carContext: CarContext, private val container: AppCont
         lifecycleScope.launch {
             container.navigation.state.collect { state ->
                 renderer.update(state as? NavigationState.Active)
+                (state as? NavigationState.Active)?.let(::noticeVigilance)
                 if (state !is NavigationState.Active && state !is NavigationState.Idle) {
                     navigationManager.navigationEnded()
                 }
@@ -63,7 +67,16 @@ class CarNavigationScreen(carContext: CarContext, private val container: AppCont
             .setTitle(carContext.getString(R.string.car_stop))
             .setOnClickListener { stop() }
             .build()
-        val builder = NavigationTemplate.Builder().setActionStrip(ActionStrip.Builder().addAction(stop).build())
+        // « Temps restant » : dit à voix haute, comme « OK Masar, il reste combien ? » sur le téléphone.
+        val remaining = Action.Builder()
+            .setTitle(carContext.getString(R.string.car_remaining))
+            .setOnClickListener { speakRemaining() }
+            .build()
+        val strip = ActionStrip.Builder().apply {
+            if (state is NavigationState.Active) addAction(remaining)
+            addAction(stop)
+        }.build()
+        val builder = NavigationTemplate.Builder().setActionStrip(strip)
         when (state) {
             is NavigationState.Active -> active(builder, state)
             is NavigationState.Arrived -> builder.setNavigationInfo(
@@ -109,6 +122,28 @@ class CarNavigationScreen(carContext: CarContext, private val container: AppCont
                 DateTimeWithZone.create(arrival.toInstant().toEpochMilli(), TimeZone.getDefault()),
             ).setRemainingTimeSeconds(remaining.toLong()).build(),
         )
+    }
+
+    private fun speakRemaining() {
+        val active = container.navigation.state.value as? NavigationState.Active ?: return
+        val progress = active.progress ?: return
+        val seconds = active.remainingSeconds()
+        val arrival = java.time.LocalTime.now().plusSeconds(seconds.toLong())
+        val phrases = com.masar.navigation.InstructionLanguage.phrases()
+        container.navigation.say(phrases.remaining(seconds, progress.remainingDistanceMeters, arrival))
+    }
+
+    /** Entrée dans une zone de vigilance (ou approche) : bref message sur l'écran de la voiture. */
+    private fun noticeVigilance(active: NavigationState.Active) {
+        val zone = active.vigilance
+        if (zone != null && !vigilanceShown) {
+            val text = listOfNotNull(
+                carContext.getString(R.string.navigation_danger_zone),
+                zone.limitKmh?.let { "$it km/h" },
+            ).joinToString(" · ")
+            androidx.car.app.CarToast.makeText(carContext, text, androidx.car.app.CarToast.LENGTH_LONG).show()
+        }
+        vigilanceShown = zone != null
     }
 
     private fun signCue(maneuver: com.masar.data.routing.Maneuver): String? {

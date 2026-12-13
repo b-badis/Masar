@@ -199,6 +199,7 @@ class ValhallaRoutingRepository(
                 known[i]?.let { SpeedLimitSpan(edge.begin(), edge.end(), it) }
             },
             tunnels = mergeSpans(edges.filter { it.tunnel == true }.map { ShapeSpan(it.begin(), it.end()) }),
+            trafficSignals = edges.filter { it.endsAtSignal }.map { it.end() }.distinct(),
             lanes = edges.mapNotNull { edge ->
                 edge.laneCount?.takeIf { it in VALID_LANE_COUNTS }?.let { LaneSpan(edge.begin(), edge.end(), it) }
             },
