@@ -64,6 +64,12 @@ class AppContainer(context: Context) {
     val search = SearchRepository(
         sources = listOf(
             BanPlaceSource(httpClient),
+            // Lieux nommés des packs hors ligne installés : instantané, sans réseau (France et Tunisie).
+            com.masar.data.search.OfflinePlaceSource(
+                packsNear = { offlinePacks.packsNear(it) },
+                label = { kind -> com.masar.ui.places.placeKindLabel(kind)?.let(appContext::getString).orEmpty() },
+                dispatcher = Dispatchers.Default,
+            ),
             // Gymnases, piscines, hôpitaux, centres médicaux… (France) : les noms connus, au plus près.
             com.masar.data.search.IgnPoiSource(httpClient),
             BusinessPlaceSource(httpClient),

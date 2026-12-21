@@ -655,4 +655,24 @@
     <string name="zfe_unknown_vehicle">This trip crosses a low emission zone (%1$s). Set your Crit\'Air sticker in Settings › My vehicle to know whether you may enter.</string>
     <string name="zfe_ahead">No-entry LEZ in %1$s</string>
     <string name="car_remaining">Time left</string>
+    <string name="place_kind_sport">Sports centre · gym hall</string>
+    <string name="place_kind_gym">Gym · fitness</string>
+    <string name="place_kind_pool">Swimming pool</string>
+    <string name="place_kind_stadium">Stadium</string>
+    <string name="place_kind_park">Park</string>
+    <string name="place_kind_health">Medical centre · doctor</string>
+    <string name="place_kind_school">School</string>
+    <string name="place_kind_university">University · college</string>
+    <string name="place_kind_townhall">Town hall</string>
+    <string name="place_kind_post">Post office</string>
+    <string name="place_kind_police">Police station</string>
+    <string name="place_kind_library">Library</string>
+    <string name="place_kind_culture">Cinema · theatre</string>
+    <string name="place_kind_market">Market</string>
+    <string name="place_kind_station">Station</string>
+    <string name="place_kind_museum">Museum</string>
+    <string name="place_kind_hotel">Hotel</string>
+    <string name="place_kind_tourism">Attraction</string>
+    <string name="place_kind_mall">Shopping centre</string>
+    <string name="place_kind_worship">Place of worship</string>
 </resources>

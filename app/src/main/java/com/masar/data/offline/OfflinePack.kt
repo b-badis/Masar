@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
@@ -87,7 +88,11 @@ private data class PoiRow(
     val lon: Double,
     val name: String,
     val tags: String,
-)
+    val street: String = "",
+    val city: String = "",
+) {
+    val named get() = NamedRow(lat, lon, name, category.name, street, city)
+}
 
 /**
  * Pack de données hors ligne d'une région (fabriqué chaque semaine par la CI depuis OpenStreetMap).
@@ -101,6 +106,8 @@ class OfflinePack private constructor(
     private val table: PoiTable,
     private val cameraPoints: List<GeoPoint>,
     val parkingZones: List<ParkingZone>,
+    /** Lieux nommés (pois avec un nom et « places » du pack) pour la barre de recherche hors ligne. */
+    val names: NamedPlaceIndex = NamedPlaceIndex(emptyList()),
 ) {
     private val grid: Map<Long, IntArray> = buildGrid()
 
@@ -175,6 +182,11 @@ class OfflinePack private constructor(
         private const val COL_LON = 2
         private const val COL_NAME = 3
         private const val COL_TAGS = 4
+        private const val COL_PLACE_LAT = 0
+        private const val COL_PLACE_LON = 1
+        private const val COL_PLACE_NAME = 2
+        private const val COL_PLACE_KIND = 3
+        private const val COL_PLACE_CITY = 4
         private const val BOX_SOUTH = 0
         private const val BOX_WEST = 1
         private const val BOX_NORTH = 2
@@ -193,6 +205,8 @@ class OfflinePack private constructor(
         fun parse(text: String): OfflinePack {
             val root = json.parseToJsonElement(text).jsonObject
             val rows = root["pois"]?.jsonArray.orEmpty().mapNotNull(::poiRow)
+            val named = rows.filter { it.name.isNotBlank() }.map { it.named } +
+                root["places"]?.jsonArray.orEmpty().mapNotNull(::placeRow)
             val cameras = root["cameras"]?.jsonArray.orEmpty().mapNotNull(::point)
             val zones = root["parkingZones"]?.jsonArray.orEmpty().mapNotNull(::zone)
             val points = rows.map { GeoPoint(it.lat, it.lon) } + cameras
@@ -203,7 +217,19 @@ class OfflinePack private constructor(
                 table = PoiTable(rows),
                 cameraPoints = cameras,
                 parkingZones = zones,
+                names = NamedPlaceIndex(named),
             )
+        }
+
+        /** [lat, lon, nom, genre, ville] : lieux nommés ajoutés aux packs pour la recherche. */
+        private fun placeRow(element: JsonElement): NamedRow? {
+            val row = element as? JsonArray ?: return null
+            val lat = row.getOrNull(COL_PLACE_LAT)?.jsonPrimitive?.doubleOrNull ?: return null
+            val lon = row.getOrNull(COL_PLACE_LON)?.jsonPrimitive?.doubleOrNull ?: return null
+            val name = row.getOrNull(COL_PLACE_NAME)?.jsonPrimitive?.contentOrNull?.ifBlank { null } ?: return null
+            val kind = row.getOrNull(COL_PLACE_KIND)?.jsonPrimitive?.contentOrNull.orEmpty()
+            val city = row.getOrNull(COL_PLACE_CITY)?.jsonPrimitive?.contentOrNull.orEmpty()
+            return NamedRow(lat, lon, name, kind, street = "", city = city)
         }
 
         private fun poiRow(element: JsonElement): PoiRow? {
@@ -212,9 +238,21 @@ class OfflinePack private constructor(
             val lat = row[COL_LAT].jsonPrimitive.doubleOrNull ?: return null
             val lon = row[COL_LON].jsonPrimitive.doubleOrNull ?: return null
             val name = row.getOrNull(COL_NAME)?.jsonPrimitive?.contentOrNull.orEmpty()
-            val tags = (row.getOrNull(COL_TAGS) as? JsonObject)?.toString() ?: "{}"
-            return PoiRow(category, lat, lon, name, tags)
+            val tagObject = row.getOrNull(COL_TAGS) as? JsonObject
+            val tags = tagObject?.toString() ?: "{}"
+            val street = listOfNotNull(tagObject.text("addr:housenumber"), tagObject.text("addr:street"))
+            return PoiRow(
+                category,
+                lat,
+                lon,
+                name,
+                tags,
+                street.joinToString(" "),
+                tagObject.text("addr:city").orEmpty(),
+            )
         }
+
+        private fun JsonObject?.text(key: String): String? = (this?.get(key) as? JsonPrimitive)?.contentOrNull
 
         private fun point(element: JsonElement): GeoPoint? {
             val pair = element.jsonArray

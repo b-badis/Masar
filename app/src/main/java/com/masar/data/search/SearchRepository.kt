@@ -127,7 +127,8 @@ class SearchRepository(private val sources: List<PlaceSource>, private val timeo
             return score
         }
 
-        private fun words(text: String) = tokens(text).filter { it !in STOP_WORDS }
+        /** Mots qui comptent dans une requête (sans accents ni « de », « la »…). */
+        fun words(text: String) = tokens(text).filter { it !in STOP_WORDS }
 
         private fun tokens(text: String) = normalize(text).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotBlank() }
 

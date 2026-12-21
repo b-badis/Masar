@@ -671,4 +671,24 @@
     <string name="zfe_unknown_vehicle">Le trajet traverse une zone à faibles émissions (%1$s). Indiquez votre vignette Crit\'Air dans Réglages › Mon véhicule pour savoir si elle vous est interdite.</string>
     <string name="zfe_ahead">ZFE interdite dans %1$s</string>
     <string name="car_remaining">Temps restant</string>
+    <string name="place_kind_sport">Gymnase · complexe sportif</string>
+    <string name="place_kind_gym">Salle de sport · fitness</string>
+    <string name="place_kind_pool">Piscine</string>
+    <string name="place_kind_stadium">Stade</string>
+    <string name="place_kind_park">Parc</string>
+    <string name="place_kind_health">Centre médical · médecin</string>
+    <string name="place_kind_school">École · collège · lycée</string>
+    <string name="place_kind_university">Université · école supérieure</string>
+    <string name="place_kind_townhall">Mairie</string>
+    <string name="place_kind_post">Bureau de poste</string>
+    <string name="place_kind_police">Police · gendarmerie</string>
+    <string name="place_kind_library">Bibliothèque · médiathèque</string>
+    <string name="place_kind_culture">Cinéma · théâtre</string>
+    <string name="place_kind_market">Marché</string>
+    <string name="place_kind_station">Gare · station</string>
+    <string name="place_kind_museum">Musée</string>
+    <string name="place_kind_hotel">Hôtel</string>
+    <string name="place_kind_tourism">Site touristique</string>
+    <string name="place_kind_mall">Centre commercial</string>
+    <string name="place_kind_worship">Lieu de culte</string>
 </resources>

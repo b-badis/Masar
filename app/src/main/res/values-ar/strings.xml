@@ -691,4 +691,24 @@
     <string name="zfe_unknown_vehicle">تعبر هذه الرحلة منطقة منخفضة الانبعاثات (%1$s). حدّد ملصق Crit\'Air في الإعدادات › مركبتي لتعرف إن كان الدخول ممنوعًا عليك.</string>
     <string name="zfe_ahead">منطقة انبعاثات ممنوعة بعد %1$s</string>
     <string name="car_remaining">الوقت المتبقي</string>
+    <string name="place_kind_sport">مركب رياضي · قاعة رياضة</string>
+    <string name="place_kind_gym">قاعة لياقة بدنية</string>
+    <string name="place_kind_pool">مسبح</string>
+    <string name="place_kind_stadium">ملعب</string>
+    <string name="place_kind_park">حديقة</string>
+    <string name="place_kind_health">مركز طبي · طبيب</string>
+    <string name="place_kind_school">مدرسة · معهد</string>
+    <string name="place_kind_university">جامعة · كلية</string>
+    <string name="place_kind_townhall">بلدية</string>
+    <string name="place_kind_post">مكتب بريد</string>
+    <string name="place_kind_police">مركز شرطة</string>
+    <string name="place_kind_library">مكتبة</string>
+    <string name="place_kind_culture">سينما · مسرح</string>
+    <string name="place_kind_market">سوق</string>
+    <string name="place_kind_station">محطة</string>
+    <string name="place_kind_museum">متحف</string>
+    <string name="place_kind_hotel">نزل · فندق</string>
+    <string name="place_kind_tourism">موقع سياحي</string>
+    <string name="place_kind_mall">مركز تجاري</string>
+    <string name="place_kind_worship">مكان عبادة</string>
 </resources>

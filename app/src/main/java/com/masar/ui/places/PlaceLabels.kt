@@ -22,6 +22,34 @@ fun PoiCategory.label(): Int = when (this) {
     PoiCategory.TOILETS -> R.string.category_toilets
 }
 
+/** Libellé d'un genre de lieu nommé des packs hors ligne (« sport », « health »…) ou d'une catégorie. */
+@StringRes
+fun placeKindLabel(kind: String): Int? =
+    PoiCategory.entries.firstOrNull { it.name == kind }?.label() ?: PLACE_KIND_LABELS[kind]
+
+private val PLACE_KIND_LABELS = mapOf(
+    "sport" to R.string.place_kind_sport,
+    "gym" to R.string.place_kind_gym,
+    "pool" to R.string.place_kind_pool,
+    "stadium" to R.string.place_kind_stadium,
+    "park" to R.string.place_kind_park,
+    "health" to R.string.place_kind_health,
+    "school" to R.string.place_kind_school,
+    "university" to R.string.place_kind_university,
+    "townhall" to R.string.place_kind_townhall,
+    "post" to R.string.place_kind_post,
+    "police" to R.string.place_kind_police,
+    "library" to R.string.place_kind_library,
+    "culture" to R.string.place_kind_culture,
+    "market" to R.string.place_kind_market,
+    "station" to R.string.place_kind_station,
+    "museum" to R.string.place_kind_museum,
+    "hotel" to R.string.place_kind_hotel,
+    "tourism" to R.string.place_kind_tourism,
+    "mall" to R.string.place_kind_mall,
+    "worship" to R.string.place_kind_worship,
+)
+
 /** Symbole affiché avec la catégorie (jamais la couleur seule). */
 fun PoiCategory.symbol(): String = when (this) {
     PoiCategory.FUEL -> "⛽"
