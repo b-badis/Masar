@@ -509,13 +509,17 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         )
         _search.value = _search.value.copy(results = mine, isLoading = true, error = null)
         val near = userLocation.value?.toGeoPoint()
-        when (val result = container.search.search(query, near)) {
-            is Outcome.Success -> _search.value = _search.value.copy(
-                results = mine + result.value.filterNot { remote ->
-                    mine.any { com.masar.core.geo.GeoMath.distanceMeters(it.location, remote.location) < SAME_PLACE_M }
-                },
-                isLoading = false,
-            )
+        fun withMine(remote: List<Place>) = mine + remote.filterNot { r ->
+            mine.any { com.masar.core.geo.GeoMath.distanceMeters(it.location, r.location) < SAME_PLACE_M }
+        }
+        // Résultats affichés dès la première source qui répond, complétés au fur et à mesure.
+        val partial: (List<Place>) -> Unit = { remote ->
+            if (_search.value.query.trim() == query) _search.value = _search.value.copy(results = withMine(remote))
+        }
+        when (val result = container.search.search(query, near, partial)) {
+            is Outcome.Success ->
+                _search.value =
+                    _search.value.copy(results = withMine(result.value), isLoading = false)
             is Outcome.Failure -> _search.value = _search.value.copy(
                 isLoading = false,
                 error = result.error.takeIf { mine.isEmpty() },

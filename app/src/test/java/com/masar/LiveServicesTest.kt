@@ -115,4 +115,34 @@ class LiveServicesTest {
         val report = TrafficRepository(client, tomTomKey = { null }).along(geometry, line)
         log("Trafic (sans clé) : ${report.incidents.size} événements, source=${report.source}")
     }
+
+    /** Noms connus (gymnase, centre médical…) près d'un centre-ville : les lieux proches doivent sortir en tête. */
+    @Test
+    fun searchFindsKnownPlacesNearby() = runBlocking {
+        val search = com.masar.data.search.SearchRepository(
+            listOf(
+                BanPlaceSource(client),
+                com.masar.data.search.IgnPoiSource(client),
+                BusinessPlaceSource(client),
+                PhotonPlaceSource(client, language = { "fr" }),
+            ),
+        )
+        val evry = GeoPoint(48.6293, 2.4410)
+        listOf("gymnase", "centre médical", "piscine", "hôpital", "gymnase jean moulin").forEach { query ->
+            val places = (search.search(query, evry) as Outcome.Success).value
+            log("« $query » :")
+            places.take(5).forEach { p ->
+                val km = com.masar.core.geo.GeoMath.distanceMeters(evry, p.location) / 1000
+                log("  · ${p.name} | ${p.address} | ${"%.0f".format(km)} km")
+            }
+            val first = places.first()
+            assertTrue(
+                "$query : ${first.name}",
+                com.masar.core.geo.GeoMath.distanceMeters(evry, first.location) < 30_000,
+            )
+        }
+        val tunis = GeoPoint(36.8065, 10.1815)
+        val clinics = (search.search("clinique", tunis) as? Outcome.Success)?.value.orEmpty()
+        log("« clinique » à Tunis : ${clinics.take(5).joinToString { it.name }}")
+    }
 }

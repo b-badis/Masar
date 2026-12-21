@@ -345,6 +345,7 @@ Une seule barre de recherche, qui interroge en parallèle plusieurs sources grat
 | Source | Ce qu'elle trouve | Pays | Clé ? |
 |---|---|---|---|
 | Base Adresse Nationale (Géoplateforme IGN) | Adresses françaises, très précise | France | Non |
+| Lieux nommés IGN (Géoplateforme, index « poi ») | Gymnases, piscines, hôpitaux, centres médicaux, stades, écoles, mairies… | France | Non |
 | API Recherche d'entreprises (api.gouv.fr) | Entreprises et établissements par nom (« Boulangerie Dupont Lyon ») | France | Non |
 | Photon / openrouteservice (OpenStreetMap) | Commerces, lieux publics, adresses | France + Tunisie | Clé ORS gratuite |
 | Mes lieux (N2), favoris, contacts (M5), historique | Ce que je connais déjà | Partout | — |
@@ -352,6 +353,9 @@ Une seule barre de recherche, qui interroge en parallèle plusieurs sources grat
 
 - [ ] Les résultats personnels (favoris, contacts, historique) apparaissent en premier.
 - [ ] Les doublons entre sources sont fusionnés (même lieu à moins de 50 m avec un nom proche).
+- [x] Classement commun à toutes les sources : d'abord les noms qui contiennent tous les mots tapés, puis les
+  plus proches de moi ; un homonyme à plus de 1 000 km est écarté s'il y a un résultat proche. Une source
+  qui ne répond pas en 5 s est ignorée, et les résultats s'affichent dès la première source qui répond.
 - [ ] Chaque résultat indique son type par une icône (adresse, commerce, entreprise, contact, rendez-vous).
 - [ ] Recherche « par catégorie près de… » : « pharmacie près de la gare ».
 

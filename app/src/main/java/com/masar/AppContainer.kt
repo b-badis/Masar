@@ -64,6 +64,8 @@ class AppContainer(context: Context) {
     val search = SearchRepository(
         sources = listOf(
             BanPlaceSource(httpClient),
+            // Gymnases, piscines, hôpitaux, centres médicaux… (France) : les noms connus, au plus près.
+            com.masar.data.search.IgnPoiSource(httpClient),
             BusinessPlaceSource(httpClient),
             PhotonPlaceSource(httpClient, language = { photonLanguage() }),
         ),

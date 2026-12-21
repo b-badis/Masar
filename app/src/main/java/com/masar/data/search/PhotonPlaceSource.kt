@@ -19,7 +19,7 @@ class PhotonPlaceSource(
     override suspend fun search(query: String, near: GeoPoint?): List<Place> {
         val url = baseUrl.newBuilder()
             .addQueryParameter("q", query)
-            .addQueryParameter("limit", "5")
+            .addQueryParameter("limit", "8")
             .addQueryParameter("lang", language())
             .apply {
                 near?.let {
@@ -28,7 +28,11 @@ class PhotonPlaceSource(
                 }
             }
             .build()
-        val response = client.execute(Request.Builder().url(url).build())
+        // Serveur public parfois saturé : un second essai rattrape la plupart des échecs passagers.
+        val request = Request.Builder().url(url).build()
+        val response = runCatching { client.execute(request) }
+            .recoverCatching { first -> if (first is IOException) client.execute(request) else throw first }
+            .getOrThrow()
         if (!response.isSuccessful) throw IOException("Photon : HTTP ${response.code}")
         return parse(response.body)
     }
