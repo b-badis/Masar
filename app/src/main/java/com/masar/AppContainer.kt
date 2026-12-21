@@ -68,6 +68,12 @@ class AppContainer(context: Context) {
             com.masar.data.search.IgnPoiSource(httpClient),
             BusinessPlaceSource(httpClient),
             PhotonPlaceSource(httpClient, language = { photonLanguage() }),
+            // Avec une clé TomTom : lieux et commerces partout, Tunisie comprise.
+            com.masar.data.search.TomTomPlaceSource(
+                httpClient,
+                key = { preferences.settings.value.tomTomKey },
+                language = { Locale.getDefault().language },
+            ),
         ),
     )
 

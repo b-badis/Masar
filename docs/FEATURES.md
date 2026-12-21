@@ -346,6 +346,7 @@ Une seule barre de recherche, qui interroge en parallèle plusieurs sources grat
 |---|---|---|---|
 | Base Adresse Nationale (Géoplateforme IGN) | Adresses françaises, très précise | France | Non |
 | Lieux nommés IGN (Géoplateforme, index « poi ») | Gymnases, piscines, hôpitaux, centres médicaux, stades, écoles, mairies… | France | Non |
+| TomTom Search (avec la clé TomTom de l'utilisateur) | Lieux, commerces, cliniques, adresses | France + Tunisie | Clé gratuite (quota) |
 | API Recherche d'entreprises (api.gouv.fr) | Entreprises et établissements par nom (« Boulangerie Dupont Lyon ») | France | Non |
 | Photon / openrouteservice (OpenStreetMap) | Commerces, lieux publics, adresses | France + Tunisie | Clé ORS gratuite |
 | Mes lieux (N2), favoris, contacts (M5), historique | Ce que je connais déjà | Partout | — |

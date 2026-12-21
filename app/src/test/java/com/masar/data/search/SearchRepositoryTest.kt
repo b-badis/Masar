@@ -129,4 +129,32 @@ class SearchRepositoryTest {
         val result = repository.search("tunis", near = null)
         assertEquals(listOf("Tunis"), (result as Outcome.Success).value.map { it.name })
     }
+
+    @Test
+    fun `TomTom places are read with their category, street and town`() {
+        val body = """
+            {"results":[
+              {"type":"POI","poi":{"name":"Clinique Test","categories":["hospital"]},
+               "address":{"streetNumber":"12","streetName":"Rue Imaginaire","postalCode":"1002",
+               "municipality":"Tunis"},"position":{"lat":36.81,"lon":10.18}},
+              {"type":"Street","address":{"streetName":"Avenue Inventée","municipality":"Sousse"},
+               "position":{"lat":35.82,"lon":10.63}},
+              {"type":"POI","poi":{"name":"Sans position"},"address":{}}
+            ]}
+        """.trimIndent()
+        val source = TomTomPlaceSource(okhttp3.OkHttpClient(), key = { "x" }, language = { "fr" })
+        val places = source.parse(body)
+        assertEquals(listOf("Clinique Test", "Avenue Inventée"), places.map { it.name })
+        assertEquals("Hospital · 12 Rue Imaginaire, 1002 Tunis", places[0].address)
+        assertEquals(PlaceKind.POI, places[0].kind)
+        assertEquals(PlaceKind.STREET, places[1].kind)
+    }
+
+    @Test
+    fun `without a TomTom key the source is simply absent`() = runTest {
+        val tomTom = TomTomPlaceSource(okhttp3.OkHttpClient(), key = { "" }, language = { "fr" })
+        val repository = SearchRepository(listOf(tomTom, FakeSource { listOf(place("Tunis", 36.8)) }))
+        assertEquals(listOf("Tunis"), (repository.search("tunis", null) as Outcome.Success).value.map { it.name })
+        assertEquals(Outcome.Failure(AppError.Network), SearchRepository(listOf(tomTom)).search("tunis", null))
+    }
 }
