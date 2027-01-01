@@ -1,9 +1,9 @@
 [versions]
-agp = "8.13.2"
-kotlin = "2.3.21"
-composeBom = "2026.06.01"
+agp = "9.5.3"
+kotlin = "2.5.0"
+composeBom = "2026.12.00"
 activityCompose = "1.12.4"
-coreKtx = "1.18.0"
+coreKtx = "1.20.0"
 lifecycle = "2.10.0"
 maplibre = "11.13.5"
 leakcanary = "2.14"
